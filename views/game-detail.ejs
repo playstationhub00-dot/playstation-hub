@@ -73,12 +73,17 @@
   // Same base data and discount math as game-card.ejs's gcAllPricePairs, kept
   // in sync deliberately: this header must never show a different number
   // than the card that linked here.
+  const gdSalePct = (type, d) => (typeof campaignQuote === 'function' ? ((campaignQuote(game, type, d, promo) || {}).campaign_pct || 0) : 0);
   const gdPricePairs = [
-    [game.nt_price_7d, 7], [game.nt_price_30d, 30],
-    ...(hasTrophy ? [[game.tr_price_7d, 7], [game.tr_price_30d, 30]] : [])
-  ].filter(([base]) => base > 0).map(([base, d]) => {
+    ['nt', game.nt_price_7d, 7], ['nt', game.nt_price_30d, 30],
+    ...(hasTrophy ? [['tr', game.tr_price_7d, 7], ['tr', game.tr_price_30d, 30]] : [])
+  ].filter((row) => row[1] > 0).map(([type, base, d]) => {
+    if (typeof campaignQuote === 'function') {
+      const q = campaignQuote(game, type, d, promo);
+      return { base: q.base || base, final: q.final, type, days: d };
+    }
     const pct = gameDiscountPct(game, d, promo);
-    return { base, final: pct > 0 ? base - Math.round(base * pct / 100) : base };
+    return { base, final: pct > 0 ? base - Math.round(base * pct / 100) : base, type, days: d };
   });
   const gdFromPrice = gdPricePairs.length ? gdPricePairs.reduce((a, b) => b.final < a.final ? b : a).final : 0;
 %>
@@ -616,6 +621,11 @@ const PROMO = {
   enabled: true,
   discounts: { 7: <%= gameDiscountPct(game, 7, promo) %>, 30: <%= gameDiscountPct(game, 30, promo) %> },
   deposit: <%= promo.deposit %>
+};
+const SALE = {
+  nt: { 7: <%= gdSalePct('nt', 7) %>, 30: <%= gdSalePct('nt', 30) %> },
+  tr: { 7: <%= gdSalePct('tr', 7) %>, 30: <%= gdSalePct('tr', 30) %> },
+  ps4: { 7: <%= gdSalePct('ps4', 7) %>, 30: <%= gdSalePct('ps4', 30) %> }
 };
 const AVAIL = { nt: <%= ntAvail ? 'true' : 'false' %>, tr: <%= trAvail ? 'true' : 'false' %>, ps4: <%= ps4Avail ? 'true' : 'false' %> };
 // When every type is full, #gdOrderForm and #ctaBtn are never rendered at

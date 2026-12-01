@@ -1,0 +1,268 @@
+<%
+  const sc = (typeof saleAdmin !== 'undefined' && saleAdmin) ? saleAdmin : { rows: [], games: [], deposit: 100, editing: '', campaign: null, previewGames: [] };
+  const scRows = sc.rows || [];
+  const scGames = sc.games || [];
+  const scDeposit = sc.deposit || 100;
+  const scEditing = !!sc.editing;
+  const scCampaign = sc.campaign;
+  function scTypes(c) {
+    const types = (c && c.percent && c.percent.account_types) || ['nt', 'tr'];
+    if (types.indexOf('nt') !== -1 && types.indexOf('tr') !== -1) return 'both';
+    return types[0] || 'both';
+  }
+  function scDurations(c) {
+    const days = (c && c.percent && c.percent.durations) || [7, 30];
+    if (days.indexOf(7) !== -1 && days.indexOf(30) !== -1) return 'both';
+    return String(days[0] || 'both');
+  }
+  const scPreview = (scEditing && scCampaign && typeof salePreview === 'function')
+    ? salePreview(sc.previewGames || [], scCampaign)
+    : [];
+%>
+<div class="adm-card" id="sec-sale-campaigns">
+  <div class="adm-card-head" style="border-left:3px solid #0070d1;">
+    <div class="sa-left">
+      <div class="sa-icon" style="background:rgba(0,112,209,0.15);">🏷️</div>
+      <div>
+        <div class="sa-title"><%= scEditing ? (scCampaign && scCampaign.id ? 'Edit campaign' : 'New campaign') : 'Sale campaigns' %></div>
+        <div class="sa-desc">Rent N get M, selected-game % off, and upgrade rules. Reusable — not only for December.</div>
+      </div>
+    </div>
+    <% if (!scEditing) { %>
+    <div class="head-actions">
+      <a class="adm-btn adm-btn-sm" href="/admin?tab=loyalty&campaign=new">New campaign</a>
+    </div>
+    <% } else if (scCampaign && scCampaign.id) { %>
+    <div class="head-actions">
+      <span class="adm-badge <%= (scRows.find(function (r) { return r.campaign.id === scCampaign.id; }) || {}).badge || 'adm-badge-nu' %>"><%= (scRows.find(function (r) { return r.campaign.id === scCampaign.id; }) || {}).label || 'Off' %></span>
+    </div>
+    <% } %>
+  </div>
+  <div class="adm-card-body">
+    <% if (sc.testBanner) { %>
+    <div class="mock-banner">TEST DATA · not the live catalogue. This campaign exists only in the local fixture. It is not written to production.</div>
+    <% } %>
+    <% if (!scEditing) { %>
+    <p class="gdt-note">Times are Philippines (PHT). Status updates by itself from the start and end time. Turning a campaign Off hides it even if the dates are still open. Voucher codes stay in the forms below. Nothing here is created on deploy — save a campaign when you want it live.</p>
+    <% if (!scRows.length) { %>
+    <p class="gdt-note">No sale campaigns yet. The first one to save is December Holiday Promo: 1 Dec 2026, 12:00 AM to 3 Jan 2027, 11:59 PM, rent 2 get 1, Trophy upgrade +₱50, and a percent off each rent tier (Regular 30, Special 20, New Games 10, Deluxe 10, Bundles 10).</p>
+    <% } else { %>
+    <div style="overflow-x:auto;">
+      <table class="games-table">
+        <thead>
+          <tr>
+            <th>Campaign</th>
+            <th>Window (PHT)</th>
+            <th>Rules</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% scRows.forEach(function (row) { %>
+          <tr>
+            <td><div class="campaign-name"><%= row.campaign.name %></div></td>
+            <td><%= row.window.start %><br><%= row.window.end %></td>
+            <td class="rules-sum"><% row.rules.forEach(function (line, i) { %><%= line %><% if (i < row.rules.length - 1) { %><br><% } %><% }) %></td>
+            <td><span class="adm-badge <%= row.badge %>"><%= row.label %></span></td>
+            <td>
+              <div class="row-actions">
+                <a class="adm-btn adm-btn-sm adm-btn-secondary" href="/admin?tab=loyalty&campaign=<%= row.campaign.id %>"><%= row.canCopy && !row.canTurnOff ? 'View' : 'Edit' %></a>
+                <% if (row.canTurnOff) { %>
+                <form method="POST" action="/admin/sale-campaigns/off" style="display:inline;" data-confirm-kind="bulk" data-confirm-danger="1" data-confirm-title="Turn off <%= row.campaign.name %>?" data-confirm-body="Customers will see normal prices again from this moment. Orders already placed keep their priced lines." data-confirm-extra="You can turn it back on until <%= row.window.end %> PHT. Status will show as Off." data-confirm-ok="Turn off">
+                  <input type="hidden" name="id" value="<%= row.campaign.id %>">
+                  <button type="submit" class="adm-btn adm-btn-sm adm-btn-ghost">Turn off</button>
+                </form>
+                <% } %>
+                <% if (row.canTurnOn) { %>
+                <form method="POST" action="/admin/sale-campaigns/on" style="display:inline;">
+                  <input type="hidden" name="id" value="<%= row.campaign.id %>">
+                  <button type="submit" class="adm-btn adm-btn-sm adm-btn-ghost">Turn on</button>
+                </form>
+                <% } %>
+                <% if (row.canCopy) { %>
+                <form method="POST" action="/admin/sale-campaigns/copy" style="display:inline;">
+                  <input type="hidden" name="id" value="<%= row.campaign.id %>">
+                  <button type="submit" class="adm-btn adm-btn-sm adm-btn-ghost">Copy</button>
+                </form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+    <% } else if (!scCampaign) { %>
+    <p class="gdt-note">That campaign is not on this list. <a href="/admin?tab=loyalty#sec-sale-campaigns">Back to sale campaigns</a></p>
+    <% } else { %>
+    <p style="margin:0 0 0.75rem;"><a class="crumb-link" href="/admin?tab=loyalty#sec-sale-campaigns">‹ Back to sale campaigns</a></p>
+    <p class="gdt-note"><%= scCampaign.name || 'New campaign' %> · times are Philippines (PHT)</p>
+    <form method="POST" action="/admin/sale-campaigns/save" id="saleCampaignForm">
+      <input type="hidden" name="id" value="<%= scCampaign.id || '' %>">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Name</label>
+          <input type="text" name="name" maxlength="80" required value="<%= scCampaign.name || '' %>">
+        </div>
+        <div class="form-group">
+          <label>Starts (PHT)</label>
+          <input type="datetime-local" name="starts_at" required value="<%= scCampaign.starts_at || '' %>">
+        </div>
+        <div class="form-group">
+          <label>Ends (PHT) <span class="hint">auto-ends at this time</span></label>
+          <input type="datetime-local" name="ends_at" required value="<%= scCampaign.ends_at || '' %>">
+        </div>
+        <div class="form-group">
+          <label class="plain" style="margin-top:1.4rem;">
+            <input type="checkbox" name="enabled" <%= scCampaign.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;">
+            <span>On</span>
+          </label>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">Uncheck to turn it Off now. It also ends by itself at the end time.</p>
+        </div>
+
+        <div class="form-group full"><div class="set-kicker">Rent N get M free</div></div>
+        <div class="form-group full">
+          <label class="plain section-on"><input type="checkbox" name="rent_enabled" <%= scCampaign.rent.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Offer a free rental when the customer pays for N games in the same order</span></label>
+        </div>
+        <div class="form-group">
+          <label>Paid rentals (N)</label>
+          <input type="number" name="rent_paid" min="1" max="8" value="<%= scCampaign.rent.paid %>">
+        </div>
+        <div class="form-group">
+          <label>Free games (M)</label>
+          <input type="number" name="rent_free" min="1" max="8" value="<%= scCampaign.rent.free %>">
+        </div>
+        <div class="form-group">
+          <label>Free length</label>
+          <select disabled>
+            <option selected>Weekly (7 days)</option>
+          </select>
+          <span class="hint">Monthly is locked on the free line.</span>
+        </div>
+        <div class="form-group">
+          <label>Free account type</label>
+          <select disabled>
+            <option selected>Non-Trophy</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Who can be the free game</label>
+          <label class="plain"><input type="checkbox" name="regular_only" <%= scCampaign.rent.regular_only ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Regular-tier games only</span></label>
+          <label class="plain"><input type="checkbox" name="in_stock" <%= scCampaign.rent.in_stock ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>In stock for that account type</span></label>
+          <label class="plain"><input type="checkbox" name="exclude_new" <%= scCampaign.rent.exclude_new ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Exclude New Games</span></label>
+          <label class="plain"><input type="checkbox" name="exclude_ultimate" <%= scCampaign.rent.exclude_ultimate ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Exclude Ultimate / GTA VI</span></label>
+          <label class="plain"><input type="checkbox" name="exclude_psplus" <%= scCampaign.rent.exclude_psplus ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Exclude PS Plus</span></label>
+          <label class="plain"><input type="checkbox" name="exclude_bundles" <%= scCampaign.rent.exclude_bundles ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Exclude bundles</span></label>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">Same basket and checkout only. For every N paid rentals, the customer picks M free 7-day Non-Trophy games. A Regular game can still be the free pick. A full game cannot be the free pick. A Buy / permanent line does not count as a paid rental.</p>
+        </div>
+
+        <div class="form-group full"><div class="set-kicker">Optional paid upgrade</div></div>
+        <div class="form-group full">
+          <label class="plain section-on"><input type="checkbox" name="upgrade_enabled" <%= scCampaign.upgrade.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Allow an upgrade of the free line</span></label>
+        </div>
+        <div class="form-group">
+          <label>Upgrade rent (₱)</label>
+          <input type="number" name="upgrade_rent" min="0" value="<%= scCampaign.upgrade.rent %>">
+        </div>
+        <div class="form-group">
+          <label>Upgrade to</label>
+          <select disabled><option selected>Trophy</option></select>
+        </div>
+        <div class="form-group">
+          <label>Refundable deposit</label>
+          <input type="text" value="₱<%= scDeposit %> from site settings" readonly style="color:#bbb;">
+        </div>
+        <div class="form-group full">
+          <p class="gdt-note" style="margin:0;">Adds ₱<%= scCampaign.upgrade.rent %> rent + ₱<%= scDeposit %> deposit, so ₱<%= scCampaign.upgrade.rent + scDeposit %> to send (₱<%= scDeposit %> is refundable). Hidden if Trophy is full. The deposit is never discounted.</p>
+        </div>
+
+        <div class="form-group full"><div class="set-kicker">Per-tier % off</div></div>
+        <div class="form-group full">
+          <label class="plain section-on"><input type="checkbox" name="percent_enabled" <%= scCampaign.percent.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Take a percent off rentals by price tier</span></label>
+        </div>
+        <div class="form-group">
+          <label>Regular %</label>
+          <input type="number" name="tier_regular" min="0" max="100" value="<%= scCampaign.percent.tiers.regular || '' %>" placeholder="30">
+        </div>
+        <div class="form-group">
+          <label>Special %</label>
+          <input type="number" name="tier_special" min="0" max="100" value="<%= scCampaign.percent.tiers.special || '' %>" placeholder="20">
+        </div>
+        <div class="form-group">
+          <label>New Games %</label>
+          <input type="number" name="tier_new" min="0" max="100" value="<%= scCampaign.percent.tiers.new || '' %>" placeholder="10">
+        </div>
+        <div class="form-group">
+          <label>Deluxe %</label>
+          <input type="number" name="tier_deluxe" min="0" max="100" value="<%= scCampaign.percent.tiers.deluxe || '' %>" placeholder="10">
+        </div>
+        <div class="form-group">
+          <label>Bundles %</label>
+          <input type="number" name="tier_bundle" min="0" max="100" value="<%= scCampaign.percent.tiers.bundle || '' %>" placeholder="10">
+        </div>
+        <div class="form-group full">
+          <label>Account types</label>
+          <label class="plain"><input type="checkbox" name="account_nt" <%= scCampaign.percent.account_types.indexOf('nt') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Non-Trophy</span></label>
+          <label class="plain"><input type="checkbox" name="account_tr" <%= scCampaign.percent.account_types.indexOf('tr') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Trophy</span></label>
+          <label class="plain"><input type="checkbox" name="account_ps4" <%= scCampaign.percent.account_types.indexOf('ps4') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>PS4 Primary</span></label>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">PS4 Primary uses the Trophy sale price of that tier. Ultimate, PS Plus, and coming soon stay at list price. Buy / permanent stays full price.</p>
+        </div>
+        <div class="form-group">
+          <label>Applies to</label>
+          <select name="percent_durations">
+            <option value="both" <%= scDurations(scCampaign) === 'both' ? 'selected' : '' %>>Weekly and monthly</option>
+            <option value="7" <%= scDurations(scCampaign) === '7' ? 'selected' : '' %>>Weekly only</option>
+            <option value="30" <%= scDurations(scCampaign) === '30' ? 'selected' : '' %>>Monthly only</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Rounding</label>
+          <select name="rounding">
+            <option value="whole" <%= scCampaign.percent.rounding === 'whole' ? 'selected' : '' %>>Whole pesos</option>
+            <option value="centavos" <%= scCampaign.percent.rounding === 'centavos' ? 'selected' : '' %>>Keep centavos</option>
+            <option value="down" <%= scCampaign.percent.rounding === 'down' ? 'selected' : '' %>>Round down</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Customer pays (preview)</label>
+          <table class="price-preview" id="salePreview">
+            <thead><tr><th>Tier</th><th>NT weekly / monthly</th><th>Trophy weekly / monthly</th><th>PS4 weekly / monthly</th></tr></thead>
+            <tbody>
+              <% if (!scPreview.length) { %><tr><td colspan="4" class="muted">Enter a tier percent to preview. Prices come from the catalogue.</td></tr><% } %>
+              <% scPreview.forEach(function (row) { const s = row.sample; %>
+              <tr>
+                <td><%= row.title %><% if (row.count) { %> <span class="muted">(<%= row.count %>)</span><% } %></td>
+                <td><% if (s.nt7 || s.nt30) { %><span class="was">₱<%= s.nt7 %> / ₱<%= s.nt30 %></span> <span class="pay">₱<%= s.payNt7 %> / ₱<%= s.payNt30 %></span><% } else { %>—<% } %></td>
+                <td><% if (s.tr7 || s.tr30) { %><span class="was">₱<%= s.tr7 %> / ₱<%= s.tr30 %></span> <span class="pay">₱<%= s.payTr7 %> / ₱<%= s.payTr30 %></span><% } else { %>—<% } %></td>
+                <td><% if (row.ps4) { %><span class="was">₱<%= s.tr7 %> / ₱<%= s.tr30 %></span> <span class="pay">₱<%= s.payPs4_7 %> / ₱<%= s.payPs4_30 %></span><% } else { %>—<% } %></td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-group full"><div class="set-kicker">Stacking</div></div>
+        <div class="form-group full">
+          <label class="plain"><input type="checkbox" name="stack_percent_with_free" <%= scCampaign.stacking.percent_with_free ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>% off still applies to paid rentals when a free game is in the order</span></label>
+          <label class="plain"><input type="checkbox" name="stack_voucher" <%= scCampaign.stacking.voucher_keeps_percent ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>A voucher must not replace this % off, but may apply to other paid monthly lines</span></label>
+          <label class="plain"><input type="checkbox" name="stack_one_reward" <%= scCampaign.stacking.one_reward ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Only one Rewards free rental or ₱50 rebook per order</span></label>
+          <label class="plain"><input type="checkbox" name="stack_deposit" <%= scCampaign.stacking.deposit_never_discounted ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>The refundable deposit is never discounted</span></label>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">This campaign’s % also beats the site-wide promo or a weaker per-game % on the same line, and does not stack with them.</p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save campaign</button>
+        <a class="btn btn-outline" href="/admin?tab=loyalty#sec-sale-campaigns">Cancel</a>
+      </div>
+    </form>
+    <% if (scCampaign.id && scCampaign.enabled) { %>
+    <form method="POST" action="/admin/sale-campaigns/off" class="form-actions" data-confirm-kind="bulk" data-confirm-danger="1" data-confirm-title="Turn off <%= scCampaign.name %>?" data-confirm-body="Customers will see normal prices again from this moment. Orders already placed keep their priced lines." data-confirm-extra="You can turn it back on until <%= (scRows.find(function (r) { return r.campaign.id === scCampaign.id; }) || { window: { end: scCampaign.ends_at } }).window.end %> PHT. Status will show as Off." data-confirm-ok="Turn off">
+      <input type="hidden" name="id" value="<%= scCampaign.id %>">
+      <button type="submit" class="btn btn-outline">Turn off</button>
+    </form>
+    <% } %>
+    <% } %>
+  </div>
+</div>

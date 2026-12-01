@@ -125,7 +125,9 @@
         <span class="acc-s-gtitle"><%= titles[0] || a.games_text || '—' %><% if (titles.length > 1) { %> <span class="acc-more">+<%= titles.length - 1 %></span><% } %></span>
       </span>
       <span class="acc-s-acc"><b><%= a.label %></b><% if (a.email) { %><span class="acc-s-email mask-value"><%= maskEmail(a.email) %></span> <button type="button" class="adm-btn adm-btn-secondary adm-btn-sm mask-reveal" data-mask-kind="account_email" data-mask-subject="<%= a.id %>">Reveal</button><% } %></span>
-      <span class="acc-s-renter"><%= s.renter_name || '—' %></span>
+      <span class="acc-s-renter"><%= s.renter_name || '—' %><%
+        const slotCust = (typeof customers !== 'undefined' && customers && s.renter_id != null) ? customers.find(c => c && String(c.id) === String(s.renter_id)) : null;
+        if (slotCust && slotCust.sale_label) { %><span class="acc-sale-label"> · <%= slotCust.sale_label %></span><% } %></span>
       <span class="acc-s-date"><%= s.status === 'rented' && s.end ? accShortDate(s.end) : '—' %></span>
     </div>
     <% }) %>

@@ -65,7 +65,7 @@
       badge.hidden = n < 1;
     }
     var line = document.getElementById('basketCountLine');
-    if (line) line.textContent = basketHeadline(rows);
+    if (line && !(quote && quote.count_line)) line.textContent = basketHeadline(rows);
     var btn = document.getElementById('navBasketToggle');
     if (btn) btn.setAttribute('aria-label', n ? ('Basket, ' + n + (n === 1 ? ' game' : ' games')) : 'Basket');
   }
@@ -110,9 +110,82 @@
     }).join('');
   }
 
+  function paintKicker(id, text) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+
+  function priceHtml(line) {
+    if (!line || line.price == null) return '…';
+    var now = '₱' + money(line.price);
+    if (line.free) return '<span class="is-free">' + now + '</span>';
+    if (line.list_price && Number(line.list_price) > Number(line.price)) {
+      return '<s>₱' + money(line.list_price) + '</s>' + now;
+    }
+    return now;
+  }
+
+  function badgeHtml(line) {
+    return ((line && line.badges) || []).map(function (badge) {
+      return '<span class="basket-badge ' + escapeHtml(badge.kind || '') + '">' + escapeHtml(badge.text || '') + '</span>';
+    }).join('');
+  }
+
+  function lineArticle(row, line, index) {
+    var cover = line.cover
+      ? '<img class="basket-cover" src="' + String(line.cover).replace(/"/g, '') + '" alt="">'
+      : '<div class="basket-cover ph">No cover</div>';
+    var title = line.game_title || 'Game';
+    var tier = line.tier_name ? '<p class="ex-tag">' + escapeHtml(String(line.tier_name).toUpperCase()) + '</p>' : '';
+    var buy = !!(line.is_buy || (row && row.buy));
+    var locked = !!line.free;
+    var days = buy
+      ? '<div class="basket-plan" role="group" aria-label="Permanent"><span class="basket-plan-btn on">Permanent</span></div>'
+      : (locked
+        ? '<div class="basket-plan" role="group" aria-label="Weekly or Monthly">' +
+            '<button type="button" class="basket-plan-btn on" disabled>Weekly</button>' +
+            '<button type="button" class="basket-plan-btn is-off" disabled>Monthly</button></div>'
+        : '<div class="basket-plan" role="group" aria-label="Weekly or Monthly">' +
+            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 7 ? ' on' : '') + '" data-act="days" data-days="7">Weekly</button>' +
+            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 30 ? ' on' : '') + '" data-act="days" data-days="30">Monthly</button></div>');
+    var upgrade = '';
+    if (line.free && line.upgrade) {
+      upgrade = '<p class="upgrade-applied">' + escapeHtml(line.upgrade_applied || 'Trophy upgrade') + '</p>' +
+        '<button type="button" class="upgrade-remove" data-act="unupgrade">Remove upgrade</button>';
+    } else if (line.free && line.upgrade_offer) {
+      upgrade = '<div class="upgrade-row"><button type="button" class="upgrade-btn" data-act="upgrade">Upgrade to Trophy +₱' + money(line.upgrade_rent || 50) + '</button></div>' +
+        '<p class="upgrade-note">' + escapeHtml(line.upgrade_note || '') + '</p>';
+    }
+    var freeLabel = '';
+    return '<article class="basket-line" data-i="' + index + '">' +
+      cover +
+      '<div class="basket-main">' +
+        '<div class="basket-title-row"><h3>' + escapeHtml(title) + '</h3>' +
+        '<div class="basket-price' + (line.free && !line.upgrade ? ' is-free' : '') + '">' + priceHtml(line) + '</div></div>' +
+        tier +
+        '<div class="badges">' + badgeHtml(line) + '</div>' +
+        freeLabel +
+        '<div class="basket-meta">' +
+          '<div class="basket-segs">' + (locked ? typeButtons(Object.assign({}, line, { offered: line.upgrade ? ['tr'] : ['nt'] })) : typeButtons(line)) + '</div>' +
+          days +
+        '</div>' +
+        upgrade +
+      '</div>' +
+      '<button type="button" class="basket-remove" data-act="remove" aria-label="Remove ' + escapeHtml(title) + '">×</button></article>';
+  }
+
+  function promptHtml(prompt) {
+    if (!prompt) return '';
+    return '<div class="r2g1"><h3>' + escapeHtml(prompt.title) + '</h3><p>' + escapeHtml(prompt.body) + '</p>' +
+      '<button type="button" class="r2g1-btn" data-act="choose-free">' + escapeHtml(prompt.button) + '</button></div>';
+  }
+
   function render(data) {
     var rows = read();
     var foot = document.getElementById('basketFoot');
+    paintKicker('basketKicker', data && data.kicker);
     if (!rows.length) {
       linesEl.innerHTML = '<p class="basket-empty">Your basket is empty. Add a game that still has a free slot.</p>';
       if (foot) foot.hidden = true;
@@ -121,36 +194,19 @@
     if (foot) foot.hidden = false;
     var byId = {};
     ((data && data.lines) || []).forEach(function (line) { byId[String(line.game_id)] = line; });
+    var count = document.getElementById('basketCountLine');
+    if (count) count.textContent = (data && data.count_line) || basketHeadline(rows);
     linesEl.innerHTML = rows.map(function (row, index) {
       var line = byId[String(row.id)] || {
         game_id: row.id, game_title: 'Game', account_type: row.type,
         days: row.buy ? null : row.days, is_buy: !!row.buy, price: null,
         plan: row.buy ? 'Permanent' : '',
-        offered: row.buy ? (row.type === 'tr' ? ['nt', 'tr'] : ['nt', 'tr']) : [row.type]
+        offered: row.buy ? ['nt', 'tr'] : [row.type],
+        free: !!row.free
       };
       if (row.buy) line.is_buy = true;
-      var cover = line.cover
-        ? '<img class="basket-cover" src="' + String(line.cover).replace(/"/g, '') + '" alt="">'
-        : '<div class="basket-cover ph">No cover</div>';
-      var price = line.price == null ? '…' : ('₱' + money(line.price));
-      var title = line.game_title || 'Game';
-      var plan = line.is_buy
-        ? '<div class="basket-plan" role="group" aria-label="Permanent"><span class="basket-plan-btn on">Permanent</span></div>'
-        : '<div class="basket-plan" role="group" aria-label="Weekly or Monthly">' +
-            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 7 ? ' on' : '') + '" data-act="days" data-days="7">Weekly</button>' +
-            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 30 ? ' on' : '') + '" data-act="days" data-days="30">Monthly</button>' +
-          '</div>';
-      return '<article class="basket-line" data-i="' + index + '">' +
-        cover +
-        '<div class="basket-main">' +
-          '<div class="basket-title-row"><h3>' + escapeHtml(title) + '</h3>' +
-          '<div class="basket-price">' + price + '</div></div>' +
-          '<div class="basket-meta">' +
-            '<div class="basket-segs">' + typeButtons(line) + '</div>' +
-            plan +
-          '</div></div>' +
-        '<button type="button" class="basket-remove" data-act="remove" aria-label="Remove ' + escapeHtml(title) + '">×</button></article>';
-    }).join('');
+      return lineArticle(row, line, index);
+    }).join('') + promptHtml(data && data.prompt);
     var labels = (data && data.labels) || {};
     var hasBuy = !!(data && data.has_buy) || rows.some(function (row) { return row && row.buy; });
     var subLabel = document.getElementById('basketSubtotalLabel');
@@ -161,9 +217,10 @@
     var note = document.getElementById('basketDepositNote');
     if (note) {
       var hasBuyNote = !!(data && data.has_buy) || read().some(function (row) { return row && row.buy; });
-      note.textContent = (data && data.deposit) > 0
+      var fallback = (data && data.deposit) > 0
         ? ((hasBuyNote ? 'A refundable deposit applies to each Trophy or PS4 Primary rental. Buys have no deposit. ' : 'A refundable deposit applies to each Trophy or PS4 Primary line. ') + 'Each game is priced on its own. No bundle discount.')
         : 'Each game is priced on its own. No bundle discount.';
+      note.textContent = (data && data.deposit_note) || fallback;
     }
     var err = document.getElementById('basketLiveErr');
     var message = notice || ((data && data.ok === false) ? (data.message || 'Check the basket and try again.') : '');
@@ -187,7 +244,13 @@
     return {
       lines: read().map(function (row) {
         if (row.buy) return { game_id: row.id, account_type: row.type, buy: true };
-        return { game_id: row.id, account_type: row.type, days: Number(row.days) === 30 ? 30 : 7 };
+        return {
+          game_id: row.id,
+          account_type: row.upgrade ? 'tr' : row.type,
+          days: row.free ? 7 : (Number(row.days) === 30 ? 30 : 7),
+          free: !!row.free,
+          upgrade: !!row.upgrade
+        };
       }),
       code: code == null ? readCode() : code,
       fb_name: localStorage.getItem('ph-buyer') || ''
@@ -426,18 +489,73 @@
   linesEl.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
+    if (btn.getAttribute('data-act') === 'choose-free') {
+      openFree();
+      return;
+    }
     var card = btn.closest('.basket-line');
     var index = card ? Number(card.getAttribute('data-i')) : -1;
     var rows = read();
     var row = rows[index];
     if (!row) return;
     if (btn.getAttribute('data-act') === 'remove') rows.splice(index, 1);
-    if (btn.getAttribute('data-act') === 'type') {
+    if (btn.getAttribute('data-act') === 'type' && !row.free) {
       var nextType = btn.getAttribute('data-type');
       if (!(row.buy && nextType === 'ps4')) row.type = nextType;
     }
-    if (btn.getAttribute('data-act') === 'days' && !row.buy) row.days = Number(btn.getAttribute('data-days'));
+    if (btn.getAttribute('data-act') === 'days' && !row.free && !row.buy) row.days = Number(btn.getAttribute('data-days'));
+    if (btn.getAttribute('data-act') === 'upgrade' && row.free) { row.upgrade = true; row.type = 'tr'; row.days = 7; }
+    if (btn.getAttribute('data-act') === 'unupgrade' && row.free) { row.upgrade = false; row.type = 'nt'; row.days = 7; }
     write(rows);
+    refresh();
+  });
+
+  function openFree() {
+    var modal = document.getElementById('freeModal');
+    if (!modal) return;
+    modal.hidden = false;
+    loadFree('');
+  }
+  function closeFree() {
+    var modal = document.getElementById('freeModal');
+    if (modal) modal.hidden = true;
+  }
+  function loadFree(q) {
+    var list = document.getElementById('freeList');
+    if (!list) return;
+    var exclude = read().map(function (row) { return row.id; }).join(',');
+    fetch('/api/basket/free-games?exclude=' + encodeURIComponent(exclude))
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var games = (data && data.games) || [];
+        var query = String(q || '').toLowerCase();
+        if (query) games = games.filter(function (g) { return String(g.title || '').toLowerCase().indexOf(query) !== -1; });
+        if (!games.length) {
+          list.innerHTML = '<p class="basket-empty">No regular game is free to add right now.</p>';
+          return;
+        }
+        list.innerHTML = games.map(function (g) {
+          return '<button type="button" class="free-pick" data-id="' + escapeHtml(g.id) + '"><b>' + escapeHtml(g.title) + '</b><span>' + escapeHtml(g.tier || 'Regular') + '</span></button>';
+        }).join('');
+      })
+      .catch(function () {
+        list.innerHTML = '<p class="basket-empty">The free-game list could not be loaded.</p>';
+      });
+  }
+  var freeClose = document.getElementById('freeClose');
+  if (freeClose) freeClose.addEventListener('click', closeFree);
+  var freeSearch = document.getElementById('freeSearch');
+  if (freeSearch) freeSearch.addEventListener('input', function () { loadFree(freeSearch.value); });
+  var freeList = document.getElementById('freeList');
+  if (freeList) freeList.addEventListener('click', function (e) {
+    var btn = e.target.closest('.free-pick');
+    if (!btn) return;
+    var rows = read();
+    var id = btn.getAttribute('data-id');
+    if (rows.some(function (row) { return String(row.id) === String(id); })) return;
+    rows.push({ id: /^\d+$/.test(String(id)) ? Number(id) : id, type: 'nt', days: 7, free: true, upgrade: false });
+    write(rows);
+    closeFree();
     refresh();
   });
 
@@ -458,6 +576,7 @@
     var lines = (data && data.lines) || [];
     var n = lines.length;
     if (sub) sub.textContent = n + (n === 1 ? ' game' : ' games') + ' · a voucher is optional';
+    paintKicker('checkoutKicker', data && data.kicker);
     paintCheckoutVoucher(data, attempted);
     if (games) {
       games.innerHTML = lines.map(function (line) {
@@ -465,9 +584,12 @@
         var cover = line.cover
           ? '<img class="vg-cover" src="' + String(line.cover).replace(/"/g, '') + '" alt="">'
           : '<span class="vg-ph" aria-hidden="true"></span>';
-        var dep = line.deposit > 0 ? '<div class="vg-dep">+ ₱' + money(line.deposit) + ' deposit</div>' : '';
-        var tier = line.tier_name ? '<div class="vg-tier">' + escapeHtml(line.tier_name) + ' tier</div>' : '';
-        return '<article class="vg-line">' + cover + '<div><div class="vg-top"><b>' + escapeHtml(line.game_title || 'Game') + '</b><span>₱' + money(line.price) + '</span></div>' +
+        var dep = line.upgrade_applied
+          ? '<div class="vg-dep">' + escapeHtml(line.upgrade_applied) + '</div>'
+          : (line.deposit > 0 ? '<div class="vg-dep">+ ₱' + money(line.deposit) + ' deposit</div>' : '');
+        var tier = line.tier_name ? '<div class="vg-tier">' + escapeHtml(line.tier_name) + '</div>' : '';
+        return '<article class="vg-line">' + cover + '<div><div class="vg-top"><b>' + escapeHtml(line.game_title || 'Game') + '</b><span>' + priceHtml(line) + '</span></div>' +
+          '<div class="badges">' + badgeHtml(line) + '</div>' +
           tier +
           '<div class="vg-chips"><span class="vg-chip ' + chip + '">' + escapeHtml(line.type_name || '') + '</span><span class="vg-chip">' + escapeHtml(line.plan || '') + '</span></div>' +
           dep + '</div></article>';
@@ -475,12 +597,7 @@
     }
     if (!sum) return;
     var labels = (data && data.labels) || {};
-    var deps = lines.filter(function (line) { return line.deposit > 0; });
-    var each = deps.length ? money(deps[0].deposit) : (labels.deposit || '0');
-    var note = '₱' + each + ' each on Trophy and PS4 Primary lines. Non-Trophy is ₱0.';
-    if (deps.length) {
-      note += ' This order has ' + deps.length + ' deposit' + (deps.length === 1 ? '' : 's') + ' (' + deps.map(function (line) { return line.game_title; }).join(', ') + ').';
-    }
+    var note = (data && data.checkout_note) || 'Deposit is never discounted.';
     sum.innerHTML =
       '<div class="voucher-sum-row"><span>' + ((data && data.has_buy) ? 'Subtotal' : 'Rental subtotal') + '</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
       '<div class="voucher-sum-row"><span>Refundable deposit</span><span>₱' + (labels.deposit || '0') + '</span></div>' +
