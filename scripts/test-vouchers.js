@@ -135,6 +135,19 @@ ok('MONTHLY10 works on monthly rentals only', () => {
   assert.strictEqual(vouchers.settle(q), null);
 });
 
+ok('the code is case-insensitive and trimmed, and a near miss names MONTHLY10', () => {
+  const typed = ask({ code: '  monthly10  ' });
+  assert.strictEqual(typed.ok, true);
+  assert.strictEqual(typed.code, 'MONTHLY10');
+  assert.strictEqual(typed.discount, 80);
+  const typo = ask({ code: 'MONTLY10' });
+  assert.strictEqual(typo.ok, false);
+  assert.strictEqual(typo.error, 'unknown');
+  assert.strictEqual(typo.message, 'Code not found. Did you mean MONTHLY10?');
+  const miss = ask({ code: 'ZZTOP' });
+  assert.strictEqual(miss.message, 'Code not found.');
+});
+
 ok('the code is valid at 23:59 Manila on Nov 30 and dead at midnight', () => {
   assert.strictEqual(ask({ now: lastMinute }).ok, true);
   const expired = ask({ now: nextDay });

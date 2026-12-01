@@ -33,16 +33,8 @@
     errorEl.hidden = !message;
     errorEl.textContent = '';
     if (!message) return;
-    var monthly = action && message.indexOf(action) !== -1;
-    if (monthly) errorEl.appendChild(document.createTextNode('⚠ '));
-    if (monthly) {
-      var cut = message.indexOf(action);
-      var head = message.slice(0, cut);
-      var codeName = head.split(' ')[0];
-      var bold = document.createElement('b');
-      bold.textContent = codeName;
-      errorEl.appendChild(bold);
-      errorEl.appendChild(document.createTextNode(head.slice(codeName.length)));
+    if (action) {
+      errorEl.appendChild(document.createTextNode(message + ' '));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'vact';
@@ -192,16 +184,25 @@
     });
   }
 
+  function onCodeTyped() {
+    setApplyEnabled();
+    if (input) input.classList.remove('err');
+  }
   if (input) {
-    input.addEventListener('input', function () {
-      setApplyEnabled();
-      input.classList.remove('err');
-    });
+    input.addEventListener('input', onCodeTyped);
+    input.addEventListener('keyup', onCodeTyped);
+    input.addEventListener('change', onCodeTyped);
     input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); if (!applyBtn.disabled) requestQuote(input.value); }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      setApplyEnabled();
+      if (input.value.trim()) requestQuote(input.value);
     });
   }
-  if (applyBtn) applyBtn.addEventListener('click', function () { requestQuote(input && input.value); });
+  if (applyBtn) applyBtn.addEventListener('click', function () {
+    setApplyEnabled();
+    requestQuote(input && input.value);
+  });
   var removeBtn = document.getElementById('voucherRemove');
   if (removeBtn) removeBtn.addEventListener('click', clearApplied);
   var anotherBtn = document.getElementById('voucherAnother');
@@ -240,8 +241,8 @@
       expired: 'That code has ended.',
       used: 'You\'ve already used that code.',
       loyalty: 'That code can\'t be combined with Rewards or the ₱50 comeback discount.',
-      monthly_only: 'That code works on monthly rentals only. Switch to Monthly?',
-      unknown: 'That code isn\'t valid.',
+      monthly_only: 'MONTHLY10 is for monthly rentals only.',
+      unknown: 'Code not found.',
       disabled: 'That code is turned off.'
     };
     showError(messages[preset] || 'That code couldn\'t be applied.');

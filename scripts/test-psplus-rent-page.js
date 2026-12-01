@@ -212,6 +212,9 @@ async function main() {
     assert.ok(open.body.includes('<span class="gd-msg-main" id="ctaMsgMain">Rent now</span>'));
     assert.ok(open.body.includes('YOUR MESSAGE WILL SAY') && open.body.includes('id="ctaMsgPreview"'));
     assert.ok(open.body.includes('Have a voucher?'));
+    assert.ok(open.body.includes('data-game-id="psplus"'));
+    assert.ok(open.body.includes('/js/voucher-box.js?v='));
+    assert.ok(open.body.includes('id="voucherError"'));
     assert.ok(open.body.includes('>Total to send</span>'));
     assert.ok(open.body.includes('Fees &amp; payment') || open.body.includes('Fees & payment'));
     assert.ok(!open.body.includes('To send now') && !open.body.includes('ORDER SUMMARY'));
@@ -320,6 +323,12 @@ async function main() {
     p.pick('nt', 30);
     assert.ok(p.els.ctaMsgPreview.textContent.endsWith('\nAccount Type: Non-Trophy Account\nDuration: 30 Days\nTotal: ₱629 (incl. 10% promo discount)'), p.els.ctaMsgPreview.textContent);
     assert.strictEqual(p.els.ctaBtn.textContent, 'Reserve now — ₱629');
+    assert.ok(p.els.totalRows.innerHTML.includes('10% OFF'));
+    assert.strictEqual(p.els.totalFinal.textContent, '₱629');
+    p.run("phSetVoucherQuote({ ok: true, type: 'nt', days: 30, base: 699, discount: 70, deposit: 0, pct: 10, total: 629, code: 'MONTHLY10' })");
+    assert.strictEqual(p.els.totalFinal.textContent, '₱629');
+    assert.ok(p.els.totalRows.innerHTML.includes('MONTHLY10'));
+    assert.ok(!p.els.totalRows.innerHTML.includes('566'));
   });
   await okAsync('picking the full Trophy type on the one-slot page hands over to the get-in-line card', async () => {
     const p = loadPage(last.body);

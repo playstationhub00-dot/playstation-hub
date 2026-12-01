@@ -189,13 +189,25 @@ function toggleSetupPanel() {
 }
 
 function fillVoucherCode(code) {
+  const box = document.getElementById('voucherBox');
+  if (box) box.hidden = false;
+  const active = document.querySelector('.gd-dur-btn.active');
+  if (!active || active.dataset.days !== '30') {
+    const monthly = document.querySelector('.gd-dur-btn[data-days="30"]');
+    if (monthly && typeof onDurChange === 'function') onDurChange(monthly);
+  }
   const input = document.getElementById('voucherInput');
   const btn = document.getElementById('voucherApply');
   if (!input) return;
+  input.readOnly = false;
   input.value = code;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.focus();
-  if (btn && !btn.disabled) btn.click();
+  if (btn) {
+    btn.disabled = false;
+    btn.classList.remove('dis');
+    btn.click();
+  }
 }
 
 function toggleFeesPanel(force) {

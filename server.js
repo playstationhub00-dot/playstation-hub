@@ -1923,13 +1923,16 @@ app.post('/api/voucher/quote', asyncRoute(async (req, res) => {
     return res.status(429).json({ ok: false, error: 'rate', message: 'Too many tries. Wait a moment and try the code again.' });
   }
   const body = req.body || {};
-  const game = getGame(body.game_id);
   const type = ['nt', 'tr', 'ps4'].includes(body.account_type) ? body.account_type : null;
   const days = parseInt(body.days, 10);
+  const psplus = String(body.game_id) === 'psplus';
+  const game = psplus ? { id: 'psplus' } : getGame(body.game_id);
   if (!game || !type || !PROMO_DURATIONS.includes(days)) {
     return res.status(400).json({ ok: false, error: 'selection', message: 'Pick an account type and a rental length first.' });
   }
-  const resolved = resolveGamePrices(game);
+  // The quote is taken off the list price. A typed code replaces the automatic
+  // monthly percent; it is not applied on top of it.
+  const resolved = psplus ? getPsplusPrices() : resolveGamePrices(game);
   const base = rentPricing.listPrice(resolved, type, days);
   const promo = (getSiteSettings() || {}).promo || {};
   const deposit = (type === 'tr' || type === 'ps4') ? (Number(promo.deposit) || 0) : 0;
@@ -2156,7 +2159,8 @@ app.get('/ps-plus/rent', async (req, res) => {
   res.render('psplus-rent', Object.assign({
     prices, slots, psplusCover, nextDays, promo: settings.promo, announcement: getAnnouncement(),
     announcements: getAnnouncements(), settings, order_error: req.query.order_error || null, queues,
-    deluxeGames, voucherHint: vouchers.hintFor(promoContext().live)
+    deluxeGames, voucherHint: vouchers.hintFor(promoContext().live),
+    voucher_error: req.query.voucher || ''
   }, reviewBlockLocals(psplusTitle)));
 });
 
@@ -3670,9 +3674,31 @@ app.post('/order/create-psplus', async (req, res) => {
 
   const s = getSiteSettings();
   const promo = s.promo || {};
-  const pct = getPromoDiscountPct(promo, d);
-  const amountDue = pct > 0 ? base - Math.round(base * pct / 100) : base;
-  const depositDue = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
+  const depositDueBase = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
+  const submittedCode = String(req.body.promo_code || '').trim();
+  let amountDue;
+  let depositDue = depositDueBase;
+  let voucherSettle = null;
+  if (submittedCode) {
+    // Same check as /order/create. The page total is this quote, not a
+    // number the browser sends, and the code replaces the automatic percent.
+    const quoted = await resolveVoucherQuote({
+      code: submittedCode,
+      days: d,
+      base,
+      deposit: depositDueBase,
+      name
+    });
+    voucherSettle = vouchers.settle(quoted);
+    if (!voucherSettle) {
+      return res.redirect('/ps-plus/rent?order_error=code&voucher=' + encodeURIComponent((quoted && quoted.error) || 'invalid'));
+    }
+    amountDue = voucherSettle.amount_due;
+    depositDue = voucherSettle.deposit_due;
+  } else {
+    const pct = getPromoDiscountPct(promo, d);
+    amountDue = pct > 0 ? base - Math.round(base * pct / 100) : base;
+  }
 
   try {
     const placed = await createOrderNotified({
@@ -3685,7 +3711,13 @@ app.post('/order/create-psplus', async (req, res) => {
       fb_name: name,
       session_id: req.sessionId || null,
       is_psplus: true,
-      client_token: orders.cleanClientToken(req.body.client_token)
+      client_token: orders.cleanClientToken(req.body.client_token),
+      ...(voucherSettle ? {
+        promo_code: voucherSettle.promo_code,
+        promo_discount: voucherSettle.promo_discount,
+        promo_id: voucherSettle.promo_id,
+        promo_pct: voucherSettle.promo_pct
+      } : {})
     });
     redirectPlacedOrder(res, placed);
   } catch (e) {
