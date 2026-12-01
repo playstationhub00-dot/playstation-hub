@@ -19,7 +19,7 @@ function game(id, title, slots, extra) {
     id, title, platform: 'PS5', genre: 'Action', description: 'TEST DATA fixture, not the live catalogue.',
     cover_image: '', renters: 0, release_date: '',
     nt_price_7d: 349, nt_price_30d: 699, tr_price_7d: 399, tr_price_30d: 799,
-    buy_nt_price: 2000, buy_tr_price: 0,
+    buy_nt_price: 2499, buy_tr_price: 2999,
     non_trophy_slots: slots.nt, trophy_slots: slots.tr, ps4_primary_slots: 0
   }, extra || {});
 }
@@ -45,13 +45,62 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
       { key: 'maya', label: 'Maya', account_name: 'TEST', account_number: '09170000002', enabled: true },
       { key: 'paypal', label: 'PayPal', account_name: 'TEST', account_number: 'test@example.com', enabled: true },
       { key: 'bank', label: 'Bank transfer', account_name: 'TEST', account_number: '000111', enabled: true }
-    ]
+    ],
+    monthly10_seeded: true,
+    promos: [{
+      id: 'monthly10', title: 'MONTHLY10', text: '10% off monthly rentals.',
+      enabled: true, code: 'MONTHLY10', discount_pct: 10, duration_days: 30,
+      once_per_customer: true, ends_on: '2099-12-31', starts_on: ''
+    }]
   },
   psplus_prices: { nt_price_7d: 349, nt_price_30d: 699, tr_price_7d: 399, tr_price_30d: 799 },
   migrations: ['announcements-2026-10-29']
 }));
 
 function cleanup() { try { fs.rmSync(DATA_DIR, { recursive: true, force: true }); } catch (e) {} }
+
+function postForm(p, fields, cookie) {
+  return new Promise((resolve, reject) => {
+    const body = Buffer.from(new URLSearchParams(fields || {}).toString());
+    const req = http.request({
+      host: '127.0.0.1', port: PORT, path: p, method: 'POST', timeout: 15000,
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': body.length,
+        'User-Agent': 'Mozilla/5.0 test',
+        'X-Forwarded-Proto': 'https',
+        cookie: cookie || ''
+      }
+    }, res => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+function post(p, json) {
+  return new Promise((resolve, reject) => {
+    const body = Buffer.from(JSON.stringify(json || {}));
+    const req = http.request({
+      host: '127.0.0.1', port: PORT, path: p, method: 'POST', timeout: 15000,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': body.length, 'User-Agent': 'Mozilla/5.0 test' }
+    }, res => {
+      let out = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { out += c; });
+      res.on('end', () => {
+        let parsed = null;
+        try { parsed = JSON.parse(out); } catch (e) { parsed = null; }
+        resolve({ status: res.statusCode, body: out, json: parsed });
+      });
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
 
 function get(p) {
   return new Promise((resolve, reject) => {
@@ -135,9 +184,12 @@ function bootBasket(opts) {
     checkoutOpen(kind) { checkoutOpens.push(kind); }
   };
   ['basketLines', 'basketPanel', 'basketFoot', 'basketSubtotal', 'basketDeposit', 'basketTotal',
-    'basketDepositNote', 'basketScrim', 'basketClose', 'basketCheckout', 'navBasketCount',
+    'basketDepositNote', 'basketSubtotalLabel', 'basketScrim', 'basketClose', 'basketCheckout', 'navBasketCount',
     'basketCountLine', 'navBasketToggle', 'ctaBtn', 'ctaSub', 'reserveSection', 'gdOrderForm',
-    'totalBox', 'orderToggle', 'orderType', 'orderDays', 'ctaValidationMsg'].forEach(id => { els[id] = makeEl(id); });
+    'totalBox', 'orderToggle', 'orderType', 'orderDays', 'ctaValidationMsg',
+    'buyCtaBtn', 'phKicker', 'phAmount', 'phWas', 'phSave', 'phRider', 'buyValidationMsg'].forEach(id => { els[id] = makeEl(id); });
+  els.phAmount.dataset.defaultBuyAmount = '2499';
+  els.phKicker.dataset.defaultKicker = 'From';
   els.basketLines.parentNode = { insertBefore() {} };
   els.ctaBtn.disabled = true;
   els.ctaBtn.textContent = 'Pick an account type';
@@ -152,7 +204,8 @@ function bootBasket(opts) {
     PANEL_BASKET: !(opts && opts.reserve),
     PANEL_GAME_ID: 101,
     PRICES: { nt: { 7: 349, 30: 699 }, tr: { 7: 399, 30: 799 }, ps4: { 7: 399, 30: 799 } },
-    BUY_PRICES: { nt: 2000, tr: 0 },
+    BUY_PRICES: { nt: 2499, tr: 2999 },
+    BUY_LIST: { nt: 2499, tr: 2999 },
     PROMO: { enabled: true, discounts: { 7: 0, 30: 0 }, deposit: 100 },
     AVAIL: { nt: true, tr: true, ps4: false },
     ALL_UNAVAIL: false,
@@ -240,6 +293,29 @@ async function main() {
     assert.ok(!String(page.els.ctaBtn.textContent).includes('Reserve now'));
   });
 
+  ok('the buy tab adds a permanent line, replaces a rent of the same game, and does not open checkout', () => {
+    const page = bootBasket();
+    page.run('updateBuyPriceHeader()');
+    assert.strictEqual(page.els.buyCtaBtn.textContent, 'Buy permanent');
+    page.run("selectedBuyType = 'nt'; updateBuyPriceHeader();");
+    assert.strictEqual(page.els.buyCtaBtn.textContent, 'Add to basket — ₱2,499');
+    page.run('addBuyToBasket()');
+    assert.deepStrictEqual(page.lines(), [{ id: 101, type: 'nt', buy: true }]);
+    assert.strictEqual(page.els.buyCtaBtn.textContent, 'Added');
+    assert.strictEqual(page.els.basketPanel.hidden, false);
+    assert.deepStrictEqual(page.checkoutOpens, []);
+    assert.ok(!page.fetches.some(f => String(f.url).includes('/api/checkout/start')));
+    page.run("selectedBuyType = 'tr'; updateBuyPriceHeader();");
+    assert.strictEqual(page.els.buyCtaBtn.textContent, 'Add to basket — ₱2,999');
+    page.run('addBuyToBasket()');
+    assert.deepStrictEqual(page.lines(), [{ id: 101, type: 'tr', buy: true }]);
+    page.run("selectedType = 'nt'; selectedDays = 30; updateCtaState(); addRentToBasket();");
+    assert.deepStrictEqual(page.lines(), [{ id: 101, type: 'nt', days: 30 }]);
+    page.run("selectedBuyType = 'nt'; addBuyToBasket();");
+    assert.deepStrictEqual(page.lines(), [{ id: 101, type: 'nt', buy: true }]);
+    assert.strictEqual(page.lines().length, 1);
+  });
+
   ok('PS Plus keeps Reserve now and does not add the game to the basket', () => {
     const page = bootBasket({ reserve: true });
     page.run("selectedType = 'nt'; selectedDays = 30; updateCtaState();");
@@ -256,6 +332,12 @@ async function main() {
   process.env.ORDERS_MEMORY = '1';
   process.env.SESSION_SECRET = 'panel-basket-test';
   delete process.env.PAYMONGO_SECRET_KEY;
+  const sessionStore = require('../lib/session-store');
+  sessionStore.createStore = () => {
+    const store = new (require('express-session').MemoryStore)();
+    store.ensureIndexes = async () => false;
+    return store;
+  };
   require('../server.js');
   const deadline = Date.now() + 15000;
   let up = false;
@@ -288,7 +370,8 @@ async function main() {
     assert.ok(open.body.includes('id="basketVoucherLink">Have a voucher?'));
     assert.ok(open.body.includes('id="checkoutVoucherLink">Have a voucher?'));
     const buy = sliceBetween(open.body, 'id="buyPanel"', '<!-- /buyPanel -->');
-    assert.ok(buy.includes("checkoutOpen('buy')"));
+    assert.ok(buy.includes('onclick="addBuyToBasket()"'));
+    assert.ok(!buy.includes("checkoutOpen('buy')"));
     assert.ok(buy.includes('Buy permanent'));
     assert.ok(!/card payment/i.test(open.body));
     assert.strictEqual(second.status, 200);
@@ -326,6 +409,112 @@ async function main() {
     const blob = (payload.lines || []).map(line => (line.label || '') + ' ' + (line.text || '')).join('\n');
     assert.ok(/5th|free rental|punch/i.test(blob), blob);
     assert.ok(/Rebook/i.test(blob), blob);
+  });
+
+  const quotedBuy = await post('/api/basket/quote', {
+    lines: [{ game_id: 101, account_type: 'nt', buy: true }]
+  });
+  await okAsync('quoting a buy does not start checkout or a slot hold', async () => {
+    assert.strictEqual(quotedBuy.status, 200, quotedBuy.body.slice(0, 300));
+    assert.strictEqual(quotedBuy.json.lines[0].is_buy, true);
+    assert.strictEqual(quotedBuy.json.lines[0].days, null);
+    assert.strictEqual(quotedBuy.json.lines[0].price, 2499);
+    assert.strictEqual(quotedBuy.json.lines[0].deposit, 0);
+    assert.strictEqual(quotedBuy.json.deposit, 0);
+    assert.ok(!quotedBuy.json.ref);
+    assert.ok(!quotedBuy.json.hold_expires_at);
+    assert.ok(!quotedBuy.json.lines[0].offered.includes('ps4'));
+  });
+
+  const mixed = await post('/api/basket/quote', {
+    lines: [
+      { game_id: 102, account_type: 'nt', days: 30 },
+      { game_id: 101, account_type: 'nt', buy: true }
+    ],
+    code: 'MONTHLY10'
+  });
+  await okAsync('a mixed cart discounts the monthly rent and leaves the buy at full price', async () => {
+    assert.strictEqual(mixed.status, 200, mixed.body.slice(0, 400));
+    assert.strictEqual(mixed.json.subtotal, 3198);
+    assert.strictEqual(mixed.json.discount, 70);
+    assert.strictEqual(mixed.json.deposit, 0);
+    assert.strictEqual(mixed.json.total, 3128);
+    assert.strictEqual(mixed.json.has_buy, true);
+    const buyLine = mixed.json.lines.find(line => line.game_id === 101);
+    assert.strictEqual(buyLine.price, 2499);
+    assert.strictEqual(buyLine.deposit, 0);
+    assert.strictEqual(buyLine.is_buy, true);
+  });
+
+  const buyOnlyCode = await post('/api/basket/quote', {
+    lines: [{ game_id: 101, account_type: 'tr', buy: true }],
+    code: 'MONTHLY10'
+  });
+  await okAsync('MONTHLY10 does not apply to a buy-only basket, and Trophy buy is ₱2,999', async () => {
+    assert.strictEqual(buyOnlyCode.status, 400, buyOnlyCode.body.slice(0, 300));
+    assert.strictEqual(buyOnlyCode.json.lines[0].price, 2999);
+    assert.strictEqual(buyOnlyCode.json.lines[0].deposit, 0);
+  });
+
+  const placed = await post('/api/basket/checkout', {
+    lines: [
+      { game_id: 102, account_type: 'nt', days: 30 },
+      { game_id: 101, account_type: 'nt', buy: true }
+    ],
+    fb_name: 'TEST Buyer'
+  });
+  await okAsync('mixed checkout stores a permanent buy and a rental, and the hold starts at checkout', async () => {
+    assert.strictEqual(placed.status, 200, placed.body.slice(0, 400));
+    assert.ok(placed.json.ref);
+    const page = await get(placed.json.href);
+    assert.strictEqual(page.status, 200);
+    assert.ok(page.body.includes('Permanent'));
+    assert.ok(page.body.includes('Monthly'));
+    assert.ok(page.body.includes('2,499'));
+    assert.ok(page.body.includes('GCash') && page.body.includes('Maya') && page.body.includes('PayPal'));
+    assert.ok(!/card payment/i.test(page.body));
+    const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'games.json'), 'utf8'));
+    const orders = saved.orders || [];
+    const order = orders.find(row => row.ref === placed.json.ref);
+    if (order) {
+      assert.ok(order.slot_hold_expires_at);
+      const buy = order.items.find(item => item.is_buy);
+      const rent = order.items.find(item => !item.is_buy);
+      assert.strictEqual(buy.days, null);
+      assert.strictEqual(buy.deposit, 0);
+      assert.strictEqual(rent.days, 30);
+    }
+  });
+
+  const ordersLib = require('../lib/orders');
+  await okAsync('the checkout order keeps the 15-minute hold and activates buy and rent lines apart', async () => {
+    const stored = await ordersLib.getByRef(placed.json.ref);
+    assert.ok(stored.slot_hold_expires_at, 'hold starts when checkout creates the order');
+    const buy = stored.items.find(item => item.is_buy);
+    const rent = stored.items.find(item => !item.is_buy);
+    assert.strictEqual(buy.days, null);
+    assert.strictEqual(buy.deposit, 0);
+    assert.strictEqual(buy.is_buy, true);
+    assert.strictEqual(rent.days, 30);
+    assert.strictEqual(stored.is_buy, false);
+    await ordersLib.transition(stored.ref, 'awaiting_qr', {});
+    await ordersLib.transition(stored.ref, 'qr_pending', {});
+    const login = await postForm('/admin/login', { password: 'throwaway-panel-basket' });
+    const cookie = (login.headers['set-cookie'] || []).map(c => String(c).split(';')[0]).join('; ');
+    assert.ok(cookie, 'login status ' + login.status + ' keys ' + Object.keys(login.headers || {}).join(','));
+    const advanced = await postForm('/admin/orders/' + stored.ref + '/advance', {}, cookie);
+    assert.strictEqual(advanced.status, 302, 'status ' + advanced.status + ' cookie ' + cookie + ' loc ' + ((advanced.headers && advanced.headers.location) || ''));
+    const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'games.json'), 'utf8'));
+    const rows = (saved.customers || []).filter(row => row.order_ref === stored.ref);
+    assert.strictEqual(rows.length, 2, JSON.stringify(rows));
+    const bought = rows.find(row => row.game_id === 101);
+    const renting = rows.find(row => row.game_id === 102);
+    assert.strictEqual(bought.status, 'bought');
+    assert.strictEqual(bought.days, null);
+    assert.strictEqual(bought.end_date, '');
+    assert.strictEqual(renting.status, 'renting');
+    assert.strictEqual(renting.days, 30);
+    assert.ok(renting.end_date);
   });
 
   console.log('\n' + passed + ' assertions passed\n');

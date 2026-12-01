@@ -4130,7 +4130,8 @@ function basketSelections(body) {
   return raw.slice(0, 8).map(line => ({
     game_id: line && line.game_id,
     account_type: line && line.account_type,
-    days: line && line.days
+    days: line && line.days,
+    buy: !!(line && (line.buy === true || line.is_buy === true || line.kind === 'buy'))
   }));
 }
 
@@ -4163,12 +4164,15 @@ async function basketPrepare(body) {
   const games = [];
   const blocked = [];
   const offered = {};
+  const promo = (getSiteSettings().promo) || {};
   for (const sel of selections) {
     const game = basketCatalogGame(sel.game_id);
     if (!game) {
       blocked.push('That game is no longer listed.');
       continue;
     }
+    games.push(game);
+    if (sel.buy) continue;
     const holds = await slotHoldsFor(game.id);
     const avail = holdsLib.applyCounts(
       computeAvailability(game, gameAccountSummary(game.id)),
@@ -4182,12 +4186,11 @@ async function basketPrepare(body) {
     const type = sel.account_type;
     const open = types.includes(type);
     if (!open) blocked.push((game.title || 'That game') + ' has no free slot for that account type.');
-    games.push(game);
   }
-  const depositEach = Number((getSiteSettings().promo || {}).deposit) || 0;
-  const priced = basketLib.priceLines(games, selections, depositEach);
+  const depositEach = Number(promo.deposit) || 0;
+  const priced = basketLib.priceLines(games, selections, depositEach, promo);
   priced.lines.forEach(line => {
-    line.offered = offered[String(line.game_id)] || [line.account_type];
+    if (!line.is_buy) line.offered = offered[String(line.game_id)] || [line.account_type];
     const game = games.find(g => String(g.id) === String(line.game_id));
     const tier = tierStyle.tierOf(game, getPriceCategories());
     line.tier_name = tier ? tier.name : '';
@@ -4217,7 +4220,7 @@ async function basketQuote(body) {
   const code = String((body && body.code) || '').trim();
   const name = String((body && body.fb_name) || '').trim();
   if (!code) return basketLib.fromValidated(prepared.priced, {});
-  const monthly = prepared.priced.lines.filter(line => line.days === 30).reduce((sum, line) => sum + line.price, 0);
+  const monthly = prepared.priced.lines.filter(line => !line.is_buy && line.days === 30).reduce((sum, line) => sum + line.price, 0);
   const quoted = await resolveVoucherQuote({
     code,
     days: monthly > 0 ? 30 : 7,
@@ -4246,20 +4249,24 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
   const hold = holdsLib.plan(new Date());
   const first = quote.lines[0];
   const name = String((req.body && req.body.fb_name) || '').trim().slice(0, 80);
+  const allBuy = quote.lines.every(line => line.is_buy);
+  const sameRentDays = quote.lines.every(line => !line.is_buy && line.days === first.days);
   const fields = {
     basket: true,
+    is_buy: allBuy,
     items: quote.lines.map(line => ({
       game_id: line.game_id,
       game_title: line.game_title,
       account_type: line.account_type,
-      days: line.days,
+      days: line.is_buy ? null : line.days,
+      is_buy: !!line.is_buy,
       price: line.price,
-      deposit: line.deposit
+      deposit: line.is_buy ? 0 : line.deposit
     })),
     game_id: first.game_id,
     game_title: quote.lines.map(line => line.game_title).join(' · '),
     account_type: first.account_type,
-    days: quote.lines.every(line => line.days === first.days) ? first.days : null,
+    days: allBuy || !sameRentDays ? null : first.days,
     amount_due: quote.amount_due,
     deposit_due: quote.deposit,
     fb_name: name,
@@ -4322,7 +4329,7 @@ app.post('/api/checkout/:ref/messenger', asyncRoute(async (req, res) => {
   const itemLines = Array.isArray(order.items) && order.items.length
     ? order.items.map(item => {
       const itemType = item.account_type === 'tr' ? 'Trophy' : item.account_type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
-      const itemPlan = item.days === 7 ? 'Weekly' : 'Monthly';
+      const itemPlan = item.is_buy ? 'Permanent' : (item.days === 7 ? 'Weekly' : 'Monthly');
       return item.game_title + ' · ' + itemType + ' · ' + itemPlan + ' · ₱' + item.price;
     })
     : null;
@@ -5588,7 +5595,59 @@ app.post('/admin/orders/:ref/advance', requireAuth, asyncRoute(async (req, res) 
   // reminder panel, and top-games — all of which read the customers table,
   // not the orders collection. order.customer_id makes this idempotent: a
   // retried or raced advance call must never create a second customer.
-  if (to === 'active' && !order.customer_id && order.is_buy) {
+  // A basket with a buy, or more than one game, becomes one customer row
+  // per line. A buy is permanent (no end date, status bought). A rental
+  // keeps its days and end date. A single rental basket still uses the
+  // path below.
+  const basketItems = Array.isArray(order.items) ? order.items.filter(Boolean) : [];
+  const activatePerItem = basketItems.length > 0 && (basketItems.some(item => item.is_buy) || basketItems.length > 1);
+  let basketActivated = false;
+  if (to === 'active' && !order.customer_id && activatePerItem) {
+    let firstId = null;
+    basketItems.forEach(item => {
+      const buy = !!item.is_buy;
+      const days = buy ? null : (parseInt(item.days, 10) || null);
+      const end = (!buy && days) ? orders.manilaDate(new Date(Date.now() + days * 86400000)) : '';
+      const customerId = newCustomerId();
+      if (!firstId) firstId = customerId;
+      const price = Number(item.price) || 0;
+      db.get('customers').push({
+        id: customerId,
+        customer_name: order.fb_name,
+        game_id: item.game_id,
+        game_title: item.game_title,
+        days: buy ? null : days,
+        account_type: item.account_type,
+        start_date: patch.start_date,
+        end_date: buy ? '' : end,
+        price,
+        status: buy ? 'bought' : 'renting',
+        notes: (buy ? 'Web purchase ' : 'Web order ') + order.ref,
+        order_ref: order.ref,
+        order_key: order.url_key,
+        created_at: new Date().toISOString(),
+        payments: price > 0 ? [{ amount: price, date: patch.start_date, kind: buy ? 'purchase' : 'rental' }] : []
+      }).write();
+      if (!buy) {
+        const game = String(item.game_id) === 'psplus' ? null : getGame(item.game_id);
+        if (game) {
+          db.get('games').find({ id: game.id }).assign({
+            available_slots: Math.max(0, (game.available_slots || 0) - 1),
+            renters: (game.renters || 0) + 1
+          }).write();
+          if (item.account_type === 'tr') adjustTrophySlots(game.id, -1);
+          else if (item.account_type === 'ps4') adjustPs4Slots(game.id, -1);
+          else adjustNtSlots(game.id, -1);
+        }
+      }
+    });
+    if (firstId) {
+      const linked = await orders.setCustomerId(order.ref, firstId);
+      if (!linked) console.error('[order->customer] setCustomerId failed for', order.ref);
+    }
+    basketActivated = true;
+  }
+  if (to === 'active' && !order.customer_id && order.is_buy && !basketActivated) {
     // Permanent purchase — no rental clock, status 'bought' instead of
     // 'renting'. A bundle-slot purchase also flips that specific account
     // slot to 'buyed', mirroring what the admin UI already does manually
@@ -5636,7 +5695,7 @@ app.post('/admin/orders/:ref/advance', requireAuth, asyncRoute(async (req, res) 
     }
   }
 
-  if (to === 'active' && !order.customer_id && !order.is_buy) {
+  if (to === 'active' && !order.customer_id && !order.is_buy && !basketActivated) {
     const game = order.is_psplus ? null : getGame(order.game_id);
     const customerId = newCustomerId();
     db.get('customers').push({

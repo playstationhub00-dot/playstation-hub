@@ -511,7 +511,7 @@
           <input type="hidden" name="game_id" value="<%= game.id %>">
           <input type="hidden" name="account_type" id="buyOrderType" value="">
           <input type="text" name="fb_name" id="buyFbName" class="gd-order-name" placeholder="Your Facebook name" required autocomplete="off">
-          <button type="button" class="gd-order-btn" id="buyCtaBtn" onclick="checkoutOpen('buy')">
+          <button type="button" class="gd-order-btn" id="buyCtaBtn" onclick="addBuyToBasket()">
             Buy permanent
           </button>
           <div class="gd-order-sub"><%- include('partials/pay-note').trim() %></div>
@@ -609,6 +609,7 @@ const PRICES = {
   ps4: { 7: <%= game.tr_price_7d || game.nt_price_7d %>, 30: <%= game.tr_price_30d || game.nt_price_30d %> }
 };
 const BUY_PRICES = { nt: <%= buyNtFinal %>, tr: <%= buyTrFinal %> };
+const BUY_LIST = { nt: <%= buyNt %>, tr: <%= buyTr %> };
 // This game's own discount per duration, or the site promo's when it has none
 // (lib/game-discount.js) — already resolved, so it is always "enabled".
 const PROMO = {

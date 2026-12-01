@@ -129,6 +129,8 @@ function updateBuyPriceHeader() {
     // Every type full means there is no price to quote at all yet — the
     // "nothing to buy right now" note in the panel already says why, so this
     // just clears the amount rather than showing ₱0.
+    const buyBtn = document.getElementById('buyCtaBtn');
+    if (buyBtn) buyBtn.textContent = 'Buy permanent';
     if (buyFrom <= 0) {
       kEl.textContent = 'Buy Permanent';
       amtEl.textContent = '—';
@@ -142,9 +144,48 @@ function updateBuyPriceHeader() {
     return;
   }
   const typeName = selectedBuyType === 'tr' ? 'Trophy · permanent' : 'Non-Trophy · permanent';
-  setPriceHeader(typeName, BUY_PRICES[selectedBuyType], null, null, 'One-time · yours to keep');
+  const final = BUY_PRICES[selectedBuyType];
+  const list = (typeof BUY_LIST !== 'undefined' && BUY_LIST) ? BUY_LIST[selectedBuyType] : final;
+  setPriceHeader(typeName, final, list > final ? list : null, list > final ? (list - final) : null, 'One-time · yours to keep');
   const buyBtn = document.getElementById('buyCtaBtn');
-  if (buyBtn) buyBtn.textContent = 'Buy permanent — ₱' + BUY_PRICES[selectedBuyType];
+  if (!buyBtn) return;
+  if (panelBuyMatches()) {
+    buyBtn.textContent = 'Added';
+    return;
+  }
+  const label = 'Add to basket — ₱' + basketPeso(final);
+  if (list > final) buyBtn.innerHTML = 'Add to basket — <s>₱' + basketPeso(list) + '</s> ₱' + basketPeso(final);
+  else buyBtn.textContent = label;
+}
+
+function basketPeso(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function panelBuyMatches() {
+  if (typeof PANEL_GAME_ID === 'undefined' || !selectedBuyType) return false;
+  return basketRows().some(row => row && row.buy && String(row.id) === String(PANEL_GAME_ID) && row.type === selectedBuyType);
+}
+
+// Released-game Buy tab. Stores a permanent line and opens the basket.
+// It does not start checkout or a slot hold.
+function addBuyToBasket() {
+  if (typeof PANEL_BASKET === 'undefined' || !PANEL_BASKET) return;
+  if (!selectedBuyType || (selectedBuyType !== 'nt' && selectedBuyType !== 'tr')) {
+    const el = document.getElementById('buyValidationMsg');
+    if (el) {
+      el.textContent = '⚠️ Please select Non-Trophy or Trophy account type first.';
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+    return;
+  }
+  if (!window.phBasket || typeof window.phBasket.addOrReplace !== 'function') return;
+  const result = window.phBasket.addOrReplace(PANEL_GAME_ID, selectedBuyType, null, { buy: true });
+  if (result && result.full) {
+    showValidation(result.message || 'Your basket is full (8 games). Remove one to add this game.');
+  }
+  updateBuyPriceHeader();
 }
 
 function handleBuyClick(e) {
@@ -726,7 +767,10 @@ function highlightDurationGrid() {
 
 // Auto-select first available type on load
 window.addEventListener('ph-basket-change', () => {
-  if (typeof PANEL_BASKET !== 'undefined' && PANEL_BASKET) updateCtaState();
+  if (typeof PANEL_BASKET !== 'undefined' && PANEL_BASKET) {
+    updateCtaState();
+    if (typeof updateBuyPriceHeader === 'function') updateBuyPriceHeader();
+  }
 });
 
 window.addEventListener('DOMContentLoaded', () => {
