@@ -1,11 +1,21 @@
 (function () {
   var KEY = 'ph-basket';
+  var CODE_KEY = 'ph-voucher';
   var linesEl = document.getElementById('basketLines');
   var panel = document.getElementById('basketPanel');
   if (!linesEl || !panel) return;
 
   var quote = null;
-  var applied = '';
+
+  function readCode() {
+    try { return String(localStorage.getItem(CODE_KEY) || '').trim(); } catch (e) { return ''; }
+  }
+  function writeCode(code) {
+    try {
+      if (code) localStorage.setItem(CODE_KEY, code);
+      else localStorage.removeItem(CODE_KEY);
+    } catch (e) {}
+  }
 
   function read() {
     try {
@@ -148,23 +158,158 @@
       lines: read().map(function (row) {
         return { game_id: row.id, account_type: row.type, days: Number(row.days) === 30 ? 30 : 7 };
       }),
-      code: code || '',
+      code: code == null ? readCode() : code,
       fb_name: localStorage.getItem('ph-buyer') || ''
     };
   }
 
+  function offLabel(data) {
+    var n = data && data.labels && data.labels.discount;
+    return '−₱' + (n != null && n !== '' ? n : money(data && data.discount));
+  }
+
+  function setMode(rootId, mode) {
+    var root = document.getElementById(rootId);
+    if (!root) return;
+    var link = root.querySelector('.bv-link');
+    var open = root.querySelector('.bv-open');
+    var applied = root.querySelector('.bv-applied');
+    if (link) link.hidden = mode !== 'link';
+    if (open) open.hidden = mode !== 'open';
+    if (applied) applied.hidden = mode !== 'applied';
+  }
+
+  function setApplyEnabled(input, btn) {
+    if (!btn) return;
+    btn.disabled = !(input && input.value.trim());
+  }
+
+  function paintAppliedLine(codeId, amtId, data) {
+    var codeEl = document.getElementById(codeId);
+    var amtEl = document.getElementById(amtId);
+    if (codeEl) codeEl.textContent = data.code || '';
+    if (amtEl) amtEl.textContent = offLabel(data);
+  }
+
+  function paintBasketVoucher(data, attempted) {
+    var input = document.getElementById('basketVoucherInput');
+    var btn = document.getElementById('basketVoucherApply');
+    var err = document.getElementById('basketVoucherErr');
+    var code = data && data.ok && data.code ? data.code : '';
+    var failed = !!(attempted && (!data || data.ok === false));
+    if (code) {
+      paintAppliedLine('basketVoucherCode', 'basketVoucherAmt', data);
+      setMode('basketVoucher', 'applied');
+      if (err) { err.hidden = true; err.textContent = ''; }
+      return;
+    }
+    if (failed) {
+      setMode('basketVoucher', 'open');
+      if (input) input.value = attempted;
+      if (err) {
+        err.hidden = false;
+        err.textContent = (data && (data.message || data.detail)) || 'Code not valid';
+      }
+      setApplyEnabled(input, btn);
+      return;
+    }
+    var open = document.getElementById('basketVoucherOpen');
+    if (open && !open.hidden && document.activeElement === input) {
+      if (err) { err.hidden = true; err.textContent = ''; }
+      setApplyEnabled(input, btn);
+      return;
+    }
+    setMode('basketVoucher', 'link');
+    if (input && document.activeElement !== input) input.value = '';
+    if (err) { err.hidden = true; err.textContent = ''; }
+    setApplyEnabled(input, btn);
+  }
+
+  function paintCheckoutVoucher(data, attempted) {
+    var input = document.getElementById('voucherCode');
+    var btn = document.getElementById('voucherApply');
+    var err = document.getElementById('voucherErr');
+    var code = data && data.ok && data.code ? data.code : '';
+    var failed = !!(attempted && (!data || data.ok === false));
+    if (code) {
+      paintAppliedLine('checkoutVoucherCode', 'checkoutVoucherAmt', data);
+      setMode('checkoutVoucher', 'applied');
+      if (err) { err.hidden = true; err.textContent = ''; }
+      return;
+    }
+    if (failed) {
+      setMode('checkoutVoucher', 'open');
+      if (input) input.value = attempted;
+      if (err) {
+        err.hidden = false;
+        err.textContent = (data && (data.message || data.detail)) || 'Code not valid';
+      }
+      setApplyEnabled(input, btn);
+      return;
+    }
+    setMode('checkoutVoucher', 'link');
+    if (input) input.value = '';
+    if (err) { err.hidden = true; err.textContent = ''; }
+    setApplyEnabled(input, btn);
+  }
+
   function refresh() {
     var rows = read();
-    if (!rows.length) { quote = null; render({ ok: true, lines: [], labels: {} }); return Promise.resolve(); }
+    if (!rows.length) {
+      quote = null;
+      render({ ok: true, lines: [], labels: {} });
+      paintBasketVoucher(null);
+      return Promise.resolve();
+    }
+    var code = readCode();
     return fetch('/api/basket/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload(''))
-    }).then(function (res) { return res.json();     }).then(function (data) {
+      body: JSON.stringify(payload(code))
+    }).then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); }).then(function (pack) {
+      var data = pack.data || {};
+      var voucherError = code && data.ok === false && data.error && data.error !== 'full' && data.error !== 'lines' && data.error !== 'rate';
+      if (voucherError) {
+        quote = Object.assign({}, data, { ok: true, code: '', discount: 0 });
+        render(quote);
+        paintBasketVoucher(data, code);
+        paintVoucher(data, code);
+        return;
+      }
       quote = data;
+      if (data.ok && data.code) writeCode(data.code);
       render(data);
+      paintBasketVoucher(data);
+      paintVoucher(data);
     }).catch(function () {
       render({ ok: false, message: 'The basket could not be priced just now.', lines: [] });
+    });
+  }
+
+  function applyBasketCode(raw) {
+    var code = String(raw || '').trim();
+    if (!code) return;
+    fetch('/api/basket/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload(code))
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (data && data.ok && data.code) {
+        writeCode(data.code);
+        quote = data;
+        render(data);
+        paintBasketVoucher(data);
+        paintVoucher(data);
+      } else {
+        var fail = data || { ok: false, message: 'Code not valid' };
+        if (!(quote && quote.ok && quote.code)) {
+          render(Object.assign({}, fail, { ok: true, code: '', discount: 0 }));
+        }
+        paintBasketVoucher(fail, code);
+        paintVoucher(fail, code);
+      }
+    }).catch(function () {
+      paintBasketVoucher({ ok: false, message: 'Couldn\'t check that code. Try again.' }, code);
     });
   }
 
@@ -213,7 +358,6 @@
     if (btn.getAttribute('data-act') === 'remove') rows.splice(index, 1);
     if (btn.getAttribute('data-act') === 'type') row.type = btn.getAttribute('data-type');
     if (btn.getAttribute('data-act') === 'days') row.days = Number(btn.getAttribute('data-days'));
-    applied = '';
     write(rows);
     refresh();
   });
@@ -222,45 +366,20 @@
     var modal = document.getElementById('voucherModal');
     if (!modal) return;
     modal.hidden = false;
-    paintVoucher(quote, applied ? 'ok' : '');
+    paintVoucher(quote);
   }
   function closeVoucher() {
     var modal = document.getElementById('voucherModal');
     if (modal) modal.hidden = true;
   }
-  function paintVoucher(data, state) {
-    var ok = document.getElementById('voucherOk');
-    var err = document.getElementById('voucherErr');
+  function paintVoucher(data, attempted) {
     var sum = document.getElementById('voucherSummary');
     var games = document.getElementById('voucherGames');
     var sub = document.getElementById('voucherSub');
-    var applyBtn = document.getElementById('voucherApply');
-    var input = document.getElementById('voucherCode');
     var lines = (data && data.lines) || [];
     var n = lines.length;
     if (sub) sub.textContent = n + (n === 1 ? ' game' : ' games') + ' · a voucher is optional';
-    if (applyBtn) {
-      var on = state === 'ok' && !!(data && data.code);
-      applyBtn.textContent = on ? 'Remove' : 'Apply';
-      applyBtn.classList.toggle('is-remove', on);
-    }
-    if (input && state === 'ok' && data && data.code) input.value = data.code;
-    if (ok) {
-      ok.hidden = state !== 'ok';
-      if (state === 'ok' && data) {
-        var note = data.note || 'The deposit is not discounted.';
-        var prefix = (data.code || '') + ' applied.';
-        if (note.indexOf(prefix) === 0) note = note.slice(prefix.length).trim();
-        ok.innerHTML = '<b>' + escapeHtml(data.code || 'Code') + ' applied</b><span>' + escapeHtml(note) + '</span>';
-      }
-    }
-    if (err) {
-      err.hidden = state !== 'err';
-      var title = err.querySelector('b');
-      var detail = err.querySelector('span');
-      if (title) title.textContent = (data && data.message && data.message !== 'Code not valid') ? data.message : 'Code not valid';
-      if (detail) detail.textContent = 'Check the code and try again. You can still continue to payment without a voucher.';
-    }
+    paintCheckoutVoucher(data, attempted);
     if (games) {
       games.innerHTML = lines.map(function (line) {
         var chip = line.account_type === 'tr' ? 'is-tr' : line.account_type === 'ps4' ? 'is-ps4' : 'is-nt';
@@ -285,7 +404,6 @@
     }
     sum.innerHTML =
       '<div class="voucher-sum-row"><span>Rental subtotal</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
-      (data && data.discount ? '<div class="voucher-sum-row voucher-off"><span><span class="voucher-code-chip">' + escapeHtml(data.code || '') + '</span></span><span>−₱' + labels.discount + '</span></div>' : '') +
       '<div class="voucher-sum-row"><span>Refundable deposit</span><span>₱' + (labels.deposit || '0') + '</span></div>' +
       '<p class="voucher-note">' + escapeHtml(note) + '</p>' +
       '<div class="voucher-sum-row voucher-sum-total"><span>Total to send</span><b>₱' + (labels.total || '0') + '</b></div>';
@@ -295,38 +413,48 @@
   if (checkout) checkout.addEventListener('click', function () {
     refresh().then(openVoucher);
   });
-  var voucherForm = document.getElementById('voucherForm');
-  if (voucherForm) voucherForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var input = document.getElementById('voucherCode');
-    var applyBtn = document.getElementById('voucherApply');
-    if (applyBtn && applyBtn.classList.contains('is-remove')) {
-      applied = '';
-      if (input) input.value = '';
-      refresh().then(function () { paintVoucher(quote, ''); });
-      return;
+  function clearVoucher() {
+    writeCode('');
+    var a = document.getElementById('basketVoucherInput');
+    var b = document.getElementById('voucherCode');
+    if (a) a.value = '';
+    if (b) b.value = '';
+    refresh();
+  }
+  function wireVoucher(linkId, inputId, applyId, cancelId, removeId) {
+    var link = document.getElementById(linkId);
+    var input = document.getElementById(inputId);
+    var apply = document.getElementById(applyId);
+    var cancel = document.getElementById(cancelId);
+    var remove = document.getElementById(removeId);
+    if (link) link.addEventListener('click', function () {
+      setMode(link.parentNode.id, 'open');
+      if (input) input.focus();
+      setApplyEnabled(input, apply);
+    });
+    if (input) {
+      input.addEventListener('input', function () { setApplyEnabled(input, apply); });
+      input.addEventListener('keyup', function () { setApplyEnabled(input, apply); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        applyBasketCode(input.value);
+      });
     }
-    var code = (input && input.value || '').trim();
-    if (!code) return;
-    fetch('/api/basket/quote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload(code))
-    }).then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
-      .then(function (pack) {
-        if (pack.data && pack.data.ok) {
-          applied = pack.data.code || code;
-          quote = pack.data;
-          paintVoucher(pack.data, 'ok');
-        } else {
-          applied = '';
-          paintVoucher(pack.data || quote, 'err');
-        }
-      }).catch(function () { paintVoucher(quote, 'err'); });
-  });
+    if (apply) apply.addEventListener('click', function () { applyBasketCode(input && input.value); });
+    if (cancel) cancel.addEventListener('click', function () {
+      if (input) input.value = '';
+      var err = link && link.parentNode.querySelector('.bv-err');
+      if (err) { err.hidden = true; err.textContent = ''; }
+      setMode(link.parentNode.id, 'link');
+    });
+    if (remove) remove.addEventListener('click', clearVoucher);
+  }
+  wireVoucher('basketVoucherLink', 'basketVoucherInput', 'basketVoucherApply', 'basketVoucherCancel', 'basketVoucherRemove');
+  wireVoucher('checkoutVoucherLink', 'voucherCode', 'voucherApply', 'checkoutVoucherCancel', 'checkoutVoucherRemove');
 
   function pay(withCode) {
-    var body = payload(withCode ? applied : '');
+    var body = payload(withCode && quote && quote.code ? quote.code : '');
     fetch('/api/basket/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -334,6 +462,7 @@
     }).then(function (res) { return res.json(); }).then(function (data) {
       if (data && data.href) {
         write([]);
+        writeCode('');
         window.location.href = data.href;
         return;
       }
@@ -341,7 +470,7 @@
     }).catch(function () { paintVoucher(quote, 'err'); });
   }
   var go = document.getElementById('voucherContinue');
-  if (go) go.addEventListener('click', function () { pay(!!applied); });
+  if (go) go.addEventListener('click', function () { pay(!!(quote && quote.code)); });
   var vx = document.getElementById('voucherClose');
   if (vx) vx.addEventListener('click', closeVoucher);
 

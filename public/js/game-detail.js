@@ -32,6 +32,10 @@ function phSetVoucherQuote(quote) {
   voucherQuote = quote && quote.ok ? quote : null;
   const field = document.getElementById('orderPromoCode');
   if (field) field.value = voucherQuote ? voucherQuote.code : '';
+  try {
+    if (voucherQuote && voucherQuote.code) localStorage.setItem('ph-voucher', voucherQuote.code);
+    else localStorage.removeItem('ph-voucher');
+  } catch (err) {}
   refreshVoucherPrices();
 }
 

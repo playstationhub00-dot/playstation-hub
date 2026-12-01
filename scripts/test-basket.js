@@ -38,16 +38,16 @@ ok('MONTHLY10 on a mixed basket matches the owner example', () => {
   });
   assert.strictEqual(quoted.ok, true);
   assert.strictEqual(quoted.subtotal, 1447);
-  assert.strictEqual(quoted.discount, 69.9);
+  assert.strictEqual(quoted.discount, 70);
   assert.strictEqual(quoted.deposit, 100);
-  assert.strictEqual(quoted.amount_due, 1377.1);
-  assert.strictEqual(quoted.total, 1477.1);
-  assert.strictEqual(quoted.labels.total, '1,477.10');
+  assert.strictEqual(quoted.amount_due, 1377);
+  assert.strictEqual(quoted.total, 1477);
+  assert.strictEqual(quoted.labels.total, '1,477');
   assert.strictEqual(quoted.labels.subtotal, '1,447');
   assert.strictEqual(basket.formatPeso(1547), '1,547');
   assert.strictEqual(basket.formatPeso(69.9), '69.90');
   assert.strictEqual(quoted.lines[1].price, 399);
-  assert.ok(quoted.note.includes('₱69.90 from PS Plus Deluxe (₱699)'));
+  assert.ok(quoted.note.includes('₱70 from PS Plus Deluxe (₱699)'));
   assert.ok(quoted.note.includes('Weekly lines are unchanged'));
 });
 
@@ -55,7 +55,7 @@ ok('a bad code is rejected and a second code cannot replace the maths by itself'
   const priced = basket.priceLines(games, picks, 100);
   const bad = basket.applyCode(priced, { code: 'NOPE', offers: [vouchers.monthly10Offer()], now: NOW });
   assert.strictEqual(bad.ok, false);
-  assert.strictEqual(bad.message, 'Code not valid');
+  assert.strictEqual(bad.message, 'Code not found.');
   assert.strictEqual(bad.discount, 0);
   const weeklyOnly = basket.priceLines(games, [
     { game_id: 2, account_type: 'tr', days: 7 },
@@ -158,6 +158,8 @@ async function main() {
     assert.ok(home.body.includes('>Rent now</span>'));
     assert.ok(home.body.includes('Review your order'));
     assert.ok(home.body.includes('placeholder="Enter voucher code"'));
+    assert.ok(home.body.includes('id="basketVoucherInput"'));
+    assert.ok(home.body.includes('Have a voucher?'));
     assert.ok(!home.body.includes('placeholder="MONTHLY10"'));
     assert.ok(!home.body.includes('id="voucherSkip"'));
     assert.ok(!home.body.includes('Card payment'));
@@ -173,9 +175,9 @@ async function main() {
   ok('the server ignores client prices and returns the example total', () => {
     assert.strictEqual(quoted.status, 200);
     assert.strictEqual(quote.subtotal, 1447);
-    assert.strictEqual(quote.discount, 69.9);
+    assert.strictEqual(quote.discount, 70);
     assert.strictEqual(quote.deposit, 100);
-    assert.strictEqual(quote.total, 1477.1);
+    assert.strictEqual(quote.total, 1477);
     assert.ok(quote.lines[0].offered.includes('nt'));
     assert.ok(quote.lines[0].offered.includes('tr'));
     assert.ok(quote.lines[0].offered.includes('ps4'));
@@ -185,7 +187,7 @@ async function main() {
   const bad = await call('POST', '/api/basket/quote', { lines: picks, code: 'NOTACODE' });
   ok('an unknown code stays invalid', () => {
     assert.strictEqual(bad.status, 400);
-    assert.strictEqual(JSON.parse(bad.body).message, 'Code not valid');
+    assert.strictEqual(JSON.parse(bad.body).message, 'Code not found.');
   });
 
   const full = await call('POST', '/api/basket/quote', { lines: [{ game_id: 4, account_type: 'nt', days: 7 }] });
@@ -206,9 +208,9 @@ async function main() {
   assert.ok(page.body.includes('Silent Hill f'));
   assert.ok(page.body.includes('Phantom Blade Zero'));
   assert.ok(page.body.includes('MONTHLY10'));
-    assert.ok(page.body.includes('1,477.10'));
-    assert.ok(page.body.includes('Pay · ₱1,477.10'));
-    assert.ok(page.body.includes('Amount: PHP 1,477.10'));
+    assert.ok(page.body.includes('1,477'));
+    assert.ok(page.body.includes('Pay · ₱1,477'));
+    assert.ok(page.body.includes('Amount: PHP 1,477'));
   ['GCash', 'Maya', 'QR Ph', 'PayPal', 'Bank transfer'].forEach(label => assert.ok(page.body.includes(label), label));
   assert.ok(!page.body.includes('Pay now —'));
   const single = await call('POST', '/api/checkout/start', {
