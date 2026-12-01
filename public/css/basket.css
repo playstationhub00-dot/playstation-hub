@@ -271,6 +271,46 @@ body .basket-panel > footer.basket-f {
 .basket-total, .voucher-sum-total { font-size: 1.05rem; margin-top: 8px; }
 .basket-total b, .voucher-sum-total b { color: #F5B800; font-size: 1.25rem; }
 .basket-note { color: #9a9a9a; font-size: 0.75rem; margin: 4px 0 8px; }
+.basket-voucher { margin: 10px 0 6px; }
+.basket-voucher-label { color: #F5B800; font-weight: 800; font-size: 0.92rem; margin-bottom: 6px; }
+.basket-voucher-row { display: flex; gap: 8px; }
+.basket-voucher-row input {
+  flex: 1;
+  min-width: 0;
+  background: #0e0e0e;
+  color: #fff;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+}
+.basket-voucher-apply {
+  background: #F5B800;
+  color: #111;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 800;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.basket-voucher-apply:disabled,
+.basket-voucher-apply.is-wait { background: #2a2a2a; color: #777; cursor: default; }
+.basket-voucher-apply.is-remove { background: #2a2a2a; color: #eee; }
+.basket-voucher-err {
+  margin: 8px 0 0;
+  background: #2a1214;
+  color: #ffb4b4;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+.basket-voucher-ok { margin: 6px 0 0; color: #8ee0a8; font-size: 0.82rem; font-weight: 700; }
+.basket-off { color: #8ee0a8; }
+.basket-off b { color: #8ee0a8; font-weight: 800; }
+.basket-off[hidden],
+.basket-voucher-err[hidden],
+.basket-voucher-ok[hidden] { display: none !important; }
 .basket-checkout, .voucher-apply {
   width: 100%;
   margin-top: 10px;

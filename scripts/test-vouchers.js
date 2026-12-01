@@ -130,7 +130,7 @@ ok('MONTHLY10 works on monthly rentals only', () => {
   const q = ask({ days: 7 });
   assert.strictEqual(q.ok, false);
   assert.strictEqual(q.error, 'monthly_only');
-  assert.strictEqual(q.message, 'MONTHLY10 works on monthly rentals only. Switch to Monthly?');
+  assert.strictEqual(q.message, 'MONTHLY10 is for monthly rentals only.');
   assert.strictEqual(q.action, 'Switch to Monthly?');
   assert.strictEqual(vouchers.settle(q), null);
 });

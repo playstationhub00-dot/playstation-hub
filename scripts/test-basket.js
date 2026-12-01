@@ -55,7 +55,7 @@ ok('a bad code is rejected and a second code cannot replace the maths by itself'
   const priced = basket.priceLines(games, picks, 100);
   const bad = basket.applyCode(priced, { code: 'NOPE', offers: [vouchers.monthly10Offer()], now: NOW });
   assert.strictEqual(bad.ok, false);
-  assert.strictEqual(bad.message, 'Code not valid');
+  assert.strictEqual(bad.message, 'Code not found.');
   assert.strictEqual(bad.discount, 0);
   const weeklyOnly = basket.priceLines(games, [
     { game_id: 2, account_type: 'tr', days: 7 },
@@ -158,6 +158,8 @@ async function main() {
     assert.ok(home.body.includes('>Rent now</span>'));
     assert.ok(home.body.includes('Review your order'));
     assert.ok(home.body.includes('placeholder="Enter voucher code"'));
+    assert.ok(home.body.includes('id="basketVoucherInput"'));
+    assert.ok(home.body.includes('Have a voucher?'));
     assert.ok(!home.body.includes('placeholder="MONTHLY10"'));
     assert.ok(!home.body.includes('id="voucherSkip"'));
     assert.ok(!home.body.includes('Card payment'));
@@ -185,7 +187,7 @@ async function main() {
   const bad = await call('POST', '/api/basket/quote', { lines: picks, code: 'NOTACODE' });
   ok('an unknown code stays invalid', () => {
     assert.strictEqual(bad.status, 400);
-    assert.strictEqual(JSON.parse(bad.body).message, 'Code not valid');
+    assert.strictEqual(JSON.parse(bad.body).message, 'Code not found.');
   });
 
   const full = await call('POST', '/api/basket/quote', { lines: [{ game_id: 4, account_type: 'nt', days: 7 }] });
