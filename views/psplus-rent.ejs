@@ -152,35 +152,6 @@
         <p class="gd-muted" id="gdTrial">Non-Trophy: free 3-hour trial, no deposit.</p>
         <% } %>
 
-        <% const gdPromoLines = (typeof promoCheckoutLines === 'function') ? promoCheckoutLines(null, null) : []; %>
-        <div class="gd-perks">
-          <% if (gdPromoLines.length) { %>
-          <div class="gd-promo-note" id="gdPromoNote">
-            <%- include('partials/promo-lines', { items: gdPromoLines, compact: true }) %>
-          </div>
-          <% } %>
-          <% if (typeof voucherHint !== 'undefined' && voucherHint) { %>
-          <button type="button" class="gd-perk gd-perk-code" id="voucherHint" onclick="fillVoucherCode('<%= voucherHint.code %>')"><%= voucherHint.code %> −<%= voucherHint.pct %>%</button>
-          <% } %>
-        </div>
-
-        <button type="button" class="bp-voucher-toggle" id="voucherToggle" <%= allUnavail ? 'hidden' : '' %> onclick="var b=document.getElementById('voucherBox'); b.hidden=!b.hidden;">Have a voucher?</button>
-        <div class="vc" id="voucherBox" hidden data-game-id="psplus" data-error="<%= typeof voucher_error !== 'undefined' ? voucher_error : '' %>">
-          <div class="lb" id="voucherLabel">Promo code</div>
-          <button type="button" class="vmore" id="voucherAnother" hidden>Enter another code</button>
-          <div class="vrow" id="voucherEntry">
-            <span class="vin-wrap">
-              <input class="vin" id="voucherInput" maxlength="24" placeholder="Promo code" autocomplete="off" aria-label="Promo code">
-              <span class="vcheck" id="voucherCheck" hidden aria-hidden="true">✓</span>
-            </span>
-            <button type="button" class="vbtn dis" id="voucherApply" disabled>Apply</button>
-            <button type="button" class="vremove" id="voucherRemove" hidden>Remove</button>
-          </div>
-          <div class="vok" id="voucherApplied" hidden></div>
-          <div class="verr" id="voucherError" hidden></div>
-          <div class="vfine" id="voucherFine">One code per order. Codes can't be combined with other vouchers or Rewards.</div>
-        </div>
-
         <div class="gd-total-box" id="totalBox">
           <div class="gd-total-rows" id="totalRows"></div>
           <div class="gd-total-final">
@@ -395,7 +366,6 @@ function gpTab(id, btn) {
 </script>
 <script src="/js/messenger-text.js?v=<%= assetV %>"></script>
 <script src="/js/game-detail.js?v=<%= assetV %>"></script>
-<script src="/js/voucher-box.js?v=<%= assetV %>"></script>
 <script>
 function pspReserve() {
   var btn = document.getElementById('ctaBtn');

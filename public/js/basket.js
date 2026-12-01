@@ -25,10 +25,17 @@
       }).slice(0, 8) : [];
     } catch (e) { return []; }
   }
+  var notice = '';
+
   function write(rows) {
+    notice = '';
     localStorage.setItem(KEY, JSON.stringify(rows));
     paintAdded();
     paintCount();
+    try {
+      var ev = typeof Event === 'function' ? new Event('ph-basket-change') : { type: 'ph-basket-change' };
+      window.dispatchEvent(ev);
+    } catch (e) {}
   }
   function money(n) {
     var cents = Math.round((Number(n) || 0) * 100);
@@ -39,15 +46,26 @@
   }
   function peso(label) { return '₱' + (label == null ? '0' : label); }
 
+  function basketHeadline(rows) {
+    var n = rows.length;
+    var head = n + (n === 1 ? ' game' : ' games');
+    if (!n) return '0 games · mix Weekly and Monthly as you like';
+    var buys = rows.filter(function (row) { return row && row.buy; }).length;
+    if (buys && buys < n) return head + ' · rent and Permanent';
+    if (buys) return head + ' · Permanent';
+    return head + ' · mix Weekly and Monthly as you like';
+  }
+
   function paintCount() {
-    var n = read().length;
+    var rows = read();
+    var n = rows.length;
     var badge = document.getElementById('navBasketCount');
     if (badge) {
       badge.textContent = String(n);
       badge.hidden = n < 1;
     }
     var line = document.getElementById('basketCountLine');
-    if (line) line.textContent = n + (n === 1 ? ' game' : ' games') + ' · mix Weekly and Monthly as you like';
+    if (line) line.textContent = basketHeadline(rows);
     var btn = document.getElementById('navBasketToggle');
     if (btn) btn.setAttribute('aria-label', n ? ('Basket, ' + n + (n === 1 ? ' game' : ' games')) : 'Basket');
   }
@@ -105,13 +123,23 @@
     ((data && data.lines) || []).forEach(function (line) { byId[String(line.game_id)] = line; });
     linesEl.innerHTML = rows.map(function (row, index) {
       var line = byId[String(row.id)] || {
-        game_id: row.id, game_title: 'Game', account_type: row.type, days: row.days, price: null, offered: [row.type]
+        game_id: row.id, game_title: 'Game', account_type: row.type,
+        days: row.buy ? null : row.days, is_buy: !!row.buy, price: null,
+        plan: row.buy ? 'Permanent' : '',
+        offered: row.buy ? (row.type === 'tr' ? ['nt', 'tr'] : ['nt', 'tr']) : [row.type]
       };
+      if (row.buy) line.is_buy = true;
       var cover = line.cover
         ? '<img class="basket-cover" src="' + String(line.cover).replace(/"/g, '') + '" alt="">'
         : '<div class="basket-cover ph">No cover</div>';
       var price = line.price == null ? '…' : ('₱' + money(line.price));
       var title = line.game_title || 'Game';
+      var plan = line.is_buy
+        ? '<div class="basket-plan" role="group" aria-label="Permanent"><span class="basket-plan-btn on">Permanent</span></div>'
+        : '<div class="basket-plan" role="group" aria-label="Weekly or Monthly">' +
+            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 7 ? ' on' : '') + '" data-act="days" data-days="7">Weekly</button>' +
+            '<button type="button" class="basket-plan-btn' + (Number(line.days) === 30 ? ' on' : '') + '" data-act="days" data-days="30">Monthly</button>' +
+          '</div>';
       return '<article class="basket-line" data-i="' + index + '">' +
         cover +
         '<div class="basket-main">' +
@@ -119,32 +147,34 @@
           '<div class="basket-price">' + price + '</div></div>' +
           '<div class="basket-meta">' +
             '<div class="basket-segs">' + typeButtons(line) + '</div>' +
-            '<div class="basket-plan" role="group" aria-label="Weekly or Monthly">' +
-              '<button type="button" class="basket-plan-btn' + (Number(line.days) === 7 ? ' on' : '') + '" data-act="days" data-days="7">Weekly</button>' +
-              '<button type="button" class="basket-plan-btn' + (Number(line.days) === 30 ? ' on' : '') + '" data-act="days" data-days="30">Monthly</button>' +
-            '</div>' +
+            plan +
           '</div></div>' +
         '<button type="button" class="basket-remove" data-act="remove" aria-label="Remove ' + escapeHtml(title) + '">×</button></article>';
     }).join('');
     var labels = (data && data.labels) || {};
+    var hasBuy = !!(data && data.has_buy) || rows.some(function (row) { return row && row.buy; });
+    var subLabel = document.getElementById('basketSubtotalLabel');
+    if (subLabel) subLabel.textContent = hasBuy ? 'Subtotal' : 'Rental subtotal';
     document.getElementById('basketSubtotal').textContent = peso(labels.subtotal || '0');
     document.getElementById('basketDeposit').textContent = peso(labels.deposit || '0');
     document.getElementById('basketTotal').textContent = peso(labels.total || '0');
     var note = document.getElementById('basketDepositNote');
     if (note) {
+      var hasBuyNote = !!(data && data.has_buy) || read().some(function (row) { return row && row.buy; });
       note.textContent = (data && data.deposit) > 0
-        ? 'A refundable deposit applies to each Trophy or PS4 Primary line. Each game is priced on its own. No bundle discount.'
+        ? ((hasBuyNote ? 'A refundable deposit applies to each Trophy or PS4 Primary rental. Buys have no deposit. ' : 'A refundable deposit applies to each Trophy or PS4 Primary line. ') + 'Each game is priced on its own. No bundle discount.')
         : 'Each game is priced on its own. No bundle discount.';
     }
     var err = document.getElementById('basketLiveErr');
-    if (data && data.ok === false) {
+    var message = notice || ((data && data.ok === false) ? (data.message || 'Check the basket and try again.') : '');
+    if (message) {
       if (!err) {
         err = document.createElement('p');
         err.id = 'basketLiveErr';
         err.className = 'basket-err';
         linesEl.parentNode.insertBefore(err, foot);
       }
-      err.textContent = data.message || 'Check the basket and try again.';
+      err.textContent = message;
     } else if (err) err.textContent = '';
   }
 
@@ -156,6 +186,7 @@
   function payload(code) {
     return {
       lines: read().map(function (row) {
+        if (row.buy) return { game_id: row.id, account_type: row.type, buy: true };
         return { game_id: row.id, account_type: row.type, days: Number(row.days) === 30 ? 30 : 7 };
       }),
       code: code == null ? readCode() : code,
@@ -313,6 +344,19 @@
     });
   }
 
+  function lineFrom(id, type, days) {
+    var account = type === 'tr' || type === 'ps4' || type === 'nt' ? type : '';
+    var plan = Number(days) === 30 ? 30 : (Number(days) === 7 ? 7 : 0);
+    if (!account || !plan) return null;
+    return {
+      id: /^\d+$/.test(String(id)) ? Number(id) : id,
+      type: account,
+      days: plan
+    };
+  }
+
+  // Catalogue cards skip a game that is already in the basket and keep the
+  // card's default account type and plan. The rent panel uses addOrReplace.
   function addFrom(btn) {
     var id = btn.getAttribute('data-basket-id');
     var rows = read();
@@ -328,6 +372,38 @@
     write(rows);
     openPanel();
   }
+
+  function buyLineFrom(id, type) {
+    var account = type === 'tr' || type === 'nt' ? type : '';
+    if (!account) return null;
+    return {
+      id: /^\d+$/.test(String(id)) ? Number(id) : id,
+      type: account,
+      buy: true
+    };
+  }
+
+  function addOrReplace(id, type, days, opts) {
+    var line = (opts && opts.buy) ? buyLineFrom(id, type) : lineFrom(id, type, days);
+    if (!line) return { ok: false, message: (opts && opts.buy) ? 'Pick Non-Trophy or Trophy.' : 'Pick an account type and a duration.' };
+    var rows = read();
+    var index = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) === String(line.id)) { index = i; break; }
+    }
+    if (index === -1 && rows.length >= 8) {
+      notice = 'Your basket is full (8 games). Remove one to add this game.';
+      openPanel();
+      return { ok: false, full: true, message: notice };
+    }
+    if (index === -1) rows.push(line);
+    else rows[index] = line;
+    write(rows);
+    openPanel();
+    return { ok: true, replaced: index !== -1 };
+  }
+
+  window.phBasket = { read: read, addOrReplace: addOrReplace, open: openPanel };
 
   document.addEventListener('click', function (e) {
     var add = e.target.closest && e.target.closest('.basket-add');
@@ -356,8 +432,11 @@
     var row = rows[index];
     if (!row) return;
     if (btn.getAttribute('data-act') === 'remove') rows.splice(index, 1);
-    if (btn.getAttribute('data-act') === 'type') row.type = btn.getAttribute('data-type');
-    if (btn.getAttribute('data-act') === 'days') row.days = Number(btn.getAttribute('data-days'));
+    if (btn.getAttribute('data-act') === 'type') {
+      var nextType = btn.getAttribute('data-type');
+      if (!(row.buy && nextType === 'ps4')) row.type = nextType;
+    }
+    if (btn.getAttribute('data-act') === 'days' && !row.buy) row.days = Number(btn.getAttribute('data-days'));
     write(rows);
     refresh();
   });
@@ -403,7 +482,7 @@
       note += ' This order has ' + deps.length + ' deposit' + (deps.length === 1 ? '' : 's') + ' (' + deps.map(function (line) { return line.game_title; }).join(', ') + ').';
     }
     sum.innerHTML =
-      '<div class="voucher-sum-row"><span>Rental subtotal</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
+      '<div class="voucher-sum-row"><span>' + ((data && data.has_buy) ? 'Subtotal' : 'Rental subtotal') + '</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
       '<div class="voucher-sum-row"><span>Refundable deposit</span><span>₱' + (labels.deposit || '0') + '</span></div>' +
       '<p class="voucher-note">' + escapeHtml(note) + '</p>' +
       '<div class="voucher-sum-row voucher-sum-total"><span>Total to send</span><b>₱' + (labels.total || '0') + '</b></div>';

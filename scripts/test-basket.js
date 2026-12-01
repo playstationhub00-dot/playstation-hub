@@ -66,6 +66,37 @@ ok('a bad code is rejected and a second code cannot replace the maths by itself'
   assert.strictEqual(monthly.error, 'monthly_only');
 });
 
+ok('a buy is permanent with no deposit, and MONTHLY10 skips it', () => {
+  const owned = { id: 9, title: 'Own Game', buy_nt_price: 2499, buy_tr_price: 2999, nt_price_30d: 699, nt_price_7d: 349 };
+  const buy = basket.priceLines([owned], [{ game_id: 9, account_type: 'nt', buy: true }], 100);
+  assert.strictEqual(buy.ok, true);
+  assert.strictEqual(buy.lines[0].is_buy, true);
+  assert.strictEqual(buy.lines[0].days, null);
+  assert.strictEqual(buy.lines[0].plan, 'Permanent');
+  assert.strictEqual(buy.lines[0].price, 2499);
+  assert.strictEqual(buy.lines[0].deposit, 0);
+  assert.strictEqual(buy.deposit, 0);
+  assert.ok(!buy.lines[0].offered.includes('ps4'));
+  const trophy = basket.priceLines([owned], [{ game_id: 9, account_type: 'tr', buy: true }], 100);
+  assert.strictEqual(trophy.lines[0].price, 2999);
+  const ps4 = basket.priceLines([owned], [{ game_id: 9, account_type: 'ps4', buy: true }], 100);
+  assert.strictEqual(ps4.ok, false);
+  const mixed = basket.priceLines(
+    [games[0], owned],
+    [{ game_id: 1, account_type: 'nt', days: 30 }, { game_id: 9, account_type: 'nt', buy: true }],
+    100
+  );
+  const quoted = basket.applyCode(mixed, { code: 'MONTHLY10', offers: [vouchers.monthly10Offer()], now: NOW });
+  assert.strictEqual(quoted.ok, true);
+  assert.strictEqual(quoted.subtotal, 3198);
+  assert.strictEqual(quoted.discount, 70);
+  assert.strictEqual(quoted.deposit, 0);
+  assert.strictEqual(quoted.total, 3128);
+  assert.strictEqual(quoted.has_buy, true);
+  const refused = basket.applyCode(buy, { code: 'MONTHLY10', offers: [vouchers.monthly10Offer()], now: NOW });
+  assert.strictEqual(refused.ok, false);
+});
+
 ok('the same game is priced once, and a non-trophy line has no deposit', () => {
   const priced = basket.priceLines(games, picks.concat([{ game_id: 1, account_type: 'tr', days: 7 }]), 100);
   assert.strictEqual(priced.lines.length, 3);

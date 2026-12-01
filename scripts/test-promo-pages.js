@@ -126,12 +126,10 @@ async function main() {
     assert.ok(page.body.includes('Paid rentals only'));
     const game = await call('GET', '/game/elden-ring', { headers: { Cookie: sid } });
     assert.strictEqual(game.status, 200, game.status + ' ' + game.body.slice(0, 180));
-    assert.ok(game.body.includes('gd-promo-note'));
-    assert.ok(game.body.includes('gd-promo-item'));
-    assert.ok((game.body.match(/class="gd-promo-item"/g) || []).length >= 2);
-    assert.ok(game.body.includes('Every 5th paid rental'));
-    assert.ok(game.body.includes('Free rental'));
-    assert.ok(game.body.includes('Rebook'));
+    const rent = game.body.slice(game.body.indexOf('id="rentPanel"'), game.body.indexOf('<!-- /rentPanel -->'));
+    assert.ok(!rent.includes('gd-promo-note') && !rent.includes('gd-perks'), 'the rent panel no longer shows loyalty chips');
+    assert.ok(!rent.includes('Every 5th paid rental') && !rent.includes('Rebook'));
+    assert.ok(!rent.includes('Have a voucher?'));
     assert.ok(!game.body.includes('gc2-badge-promo'));
     assert.ok(!game.body.includes('usd-badge-promo'));
     const faq = await call('GET', '/faq');

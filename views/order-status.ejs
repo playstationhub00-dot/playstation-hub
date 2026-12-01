@@ -49,7 +49,10 @@
   const typeLabel = order.account_type === 'tr' ? 'Trophy' : order.account_type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
   const durLabel = order.days === 7 ? 'Weekly' : 'Monthly';
   const totalDue = (order.amount_due || 0) + (order.deposit_due || 0);
-  const rentLabel = order.is_buy ? 'Purchase price' : (order.is_reservation ? (order.upcoming_game_id ? 'Reservation price' : 'Priority reservation fee') : 'Rent');
+  const basketItemsEarly = Array.isArray(order.items) ? order.items.filter(Boolean) : [];
+  const basketHasBuy = basketItemsEarly.some(it => it && it.is_buy);
+  const basketHasRent = basketItemsEarly.some(it => it && !it.is_buy);
+  const rentLabel = basketHasBuy && basketHasRent ? 'Subtotal' : (order.is_buy || (basketHasBuy && !basketHasRent) ? 'Purchase price' : (order.is_reservation ? (order.upcoming_game_id ? 'Reservation price' : 'Priority reservation fee') : 'Rent'));
   const pesoText = n => {
     const v = Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
     const body = Number.isInteger(v) ? String(v) : v.toFixed(2);
@@ -60,7 +63,7 @@
   const basketItems = Array.isArray(order.items) ? order.items.filter(Boolean) : [];
   const basketMsgLines = basketItems.map(it => {
     const itemType = it.account_type === 'tr' ? 'Trophy' : it.account_type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
-    const itemPlan = it.days === 7 ? 'Weekly' : 'Monthly';
+    const itemPlan = it.is_buy ? 'Permanent' : (it.days === 7 ? 'Weekly' : 'Monthly');
     return it.game_title + ' — ' + itemType + ', ' + itemPlan;
   });
 
@@ -162,7 +165,7 @@
     <% if (basketItems.length) { %>
       <% basketItems.forEach(function (it) { %>
       <% const itemType = it.account_type === 'tr' ? 'Trophy' : it.account_type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy'; %>
-      <% const itemPlan = it.days === 7 ? 'Weekly' : 'Monthly'; %>
+      <% const itemPlan = it.is_buy ? 'Permanent' : (it.days === 7 ? 'Weekly' : 'Monthly'); %>
       <div class="ord-row"><span><%= it.game_title %></span><span><%= itemType %> · <%= itemPlan %> · ₱<%= pesoText(it.price) %></span></div>
       <% }) %>
     <% } else { %>

@@ -207,14 +207,16 @@ async function main() {
     assert.ok(/<span class="gd-dur-price" id="price-30"><span class="gd-dur-price-orig">₱699<\/span> ₱629<\/span>/.test(open.body), 'monthly shows the 10% promo');
     assert.ok(open.body.includes('<span class="gd-dur-promo">10% OFF</span>'));
   });
-  await okAsync('the panel matches the game card: totals, voucher, fees, and the PS Plus order form', async () => {
+  await okAsync('the panel matches the game card: totals, fees, and the PS Plus order form', async () => {
     assert.ok(open.body.includes('<a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" class="gd-msg-primary" id="ctaMsgPrimary" data-track-source="game">'));
     assert.ok(open.body.includes('<span class="gd-msg-main" id="ctaMsgMain">Rent now</span>'));
     assert.ok(open.body.includes('YOUR MESSAGE WILL SAY') && open.body.includes('id="ctaMsgPreview"'));
-    assert.ok(open.body.includes('Have a voucher?'));
-    assert.ok(open.body.includes('data-game-id="psplus"'));
-    assert.ok(open.body.includes('/js/voucher-box.js?v='));
-    assert.ok(open.body.includes('id="voucherError"'));
+    const rent = open.body.slice(open.body.indexOf('id="rentPanel"'), open.body.indexOf('id="gpTabs"'));
+    assert.ok(!rent.includes('Have a voucher?') && !rent.includes('id="voucherBox"') && !rent.includes('gd-perks'));
+    assert.ok(!rent.includes('5th') && !rent.includes('Rebook'));
+    assert.ok(open.body.includes('id="basketVoucherLink">Have a voucher?'));
+    assert.ok(!open.body.includes('/js/voucher-box.js'));
+    assert.ok(!open.body.includes('id="voucherError"'));
     assert.ok(open.body.includes('>Total to send</span>'));
     assert.ok(open.body.includes('Fees &amp; payment') || open.body.includes('Fees & payment'));
     assert.ok(!open.body.includes('To send now') && !open.body.includes('ORDER SUMMARY'));

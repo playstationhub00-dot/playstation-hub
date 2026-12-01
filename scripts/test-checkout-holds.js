@@ -128,11 +128,13 @@ ok('an env number is a real method', () => {
 
 console.log('\npanel source');
 
-ok('the voucher link is hidden when every slot is full, and a picked full type hides it too', () => {
+ok('the rent panel has no voucher box; checkout still lists the payment methods', () => {
   const page = fs.readFileSync(path.join(__dirname, '../views/game-detail.ejs'), 'utf8');
-  const js = fs.readFileSync(path.join(__dirname, '../public/js/game-detail.js'), 'utf8');
-  assert.ok(page.includes("allUnavail ? 'hidden' : ''"));
-  assert.ok(js.includes('voucherToggle.hidden = isBookedNow()'));
+  const rent = page.slice(page.indexOf('id="rentPanel"'), page.indexOf('<!-- /rentPanel -->'));
+  assert.ok(!rent.includes('voucherToggle') && !rent.includes('voucherBox') && !rent.includes('gd-perks'));
+  assert.ok(rent.includes('addRentToBasket()'));
+  assert.ok(!rent.includes("checkoutOpen('rent')"));
+  assert.ok(page.includes("checkoutOpen('buy')"));
   const checkout = fs.readFileSync(path.join(__dirname, '../public/js/checkout-flow.js'), 'utf8');
   assert.ok(checkout.includes("$('ckPay').hidden = session.methods.length === 0"));
   assert.ok(checkout.includes('checkoutChangeMethod'));
@@ -259,21 +261,22 @@ async function main() {
   console.log('\npages');
   const openPage = await request('GET', '/game/holdtest');
   assert.strictEqual(openPage.status, 200, openPage.text.slice(0, 400));
-  assert.ok(openPage.text.includes('Have a voucher?'));
-  assert.ok(openPage.text.includes('id="voucherBox" hidden'));
+  assert.ok(openPage.text.includes('id="basketVoucherLink">Have a voucher?'));
+  assert.ok(!openPage.text.includes('id="voucherBox"'));
+  assert.ok(!openPage.text.includes('id="voucherToggle"'));
+  assert.ok(openPage.text.includes('onclick="addRentToBasket()"'));
   assert.ok(openPage.text.includes('checkout-flow.js'));
   assert.ok(openPage.text.includes('Change payment method'));
   assert.ok(openPage.text.includes('Download QR'));
   assert.ok(openPage.text.includes('id="ckDrop"'));
-  assert.ok(!/id="voucherToggle"\s+hidden/.test(openPage.text));
-  console.log('  ok - available panel offers a collapsed voucher');
+  console.log('  ok - available panel adds to the basket; the voucher stays on the basket');
   passed++;
 
   const fullPage = await request('GET', '/game/fulltest');
   assert.strictEqual(fullPage.status, 200, fullPage.text.slice(0, 400));
-  assert.ok(/id="voucherToggle"\s+hidden/.test(fullPage.text));
+  assert.ok(!fullPage.text.includes('id="voucherToggle"'));
   assert.ok(fullPage.text.includes('Buy permanent access instead') || fullPage.text.includes('Get in line') || fullPage.text.includes('Fully booked'));
-  console.log('  ok - a full game hides the voucher');
+  console.log('  ok - a full game has no panel voucher');
   passed++;
 
   console.log('\norders');
