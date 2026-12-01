@@ -460,10 +460,6 @@ function updateCtaState() {
     if (rd) rd.value = selectedDays || '';
   });
 
-  const voucherToggle = document.getElementById('voucherToggle');
-  if (voucherToggle) voucherToggle.hidden = isBookedNow();
-  const voucherBox = document.getElementById('voucherBox');
-  if (voucherBox && isBookedNow()) voucherBox.hidden = true;
   if (ALL_UNAVAIL) {
     if (totalBox) totalBox.style.display = 'none';
     syncBookedChrome(true);
@@ -509,7 +505,12 @@ function updateCtaState() {
     if (ctaSub) ctaSub.style.display = 'none';
   } else {
     const rt = chargedRent(selectedType, selectedDays);
-    if (rt.voucher && rt.discount > 0) {
+    const panelBasket = typeof PANEL_BASKET !== 'undefined' && PANEL_BASKET;
+    if (panelBasket) {
+      // The panel has no voucher field, so the gold button never shows a
+      // struck voucher price. The figure is still the same total Reserve used.
+      ctaBtn.textContent = panelBasketMatches() ? 'Added' : ('Add to basket — ₱' + rt.total);
+    } else if (rt.voucher && rt.discount > 0) {
       ctaBtn.innerHTML = 'Reserve now — <s>₱' + (rt.base + rt.deposit) + '</s> ₱' + rt.total;
     } else {
       ctaBtn.textContent = 'Reserve now — ₱' + rt.total;
@@ -518,6 +519,33 @@ function updateCtaState() {
     ctaBtn.disabled = false;
     if (ctaSub) ctaSub.style.display = '';
   }
+}
+
+function basketRows() {
+  if (window.phBasket && typeof window.phBasket.read === 'function') return window.phBasket.read();
+  try {
+    const raw = JSON.parse(localStorage.getItem('ph-basket') || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (err) { return []; }
+}
+
+function panelBasketMatches() {
+  if (typeof PANEL_GAME_ID === 'undefined' || !selectedType || !selectedDays) return false;
+  return basketRows().some(row => String(row.id) === String(PANEL_GAME_ID) && row.type === selectedType && Number(row.days) === Number(selectedDays));
+}
+
+// Released-game rent panel only. Adds or replaces this game in ph-basket and
+// opens the slide-out. It does not start checkout or a slot hold.
+function addRentToBasket() {
+  if (typeof PANEL_BASKET === 'undefined' || !PANEL_BASKET) return;
+  const btn = document.getElementById('ctaBtn');
+  if (!btn || btn.disabled || !selectedType || !selectedDays) return;
+  if (!window.phBasket || typeof window.phBasket.addOrReplace !== 'function') return;
+  const result = window.phBasket.addOrReplace(PANEL_GAME_ID, selectedType, selectedDays);
+  if (result && result.full) {
+    showValidation(result.message || 'Your basket is full (8 games). Remove one to add this game.');
+  }
+  updateCtaState();
 }
 
 // Mirrors whichever mode is active (rent or buy) into the fixed bottom bar.
@@ -697,6 +725,10 @@ function highlightDurationGrid() {
 }
 
 // Auto-select first available type on load
+window.addEventListener('ph-basket-change', () => {
+  if (typeof PANEL_BASKET !== 'undefined' && PANEL_BASKET) updateCtaState();
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   const preferred = (AVAIL.tr ? document.querySelector('input[name="rentalType"][value="tr"]') : null)
     || (AVAIL.nt ? document.querySelector('input[name="rentalType"][value="nt"]') : null)

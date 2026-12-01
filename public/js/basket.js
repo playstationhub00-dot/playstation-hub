@@ -25,10 +25,17 @@
       }).slice(0, 8) : [];
     } catch (e) { return []; }
   }
+  var notice = '';
+
   function write(rows) {
+    notice = '';
     localStorage.setItem(KEY, JSON.stringify(rows));
     paintAdded();
     paintCount();
+    try {
+      var ev = typeof Event === 'function' ? new Event('ph-basket-change') : { type: 'ph-basket-change' };
+      window.dispatchEvent(ev);
+    } catch (e) {}
   }
   function money(n) {
     var cents = Math.round((Number(n) || 0) * 100);
@@ -137,14 +144,15 @@
         : 'Each game is priced on its own. No bundle discount.';
     }
     var err = document.getElementById('basketLiveErr');
-    if (data && data.ok === false) {
+    var message = notice || ((data && data.ok === false) ? (data.message || 'Check the basket and try again.') : '');
+    if (message) {
       if (!err) {
         err = document.createElement('p');
         err.id = 'basketLiveErr';
         err.className = 'basket-err';
         linesEl.parentNode.insertBefore(err, foot);
       }
-      err.textContent = data.message || 'Check the basket and try again.';
+      err.textContent = message;
     } else if (err) err.textContent = '';
   }
 
@@ -313,6 +321,19 @@
     });
   }
 
+  function lineFrom(id, type, days) {
+    var account = type === 'tr' || type === 'ps4' || type === 'nt' ? type : '';
+    var plan = Number(days) === 30 ? 30 : (Number(days) === 7 ? 7 : 0);
+    if (!account || !plan) return null;
+    return {
+      id: /^\d+$/.test(String(id)) ? Number(id) : id,
+      type: account,
+      days: plan
+    };
+  }
+
+  // Catalogue cards skip a game that is already in the basket and keep the
+  // card's default account type and plan. The rent panel uses addOrReplace.
   function addFrom(btn) {
     var id = btn.getAttribute('data-basket-id');
     var rows = read();
@@ -328,6 +349,28 @@
     write(rows);
     openPanel();
   }
+
+  function addOrReplace(id, type, days) {
+    var line = lineFrom(id, type, days);
+    if (!line) return { ok: false, message: 'Pick an account type and a duration.' };
+    var rows = read();
+    var index = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) === String(line.id)) { index = i; break; }
+    }
+    if (index === -1 && rows.length >= 8) {
+      notice = 'Your basket is full (8 games). Remove one to add this game.';
+      openPanel();
+      return { ok: false, full: true, message: notice };
+    }
+    if (index === -1) rows.push(line);
+    else rows[index] = line;
+    write(rows);
+    openPanel();
+    return { ok: true, replaced: index !== -1 };
+  }
+
+  window.phBasket = { read: read, addOrReplace: addOrReplace, open: openPanel };
 
   document.addEventListener('click', function (e) {
     var add = e.target.closest && e.target.closest('.basket-add');

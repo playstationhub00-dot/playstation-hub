@@ -294,36 +294,6 @@
         <p class="gd-muted" id="gdTrial"><% if (ntAvail) { %>Non-Trophy: free 3-hour trial, no deposit.<% } %><% if (!showPs4) { %> PS4 Primary not offered.<% } %></p>
         <% } %>
 
-        <% const gdPromoLines = (typeof promoCheckoutLines === 'function') ? promoCheckoutLines(game.id, null) : []; %>
-        <div class="gd-perks">
-          <% if (gdPromoLines.length) { %>
-          <div class="gd-promo-note" id="gdPromoNote" data-game-id="<%= game.id %>">
-            <%- include('partials/promo-lines', { items: gdPromoLines, compact: true }) %>
-          </div>
-          <script src="/js/promo-checkout.js?v=<%= assetV %>" defer></script>
-          <% } %>
-          <% if (typeof voucherHint !== 'undefined' && voucherHint) { %>
-          <button type="button" class="gd-perk gd-perk-code" id="voucherHint" onclick="fillVoucherCode('<%= voucherHint.code %>')"><%= voucherHint.code %> −<%= voucherHint.pct %>%</button>
-          <% } %>
-        </div>
-
-        <button type="button" class="bp-voucher-toggle" id="voucherToggle" <%= allUnavail ? 'hidden' : '' %> onclick="var b=document.getElementById('voucherBox'); b.hidden=!b.hidden;">Have a voucher?</button>
-        <div class="vc" id="voucherBox" hidden data-game-id="<%= game.id %>" data-error="<%= typeof voucher_error !== 'undefined' ? voucher_error : '' %>">
-          <div class="lb" id="voucherLabel">Promo code</div>
-          <button type="button" class="vmore" id="voucherAnother" hidden>Enter another code</button>
-          <div class="vrow" id="voucherEntry">
-            <span class="vin-wrap">
-              <input class="vin" id="voucherInput" maxlength="24" placeholder="Promo code" autocomplete="off" aria-label="Promo code">
-              <span class="vcheck" id="voucherCheck" hidden aria-hidden="true">✓</span>
-            </span>
-            <button type="button" class="vbtn dis" id="voucherApply" disabled>Apply</button>
-            <button type="button" class="vremove" id="voucherRemove" hidden>Remove</button>
-          </div>
-          <div class="vok" id="voucherApplied" hidden></div>
-          <div class="verr" id="voucherError" hidden></div>
-          <div class="vfine" id="voucherFine">One code per order. Codes can't be combined with other vouchers or Rewards.</div>
-        </div>
-
         <div class="gd-total-box" id="totalBox">
           <div class="gd-total-rows" id="totalRows"></div>
           <div class="gd-total-final">
@@ -416,7 +386,7 @@
               <input type="checkbox" name="agree_rules" required>
               <span>I agree to the rental rules. Trophy and PS4 Primary include a ₱<%= promo.deposit || 0 %> refundable deposit and ₱<%= promo.late_fee_per_day != null ? promo.late_fee_per_day : 20 %> per late day. Non-Trophy has no deposit and no late fee.<% if (ntAvail) { %> The Non-Trophy free trial is 3 hours.<% } %></span>
             </label>
-            <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="checkoutOpen('rent')">Pick an account type</button>
+            <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="addRentToBasket()">Pick an account type</button>
             <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
           </form>
         </div>
@@ -657,12 +627,13 @@ const ALL_UNAVAIL = <%= allUnavail ? 'true' : 'false' %>;
 const NEXT_DAYS = <%- JSON.stringify({ tr: trNext != null ? trNext : null, nt: ntNext != null ? ntNext : null, ps4: ps4Next != null ? ps4Next : null }) %>;
 const gameTitle = '<%= game.title.replace(/'/g, "\'") %>';
 const gdSlideCount = <%= gpFilm.length %>;
+var PANEL_BASKET = true;
+var PANEL_GAME_ID = <%- JSON.stringify(game.id) %>;
 </script>
 <% if (gdPsn.media.length || gdPsn.about) { %><script src="/js/game-media.js?v=<%= assetV %>" defer></script><% } %>
 <script src="/js/messenger-text.js?v=<%= assetV %>"></script>
 <script src="/js/game-film.js?v=<%= assetV %>"></script>
 <script src="/js/game-detail.js?v=<%= assetV %>"></script>
-<script src="/js/voucher-box.js?v=<%= assetV %>"></script>
 <script src="/js/checkout-flow.js?v=<%= assetV %>"></script>
 </body>
 </html>
