@@ -510,54 +510,184 @@
     refresh();
   });
 
+  var freeSeq = 0;
+  var freeCache = [];
+  var sessionFreeId = null;
+  var freeLastFocus = null;
+
+  function lockFree(on) {
+    if (document.body && document.body.classList) document.body.classList.toggle('free-lock', !!on);
+  }
+  function freeNodes() {
+    var sheet = document.querySelector('#freeModal .free-sheet');
+    if (!sheet || !sheet.querySelectorAll) return [];
+    return Array.prototype.filter.call(sheet.querySelectorAll('button, input, a, textarea, select'), function (el) {
+      if (!el || el.disabled) return false;
+      return !(el.closest && el.closest('[hidden]'));
+    });
+  }
+  function onFreeKey(e) {
+    var modal = document.getElementById('freeModal');
+    if (!modal || modal.hidden) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeFree();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    var nodes = freeNodes();
+    if (!nodes.length) return;
+    var first = nodes[0];
+    var last = nodes[nodes.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  function selectedFreeGame() {
+    if (sessionFreeId == null) return null;
+    for (var i = 0; i < freeCache.length; i++) {
+      if (String(freeCache[i].id) === String(sessionFreeId)) return freeCache[i];
+    }
+    return null;
+  }
+  function paintFreeConfirm() {
+    var btn = document.getElementById('freeConfirm');
+    if (!btn) return;
+    var game = selectedFreeGame();
+    if (!game) {
+      btn.disabled = true;
+      btn.textContent = 'Add a free game';
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Add ' + (game.title || 'game') + ' free';
+  }
+  function freeFocal(n) {
+    var v = Number(n);
+    if (!isFinite(v)) return 50;
+    return Math.max(0, Math.min(100, v));
+  }
+  function freeArt(g) {
+    var src = String((g && g.cover) || '');
+    var img = src
+      ? '<img src="' + escapeHtml(src) + '" alt="" width="480" height="720" loading="lazy" decoding="async" style="object-position:' + freeFocal(g.fx) + '% ' + freeFocal(g.fy) + '%">'
+      : '';
+    return '<span class="free-art">' + img +
+      '<span class="free-ph">No cover</span>' +
+      '<span class="free-check" aria-hidden="true">✓</span></span>';
+  }
+  function paintFree() {
+    var list = document.getElementById('freeList');
+    if (!list) return;
+    var input = document.getElementById('freeSearch');
+    var query = String((input && input.value) || '').trim().toLowerCase();
+    var games = freeCache.filter(function (g) {
+      return !query || String(g.title || '').toLowerCase().indexOf(query) !== -1;
+    });
+    if (!games.length) {
+      list.innerHTML = '<p class="basket-empty">' + (query ? 'No game matches that search.' : 'No regular game is free to add right now.') + '</p>';
+      paintFreeConfirm();
+      return;
+    }
+    list.innerHTML = games.map(function (g) {
+      var on = sessionFreeId != null && String(sessionFreeId) === String(g.id);
+      return '<button type="button" class="free-pick' + (on ? ' is-selected' : '') + '" data-id="' + escapeHtml(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        freeArt(g) +
+        '<span class="free-name">' + escapeHtml(g.title) + '</span>' +
+        '<span class="free-tier">' + escapeHtml(g.tier || 'Regular') + '</span></button>';
+    }).join('');
+    paintFreeConfirm();
+  }
   function openFree() {
     var modal = document.getElementById('freeModal');
     if (!modal) return;
+    sessionFreeId = null;
+    freeCache = [];
+    paintFreeConfirm();
+    var search = document.getElementById('freeSearch');
+    if (search) search.value = '';
+    freeLastFocus = document.activeElement;
     modal.hidden = false;
-    loadFree('');
+    lockFree(true);
+    document.addEventListener('keydown', onFreeKey);
+    var list = document.getElementById('freeList');
+    if (list) list.innerHTML = '<p class="basket-empty">Loading games…</p>';
+    if (search && search.focus) search.focus();
+    loadFree();
   }
   function closeFree() {
     var modal = document.getElementById('freeModal');
-    if (modal) modal.hidden = true;
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    lockFree(false);
+    document.removeEventListener('keydown', onFreeKey);
+    var back = freeLastFocus;
+    freeLastFocus = null;
+    if (back && back.focus && document.contains && document.contains(back)) back.focus();
   }
-  function loadFree(q) {
+  function loadFree() {
     var list = document.getElementById('freeList');
     if (!list) return;
     var exclude = read().map(function (row) { return row.id; }).join(',');
+    var seq = ++freeSeq;
     fetch('/api/basket/free-games?exclude=' + encodeURIComponent(exclude))
       .then(function (res) { return res.json(); })
       .then(function (data) {
-        var games = (data && data.games) || [];
-        var query = String(q || '').toLowerCase();
-        if (query) games = games.filter(function (g) { return String(g.title || '').toLowerCase().indexOf(query) !== -1; });
-        if (!games.length) {
-          list.innerHTML = '<p class="basket-empty">No regular game is free to add right now.</p>';
-          return;
-        }
-        list.innerHTML = games.map(function (g) {
-          return '<button type="button" class="free-pick" data-id="' + escapeHtml(g.id) + '"><b>' + escapeHtml(g.title) + '</b><span>' + escapeHtml(g.tier || 'Regular') + '</span></button>';
-        }).join('');
+        if (seq !== freeSeq) return;
+        freeCache = (data && data.games) || [];
+        paintFree();
       })
       .catch(function () {
+        if (seq !== freeSeq) return;
         list.innerHTML = '<p class="basket-empty">The free-game list could not be loaded.</p>';
       });
   }
+  var freeModal = document.getElementById('freeModal');
+  if (freeModal) freeModal.addEventListener('click', function (e) {
+    if (e.target === freeModal) closeFree();
+  });
   var freeClose = document.getElementById('freeClose');
   if (freeClose) freeClose.addEventListener('click', closeFree);
   var freeSearch = document.getElementById('freeSearch');
-  if (freeSearch) freeSearch.addEventListener('input', function () { loadFree(freeSearch.value); });
+  if (freeSearch) freeSearch.addEventListener('input', paintFree);
   var freeList = document.getElementById('freeList');
-  if (freeList) freeList.addEventListener('click', function (e) {
-    var btn = e.target.closest('.free-pick');
-    if (!btn) return;
+  if (freeList) {
+    freeList.addEventListener('error', function (e) {
+      var img = e.target;
+      if (img && img.tagName === 'IMG') img.remove();
+    }, true);
+    freeList.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('.free-pick');
+      if (!btn) return;
+      var id = btn.getAttribute('data-id');
+      if (read().some(function (row) { return String(row.id) === String(id); })) return;
+      sessionFreeId = id;
+      var picks = freeList.querySelectorAll('.free-pick');
+      for (var i = 0; i < picks.length; i++) {
+        var on = picks[i] === btn;
+        picks[i].classList.toggle('is-selected', on);
+        picks[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      paintFreeConfirm();
+    });
+  }
+  function confirmFree() {
+    if (sessionFreeId == null || !selectedFreeGame()) return;
+    var id = sessionFreeId;
     var rows = read();
-    var id = btn.getAttribute('data-id');
-    if (rows.some(function (row) { return String(row.id) === String(id); })) return;
-    rows.push({ id: /^\d+$/.test(String(id)) ? Number(id) : id, type: 'nt', days: 7, free: true, upgrade: false });
-    write(rows);
+    if (!rows.some(function (row) { return String(row.id) === String(id); })) {
+      rows.push({ id: /^\d+$/.test(String(id)) ? Number(id) : id, type: 'nt', days: 7, free: true, upgrade: false });
+      write(rows);
+    }
     closeFree();
     refresh();
-  });
+  }
+  var freeConfirm = document.getElementById('freeConfirm');
+  if (freeConfirm) freeConfirm.addEventListener('click', confirmFree);
 
   function openVoucher() {
     var modal = document.getElementById('voucherModal');

@@ -4314,10 +4314,13 @@ app.get('/api/basket/free-games', asyncRoute(async (req, res) => {
     });
     if (!eligible) continue;
     const tier = tierStyle.tierOf(game, categories);
+    const rawCover = game.cover_image || '';
     out.push({
       id: game.id,
       title: game.title,
-      cover: game.cover_image || '',
+      cover: imageVariants.cardSrc(rawCover) || '',
+      fx: game.cover_focal_x != null && game.cover_focal_x !== '' ? game.cover_focal_x : 50,
+      fy: game.cover_focal_y != null && game.cover_focal_y !== '' ? game.cover_focal_y : 50,
       tier: tier ? tier.name : 'Regular',
       trophy: !!(avail.hasTrophy && avail.trAvail)
     });
