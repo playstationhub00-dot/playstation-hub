@@ -87,7 +87,9 @@
     showCodeField(true);
     if (appliedEl) {
       appliedEl.hidden = false;
-      appliedEl.textContent = (quote.pct || 0) + '% off ' + planName(quote) + ' applied.';
+      appliedEl.textContent = quote.sale_kept
+        ? (quote.code + ' does not replace the sale price on this game.')
+        : ((quote.pct || 0) + '% off ' + planName(quote) + ' applied.');
     }
     if (labelEl) labelEl.textContent = 'Promo code';
     if (fineEl) fineEl.textContent = quote.fine || 'One code per order. Codes can\'t be combined with other vouchers or Rewards.';

@@ -5,6 +5,7 @@
     <div>
       <h2 id="basketTitle">Your basket</h2>
       <p id="basketCountLine">0 games</p>
+      <p class="promo-kicker" id="basketKicker" hidden></p>
     </div>
     <button type="button" class="basket-x" id="basketClose" aria-label="Close basket">×</button>
   </header>
@@ -42,6 +43,7 @@
       <div>
         <h2 id="voucherTitle">Review your order</h2>
         <p class="voucher-sub" id="voucherSub">A voucher is optional</p>
+        <p class="promo-kicker" id="checkoutKicker" hidden></p>
       </div>
       <button type="button" class="basket-x" id="voucherClose" aria-label="Close">×</button>
     </header>
@@ -68,6 +70,19 @@
     <button type="button" class="basket-checkout" id="voucherContinue">Continue to payment</button>
     <p class="voucher-pay">You'll pay with GCash, Maya, QR Ph, PayPal or bank transfer.</p>
     <div class="voucher-chips" aria-hidden="true"><span>GCash</span><span>Maya</span><span>QR Ph</span><span>PayPal</span><span>Bank transfer</span></div>
+  </div>
+</div>
+<div class="free-modal" id="freeModal" hidden>
+  <div class="free-sheet" role="dialog" aria-modal="true" aria-labelledby="freeTitle">
+    <header class="basket-h">
+      <div>
+        <h2 id="freeTitle">Choose a free game</h2>
+        <p>Regular-tier, in stock, Weekly Non-Trophy.</p>
+      </div>
+      <button type="button" class="basket-x" id="freeClose" aria-label="Close">×</button>
+    </header>
+    <input id="freeSearch" type="search" placeholder="Search games" aria-label="Search free games">
+    <div id="freeList"></div>
   </div>
 </div>
 <script src="/js/basket.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

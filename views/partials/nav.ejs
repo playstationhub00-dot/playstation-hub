@@ -10,6 +10,9 @@
   const navCat = navMenuSafe ? navMenuSafe.category : null;
 %>
 <link rel="stylesheet" href="/css/nav-mega.css?v=<%= assetV %>">
+<% if (typeof testDataBanner !== 'undefined' && testDataBanner) { %>
+<div class="test-data-banner" role="status">TEST DATA · not the live catalogue. Sale prices on this page come from a local fixture, not production.</div>
+<% } %>
 <nav>
   <a href="/" class="logo"><%- include('brand-logo') %></a>
 

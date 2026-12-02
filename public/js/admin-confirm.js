@@ -105,7 +105,8 @@
       okBtn.disabled = needsType || needsMethod;
       okBtn.textContent = copy.ok;
       cancelBtn.textContent = copy.cancel;
-      okBtn.className = 'adm-btn ' + (kind === 'delete-typed' ? 'adm-btn-danger' : 'adm-btn-primary');
+      const danger = kind === 'delete-typed' || (form && form.dataset && form.dataset.confirmDanger === '1');
+      okBtn.className = 'adm-btn ' + (danger ? 'adm-btn-danger' : 'adm-btn-primary');
       el.hidden = false;
       el.dataset.kind = kind;
       el._form = form;
@@ -195,7 +196,7 @@
         return {
           title: d.confirmTitle || 'Continue?',
           body: d.confirmBody || 'This changes live data.',
-          extra: '',
+          extra: d.confirmExtra || '',
           ok: d.confirmOk || 'Continue',
           cancel: d.confirmCancel || 'Cancel'
         };

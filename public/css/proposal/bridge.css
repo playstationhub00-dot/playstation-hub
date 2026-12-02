@@ -961,6 +961,8 @@ body.hub .rcard .gc-split-price span {
   white-space: nowrap;
 }
 body.hub .rcard .gc-split-price b { font-size: 16px; font-weight: 800; line-height: 1.1; }
+body.hub .rcard .gc-split-price s { display: block; color: #8a8a8a; font-size: 11px; font-weight: 600; text-decoration: line-through; }
+body.hub .rcard .gc-sale-flag { display: inline-block; margin: 4px 6px 0; background: #F5B800; color: #111; border-radius: 999px; font-size: 10px; font-weight: 800; padding: 2px 7px; }
 body.hub .rcard .gc-week { background: #2b2b2b; }
 body.hub .rcard .gc-week span,
 body.hub .rcard .gc-week b { color: #fff; }

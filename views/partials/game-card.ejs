@@ -37,7 +37,16 @@
   // a deal on a duration with no usable price is not a real deal
   const gcDeal = (gcDealRaw && (game['nt_price_' + gcDealRaw.days + 'd'] > 0 || (hasTrophy && game['tr_price_' + gcDealRaw.days + 'd'] > 0))) ? gcDealRaw : null;
   const gcShowDealPrice = typeof dealPrice !== 'undefined' && dealPrice && gcDeal;
-  const gcFinal = (base, d) => { const pct = gcPromoPct(d); return pct > 0 ? base - Math.round(base * pct / 100) : base; };
+  const gcQuote = (type, base, d) => {
+    if (!(base > 0)) return null;
+    if (typeof campaignQuote === 'function') return campaignQuote(game, type, d, gcPromo);
+    const pct = gcPromoPct(d);
+    return { base, final: pct > 0 ? base - Math.round(base * pct / 100) : base, pct: pct, campaign_pct: 0 };
+  };
+  const gcFinal = (base, d) => {
+    const q = gcQuote('nt', base, d);
+    return q ? q.final : base;
+  };
   // Lowest final (promo-applied) price across every duration/type this game offers,
   // plus that same entry's pre-promo base price (for the crossed-out "was" price) —
   // the card shows this one summary price instead of the full price table; the full
@@ -73,10 +82,16 @@
   const basketLead = basketTypes[0] || 'nt';
   const basketWeek = basketLead === 'nt' ? (game.nt_price_7d || 0) : ((game.tr_price_7d || 0) || (game.nt_price_7d || 0));
   const basketDays = basketWeek > 0 ? 7 : 30;
-  const gcWeekBases = [game.nt_price_7d, hasTrophy ? game.tr_price_7d : 0].filter(p => p > 0);
-  const gcMonthBases = [game.nt_price_30d, hasTrophy ? game.tr_price_30d : 0].filter(p => p > 0);
-  const gcWeekShow = gcWeekBases.length ? Math.min.apply(null, gcWeekBases.map(b => gcFinal(b, 7))) : null;
-  const gcMonthShow = gcMonthBases.length ? Math.min.apply(null, gcMonthBases.map(b => gcFinal(b, 30))) : null;
+  const gcWeekQuotes = [gcQuote('nt', game.nt_price_7d, 7), hasTrophy ? gcQuote('tr', game.tr_price_7d, 7) : null].filter(Boolean);
+  const gcMonthQuotes = [gcQuote('nt', game.nt_price_30d, 30), hasTrophy ? gcQuote('tr', game.tr_price_30d, 30) : null].filter(Boolean);
+  const gcCheapestQuote = (rows) => rows.length ? rows.reduce((a, b) => b.final < a.final ? b : a) : null;
+  const gcWeekPick = gcCheapestQuote(gcWeekQuotes);
+  const gcMonthPick = gcCheapestQuote(gcMonthQuotes);
+  const gcWeekShow = gcWeekPick ? gcWeekPick.final : null;
+  const gcMonthShow = gcMonthPick ? gcMonthPick.final : null;
+  const gcWeekWas = gcWeekPick && gcWeekPick.final < gcWeekPick.base ? gcWeekPick.base : null;
+  const gcMonthWas = gcMonthPick && gcMonthPick.final < gcMonthPick.base ? gcMonthPick.base : null;
+  const gcSalePct = Math.max.apply(null, [0].concat(gcWeekQuotes.concat(gcMonthQuotes).map(q => q.campaign_pct || 0)));
 %>
 <a href="<%= seo.rentPath(game.title) %>" class="game-card gc2-card rcard<%= allUnavail ? ' full gc2-full' : '' %>">
   <div class="art gc2-art">
@@ -130,9 +145,10 @@
     <div class="gc2-tags">
       <% if (gcWeekShow || gcMonthShow) { %>
       <div class="gc-split-price">
-        <% if (gcWeekShow) { %><div class="gc-week"><span>Weekly from</span><b>₱<%= gcWeekShow %></b></div><% } %>
-        <% if (gcMonthShow) { %><div class="gc-month"><span>Monthly</span><b>₱<%= gcMonthShow %></b></div><% } %>
+        <% if (gcWeekShow) { %><div class="gc-week"><span>Weekly from</span><b><% if (gcWeekWas) { %><s>₱<%= gcWeekWas %></s> <% } %>₱<%= gcWeekShow %></b></div><% } %>
+        <% if (gcMonthShow) { %><div class="gc-month"><span>Monthly</span><b><% if (gcMonthWas) { %><s>₱<%= gcMonthWas %></s> <% } %>₱<%= gcMonthShow %></b></div><% } %>
       </div>
+      <% if (gcSalePct > 0) { %><div class="gc-sale-flag"><%= gcSalePct %>% OFF</div><% } %>
       <% } else if (gcBundle && gcStartPrice) { %>
       <div class="gc2-price"><%= gcBundle.count %> games from <b>₱<%= gcStartPrice %></b></div>
       <% } else if (gcStartPrice) { %>

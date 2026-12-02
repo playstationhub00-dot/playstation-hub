@@ -92,6 +92,8 @@ const promos = require('./lib/promos');
 const vouchers = require('./lib/vouchers');
 const holdsLib = require('./lib/holds');
 const basketLib = require('./lib/basket');
+const saleCampaigns = require('./lib/sale-campaigns');
+const saleActivation = require('./lib/sale-activation');
 const orderStatusLabel = require('./lib/order-status-label');
 const checkoutPayments = require('./lib/checkout-payments');
 const seo = require('./lib/seo');
@@ -487,11 +489,40 @@ app.locals.gameDiscountPct = (game, days, promo) => gameDiscount.discountPct(gam
 // Server-rendered duration price. Same quote as public/js/game-detail.js
 // updatePrices(): PS4 Primary is the Trophy price, and a live promo shows the
 // crossed-out list price next to the amount the customer pays.
+function currentCampaigns() {
+  const settings = getSiteSettings() || {};
+  return saleCampaigns.normalizeList(settings.sale_campaigns);
+}
+
+// What a customer pays for one catalogue line. A live campaign % replaces a
+// smaller site or per-game % and does not stack on it. With no campaign this
+// is the same number rentDiscountPct already produced.
+function catalogueRent(game, type, days, promo) {
+  return saleCampaigns.quoteGame(resolveGamePrices(game), type, days, promo || {}, currentCampaigns(), new Date(), getPriceCategories());
+}
+
+function settleRentVoucher(quoted, charge) {
+  const settled = vouchers.settle(quoted);
+  if (!settled) return null;
+  const kept = saleCampaigns.protectVoucher(quoted, charge);
+  if (!kept || !kept.sale_kept) return settled;
+  return {
+    amount_due: kept.amount_due,
+    deposit_due: quoted.deposit,
+    promo_code: settled.promo_code,
+    promo_discount: 0,
+    promo_id: settled.promo_id,
+    promo_pct: 0,
+    sale_kept: true
+  };
+}
+
+app.locals.campaignQuote = (game, type, days, promo) => catalogueRent(game, type, days, promo);
+app.locals.salePreview = (games, campaign) => saleCampaigns.previewRows(games, campaign, getPriceCategories());
 app.locals.rentPriceHtml = (game, type, days, promo) => {
-  const pct = gameDiscount.discountPct(game, days, promo);
-  const q = rentPricing.quoteDuration(game, type, days, pct);
+  const q = catalogueRent(game, type, days, promo);
   if (!q.base) return '—';
-  if (q.pct > 0) return '<span class="gd-dur-price-orig">₱' + q.base + '</span> ₱' + q.final;
+  if (q.final < q.base) return '<span class="gd-dur-price-orig">₱' + q.base + '</span> ₱' + q.final;
   return '₱' + q.base;
 };
 // A game's tier (price category) for its pill: { id, name, color, description } or null.
@@ -801,6 +832,7 @@ app.use((req, res, next) => {
 // cluttered with staff tooling customers can't use.
 app.use((req, res, next) => {
   res.locals.isAdmin = !!(req.session && req.session.isAdmin);
+  res.locals.testDataBanner = !!((getSiteSettings() || {}).test_data_banner);
   res.locals.ga4Id = seo.cleanGa4Id(process.env.GA4_MEASUREMENT_ID);
   res.locals.googleSiteVerification = seo.cleanSiteVerification(process.env.GOOGLE_SITE_VERIFICATION);
   res.locals.seoNoindex = req.path.startsWith('/admin');
@@ -1936,14 +1968,15 @@ app.post('/api/voucher/quote', asyncRoute(async (req, res) => {
   const base = rentPricing.listPrice(resolved, type, days);
   const promo = (getSiteSettings() || {}).promo || {};
   const deposit = (type === 'tr' || type === 'ps4') ? (Number(promo.deposit) || 0) : 0;
-  const quoted = await resolveVoucherQuote({
+  const charge = psplus ? null : catalogueRent(game, type, days, promo);
+  const quoted = saleCampaigns.protectVoucher(await resolveVoucherQuote({
     code: body.code,
     appliedCode: body.applied_code,
     days,
     base,
     deposit,
     name: body.fb_name
-  });
+  }), charge);
   res.json(Object.assign({ ok: false }, quoted, { type, days }));
 }));
 
@@ -3509,7 +3542,7 @@ app.post('/order/create', async (req, res) => {
       deposit: depositDueBase,
       name
     });
-    voucherSettle = vouchers.settle(quoted);
+    voucherSettle = settleRentVoucher(quoted, catalogueRent(game, type, d, promo));
     if (!voucherSettle) {
       const joiner = orderErrorPath(game).includes('?') ? '&' : '?';
       return res.redirect(orderErrorPath(game).replace('order_error=1', 'order_error=code') + joiner + 'voucher=' + encodeURIComponent(quoted.error || 'invalid'));
@@ -3517,8 +3550,7 @@ app.post('/order/create', async (req, res) => {
     amountDue = voucherSettle.amount_due;
     depositDue = voucherSettle.deposit_due;
   } else {
-    const pct = rentDiscountPct(game, d, promo);
-    amountDue = rentPricing.discounted(base, pct);
+    amountDue = catalogueRent(game, type, d, promo).final;
   }
 
   // Freeze the tier's whole price set. A tier's prices can change after an
@@ -3866,8 +3898,7 @@ app.post('/order/reserve', async (req, res) => {
       const resolved = resolveGamePrices(game);
       const base = rentPricing.listPrice(resolved, type, d);
       if (!base) return res.redirect(errRedirect);
-      const pct = rentDiscountPct(game, d, promo);
-      const rentAfterPromo = rentPricing.discounted(base, pct);
+      const rentAfterPromo = catalogueRent(game, type, d, promo).final;
       const gameDeposit = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
       remainingDue = rentAfterPromo + gameDeposit;
     }
@@ -3893,8 +3924,7 @@ app.post('/order/reserve', async (req, res) => {
     const resolved = resolveGamePrices(game);
     const base = rentPricing.listPrice(resolved, type, d);
     if (!base) return res.redirect(errRedirect);
-    const pct = rentDiscountPct(game, d, promo);
-    const rentAfterPromo = rentPricing.discounted(base, pct);
+    const rentAfterPromo = catalogueRent(game, type, d, promo).final;
     const gameDeposit = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
     // Flat ₱100 priority fee, matching the site's existing reservation copy —
     // not a percentage of the total, and independent of the promo/deposit math.
@@ -4008,13 +4038,13 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
   if (kind === 'line') {
     const base = upcoming
       ? ((reservations.preorderPricing(game, type, days, promo) || {}).base || 0)
-      : rentPricing.discounted(rentPricing.listPrice(resolveGamePrices(game), type, days) || 0, rentDiscountPct(game, days, promo));
+      : catalogueRent(game, type, days, promo).final;
     const dep = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
     remainingDue = base + dep;
   } else if (kind === 'priority') {
     const base = upcoming
       ? ((reservations.preorderPricing(game, type, days, promo) || {}).base || 0)
-      : rentPricing.discounted(rentPricing.listPrice(resolveGamePrices(game), type, days) || 0, rentDiscountPct(game, days, promo));
+      : catalogueRent(game, type, days, promo).final;
     if (!base) return res.status(400).json({ error: 'That plan is not available.' });
     const dep = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
     const fee = reservations.priorityFeeSplit(base, dep);
@@ -4045,15 +4075,16 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
     const base = rentPricing.listPrice(resolved, type, days);
     if (!base) return res.status(400).json({ error: 'That plan is not available.' });
     depositDue = (type === 'tr' || type === 'ps4') ? (promo.deposit || 0) : 0;
+    const charge = catalogueRent(game, type, days, promo);
     if (b.promo_code) {
       const quoted = await resolveVoucherQuote({ code: b.promo_code, days, base, deposit: depositDue, name: '' });
-      voucherSettle = vouchers.settle(quoted);
+      voucherSettle = settleRentVoucher(quoted, charge);
       if (!voucherSettle) return res.status(400).json({ error: (quoted && quoted.message) || 'That code is not valid.' });
       amountDue = voucherSettle.amount_due;
       depositDue = voucherSettle.deposit_due;
-      rentLine = base - voucherSettle.promo_discount;
+      rentLine = charge.protected ? charge.final : (base - voucherSettle.promo_discount);
     } else {
-      amountDue = rentPricing.discounted(base, rentDiscountPct(game, days, promo));
+      amountDue = charge.final;
       rentLine = amountDue;
     }
   }
@@ -4131,7 +4162,9 @@ function basketSelections(body) {
     game_id: line && line.game_id,
     account_type: line && line.account_type,
     days: line && line.days,
-    buy: !!(line && (line.buy === true || line.is_buy === true || line.kind === 'buy'))
+    buy: !!(line && (line.buy === true || line.is_buy === true || line.kind === 'buy')),
+    free: !!(line && (line.free === true || line.free === 1 || line.free === '1')),
+    upgrade: !!(line && (line.upgrade === true || line.upgrade === 1 || line.upgrade === '1'))
   }));
 }
 
@@ -4183,17 +4216,26 @@ async function basketPrepare(body) {
     if (avail.hasTrophy && avail.trAvail) types.push('tr');
     if (avail.showPs4 && avail.ps4Avail) types.push('ps4');
     offered[String(game.id)] = types;
-    const type = sel.account_type;
-    const open = types.includes(type);
-    if (!open) blocked.push((game.title || 'That game') + ' has no free slot for that account type.');
+    let type = sel.account_type;
+    if (sel.free) {
+      const trophy = types.includes('tr');
+      if (sel.upgrade && !trophy) sel.upgrade = false;
+      type = sel.upgrade && trophy ? 'tr' : 'nt';
+      sel.account_type = type;
+      sel.days = 7;
+    }
+    if (!types.includes(type)) blocked.push((game.title || 'That game') + ' has no free slot for that account type.');
   }
   const depositEach = Number(promo.deposit) || 0;
-  const priced = basketLib.priceLines(games, selections, depositEach, promo);
-  priced.lines.forEach(line => {
-    if (!line.is_buy) line.offered = offered[String(line.game_id)] || [line.account_type];
-    const game = games.find(g => String(g.id) === String(line.game_id));
-    const tier = tierStyle.tierOf(game, getPriceCategories());
-    line.tier_name = tier ? tier.name : '';
+  const priced = saleCampaigns.priceBasket({
+    games,
+    selections,
+    offered,
+    campaigns: currentCampaigns(),
+    now: new Date(),
+    promo,
+    categories: getPriceCategories(),
+    depositEach
   });
   if (blocked.length) {
     return { ok: false, error: 'full', message: blocked[0], priced };
@@ -4220,16 +4262,31 @@ async function basketQuote(body) {
   const code = String((body && body.code) || '').trim();
   const name = String((body && body.fb_name) || '').trim();
   if (!code) return basketLib.fromValidated(prepared.priced, {});
-  const monthly = prepared.priced.lines.filter(line => !line.is_buy && line.days === 30).reduce((sum, line) => sum + line.price, 0);
+  const lines = prepared.priced.lines;
+  const openMonthly = lines.filter(line => !line.is_buy && line.days === 30 && !line.campaign_protected).reduce((sum, line) => sum + line.price, 0);
+  const anyMonthly = lines.some(line => !line.is_buy && line.days === 30);
   const quoted = await resolveVoucherQuote({
     code,
-    days: monthly > 0 ? 30 : 7,
-    base: monthly > 0 ? monthly : prepared.priced.subtotal,
+    days: anyMonthly ? 30 : 7,
+    base: openMonthly > 0 ? openMonthly : (anyMonthly ? lines.filter(line => line.days === 30).reduce((sum, line) => sum + line.price, 0) : prepared.priced.subtotal),
     deposit: prepared.priced.deposit,
     name
   });
   if (!quoted.ok) return basketLib.rejected(prepared.priced, quoted);
-  return basketLib.fromValidated(prepared.priced, quoted);
+  const settled = basketLib.fromValidated(prepared.priced, quoted);
+  if (openMonthly <= 0 && lines.some(line => line.campaign_protected)) {
+    settled.discount = 0;
+    settled.amount_due = prepared.priced.subtotal;
+    settled.total = basketLib.round2(prepared.priced.subtotal + prepared.priced.deposit);
+    settled.sale_kept = true;
+    settled.note = quoted.code + ' does not replace the sale price. It can apply to other paid monthly lines.';
+    if (settled.labels) {
+      settled.labels.discount = basketLib.formatPeso(0);
+      settled.labels.amount = basketLib.formatPeso(settled.amount_due);
+      settled.labels.total = basketLib.formatPeso(settled.total);
+    }
+  }
+  return settled;
 }
 
 app.post('/api/basket/quote', asyncRoute(async (req, res) => {
@@ -4238,6 +4295,36 @@ app.post('/api/basket/quote', asyncRoute(async (req, res) => {
   }
   const quote = await basketQuote(req.body || {});
   res.status(quote.ok ? 200 : 400).json(quote);
+}));
+
+app.get('/api/basket/free-games', asyncRoute(async (req, res) => {
+  const rent = saleCampaigns.liveRent(currentCampaigns(), new Date());
+  if (!rent) return res.json({ games: [] });
+  const exclude = new Set(String(req.query.exclude || '').split(',').map(s => s.trim()).filter(Boolean));
+  const categories = getPriceCategories();
+  const out = [];
+  for (const raw of getGames() || []) {
+    if (!raw || exclude.has(String(raw.id))) continue;
+    const game = resolveGamePrices(raw);
+    const holds = await slotHoldsFor(game.id);
+    const avail = holdsLib.applyCounts(computeAvailability(game, gameAccountSummary(game.id)), holds);
+    const eligible = saleCampaigns.freeEligible(game, rent, {
+      categories,
+      inStock: !!avail.ntAvail
+    });
+    if (!eligible) continue;
+    const tier = tierStyle.tierOf(game, categories);
+    out.push({
+      id: game.id,
+      title: game.title,
+      cover: game.cover_image || '',
+      tier: tier ? tier.name : 'Regular',
+      trophy: !!(avail.hasTrophy && avail.trAvail)
+    });
+    if (out.length >= 40) break;
+  }
+  out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  res.json({ games: out });
 }));
 
 app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
@@ -4261,7 +4348,12 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
       days: line.is_buy ? null : line.days,
       is_buy: !!line.is_buy,
       price: line.price,
-      deposit: line.is_buy ? 0 : line.deposit
+      deposit: line.is_buy ? 0 : line.deposit,
+      free: !!line.free,
+      upgrade: !!line.upgrade,
+      sale_pct: line.sale_pct || 0,
+      sale_label: line.sale_label || '',
+      campaign_id: line.campaign_id || ''
     })),
     game_id: first.game_id,
     game_title: quote.lines.map(line => line.game_title).join(' · '),
@@ -4550,8 +4642,8 @@ function priorityUpgradePatch(order) {
   // Trophy price, same as checkout.
   const base = rentPricing.listPrice(isPsplus ? getPsplusPrices() : resolveGamePrices(game), order.account_type, order.days);
   if (!base) return null;
-  const pct = isPsplus ? getPromoDiscountPct(promo, order.days) : rentDiscountPct(game, order.days, promo);
-  const rentAfterPromo = rentPricing.discounted(base, pct);
+  const pct = isPsplus ? getPromoDiscountPct(promo, order.days) : 0;
+  const rentAfterPromo = isPsplus ? rentPricing.discounted(base, pct) : catalogueRent(game, order.account_type, order.days, promo).final;
   const deposit = (order.account_type === 'tr' || order.account_type === 'ps4') ? (promo.deposit || 0) : 0;
   const fee = reservations.priorityFeeSplit(rentAfterPromo, deposit);
   return {
@@ -5604,13 +5696,21 @@ app.post('/admin/orders/:ref/advance', requireAuth, asyncRoute(async (req, res) 
   let basketActivated = false;
   if (to === 'active' && !order.customer_id && activatePerItem) {
     let firstId = null;
+    const ids = [];
     basketItems.forEach(item => {
       const buy = !!item.is_buy;
-      const days = buy ? null : (parseInt(item.days, 10) || null);
-      const end = (!buy && days) ? orders.manilaDate(new Date(Date.now() + days * 86400000)) : '';
+      const saleRow = buy ? null : saleActivation.rows({
+        ref: order.ref,
+        url_key: order.url_key,
+        items: [item]
+      }, { start: patch.start_date })[0];
+      const days = buy ? null : (saleRow ? saleRow.days : (parseInt(item.days, 10) || null));
+      const end = buy ? '' : (saleRow ? saleRow.end_date : '');
       const customerId = newCustomerId();
+      ids.push(customerId);
       if (!firstId) firstId = customerId;
       const price = Number(item.price) || 0;
+      const lineDeposit = buy ? 0 : (saleRow ? saleRow.line_deposit : ((item.account_type === 'tr' || item.account_type === 'ps4') ? (Number(item.deposit) || 0) : 0));
       db.get('customers').push({
         id: customerId,
         customer_name: order.fb_name,
@@ -5621,8 +5721,10 @@ app.post('/admin/orders/:ref/advance', requireAuth, asyncRoute(async (req, res) 
         start_date: patch.start_date,
         end_date: buy ? '' : end,
         price,
+        line_deposit: lineDeposit,
+        sale_label: saleRow ? saleRow.sale_label : '',
         status: buy ? 'bought' : 'renting',
-        notes: (buy ? 'Web purchase ' : 'Web order ') + order.ref,
+        notes: saleRow ? saleRow.notes : ((buy ? 'Web purchase ' : 'Web order ') + order.ref),
         order_ref: order.ref,
         order_key: order.url_key,
         created_at: new Date().toISOString(),
@@ -5639,10 +5741,21 @@ app.post('/admin/orders/:ref/advance', requireAuth, asyncRoute(async (req, res) 
           else if (item.account_type === 'ps4') adjustPs4Slots(game.id, -1);
           else adjustNtSlots(game.id, -1);
         }
+        const slotKey = saleActivation.pickSlot(getAccounts(), item.game_id, item.account_type);
+        if (slotKey) {
+          applyAccountAssignment(slotKey, {
+            customerId,
+            customerName: order.fb_name,
+            status: 'renting',
+            endDate: end,
+            history: { how: 'new' }
+          });
+        }
       }
     });
     if (firstId) {
       const linked = await orders.setCustomerId(order.ref, firstId);
+      if (ids.length) await orders.patch(order.ref, { customer_ids: ids });
       if (!linked) console.error('[order->customer] setCustomerId failed for', order.ref);
     }
     basketActivated = true;
@@ -7390,6 +7503,21 @@ app.get('/admin', requireAuth, async (req, res) => {
     all: promos.stats(promoEvents, ''),
     games: (getGames() || []).map(g => ({ id: g.id, title: g.title })).sort((a, b) => a.title.localeCompare(b.title))
   };
+  const saleDeposit = Number(((promoNow.settings && promoNow.settings.promo) || {}).deposit) || 100;
+  const saleGames = (getGames() || []).map(resolveGamePrices);
+  const saleEditing = String(req.query.campaign || '');
+  res.locals.saleAdmin = {
+    rows: saleCampaigns.adminRows(currentCampaigns(), new Date(), saleDeposit),
+    deposit: saleDeposit,
+    games: saleGames.map(g => ({ id: g.id, title: g.title })).sort((a, b) => String(a.title).localeCompare(String(b.title))),
+    editing: saleEditing,
+    campaign: saleEditing && saleEditing !== 'new'
+      ? currentCampaigns().find(c => c.id === saleEditing) || null
+      : (saleEditing === 'new' ? saleCampaigns.blank() : null),
+    previewGames: saleGames,
+    testBanner: !!(promoNow.settings && promoNow.settings.test_data_banner)
+  };
+  res.locals.testDataBanner = !!(promoNow.settings && promoNow.settings.test_data_banner);
   res.locals.gameDiscountRows = getGames().map(resolveGamePrices).map(g => ({
     id: g.id,
     title: g.title,
@@ -10405,6 +10533,51 @@ app.post('/admin/customers/:id/review-unask', requireAuth, (req, res) => {
   if (!customer) return res.status(404).json({ ok: false });
   db.get('customers').find({ id }).assign({ review_asked_at: null }).write();
   res.json({ ok: true });
+});
+
+function writeSaleCampaigns(list, nextId) {
+  db.set('site_settings.sale_campaigns', list).write();
+  if (nextId) db.set('site_settings.sale_campaign_next_id', nextId).write();
+}
+
+app.post('/admin/sale-campaigns/save', requireAuth, (req, res) => {
+  const settings = getSiteSettings() || {};
+  const result = saleCampaigns.saveCampaign(settings.sale_campaigns, req.body, {
+    nextId: settings.sale_campaign_next_id || 1
+  });
+  if (!result.ok) {
+    const msg = result.error === 'rent' ? 'campaign_rent' : 'campaign_invalid';
+    const id = (req.body && req.body.id) || 'new';
+    return res.redirect('/admin?tab=loyalty&campaign=' + encodeURIComponent(id) + '&msg=' + msg);
+  }
+  writeSaleCampaigns(result.campaigns, result.nextId);
+  res.redirect('/admin?tab=loyalty&campaign=' + encodeURIComponent(result.campaign.id) + '&msg=campaign_saved');
+});
+
+app.post('/admin/sale-campaigns/off', requireAuth, (req, res) => {
+  const settings = getSiteSettings() || {};
+  const result = saleCampaigns.setEnabled(settings.sale_campaigns, req.body && req.body.id, false);
+  if (!result.ok) return res.redirect('/admin?tab=loyalty&msg=campaign_invalid');
+  writeSaleCampaigns(result.campaigns);
+  res.redirect('/admin?tab=loyalty&msg=campaign_off');
+});
+
+app.post('/admin/sale-campaigns/on', requireAuth, (req, res) => {
+  const settings = getSiteSettings() || {};
+  const result = saleCampaigns.setEnabled(settings.sale_campaigns, req.body && req.body.id, true);
+  if (!result.ok) return res.redirect('/admin?tab=loyalty&msg=' + (result.error === 'rent' ? 'campaign_rent' : 'campaign_invalid'));
+  writeSaleCampaigns(result.campaigns);
+  res.redirect('/admin?tab=loyalty&msg=campaign_on');
+});
+
+app.post('/admin/sale-campaigns/copy', requireAuth, (req, res) => {
+  const settings = getSiteSettings() || {};
+  const result = saleCampaigns.copyCampaign(settings.sale_campaigns, req.body && req.body.id, {
+    nextId: settings.sale_campaign_next_id || 1
+  });
+  if (!result.ok) return res.redirect('/admin?tab=loyalty&msg=campaign_invalid');
+  writeSaleCampaigns(result.campaigns, result.nextId);
+  res.redirect('/admin?tab=loyalty&campaign=' + encodeURIComponent(result.campaign.id) + '&msg=campaign_copied');
 });
 
 app.post('/admin/promos/save', requireAuth, (req, res) => {

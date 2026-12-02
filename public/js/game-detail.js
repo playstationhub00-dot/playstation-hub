@@ -1,4 +1,9 @@
-function promoPctFor(days) { return PROMO.enabled ? (PROMO.discounts[days] || 0) : 0; }
+function promoPctFor(days, type) {
+  const site = PROMO.enabled ? (PROMO.discounts[days] || 0) : 0;
+  const key = type || '';
+  const sale = (typeof SALE !== 'undefined' && key && SALE[key]) ? (Number(SALE[key][days]) || 0) : 0;
+  return Math.max(site, sale);
+}
 
 // Last server quote for the voucher box. Null until Apply succeeds. The
 // displayed total uses these numbers, which are the same ones checkout stores.
@@ -6,6 +11,9 @@ let voucherQuote = null;
 
 function chargedRent(type, days) {
   const rt = computeRentTotal(type, days);
+  if (voucherQuote && voucherQuote.ok && voucherQuote.sale_kept) {
+    return Object.assign({ voucher: false, code: '', sale_kept: true }, rt);
+  }
   if (voucherQuote && voucherQuote.ok && voucherQuote.type === type && Number(voucherQuote.days) === Number(days)) {
     return {
       base: voucherQuote.base,
@@ -44,7 +52,7 @@ function phSetVoucherQuote(quote) {
 // independently drift on the deposit/discount rule.
 function computeRentTotal(type, days) {
   const base = PRICES[type][days];
-  const pct = promoPctFor(days);
+  const pct = promoPctFor(days, type);
   const discount = pct > 0 ? Math.round(base * pct / 100) : 0;
   const deposit = (type === 'tr' || type === 'ps4') ? PROMO.deposit : 0;
   return { base, discount, deposit, pct, total: base - discount + deposit };
@@ -308,7 +316,7 @@ function updatePrices() {
     const base = PRICES[selectedType][d];
     const btn = el.closest ? el.closest('button') : null;
     if (!coded) {
-      const pct = promoPctFor(d);
+      const pct = promoPctFor(d, selectedType);
       if (pct > 0) {
         const final = base - Math.round(base * pct / 100);
         el.innerHTML = '<span class="gd-dur-price-orig">₱' + base + '</span> ₱' + final;
@@ -318,7 +326,7 @@ function updatePrices() {
       return;
     }
     if (btn) btn.querySelectorAll('.gd-dur-promo:not(.gd-code-off)').forEach(node => { node.hidden = true; });
-    if (codeCoversDays(d)) {
+    if (codeCoversDays(d) && !(voucherQuote && voucherQuote.sale_kept)) {
       const pct = Number(voucherQuote.pct) || 0;
       const final = base - Math.round(base * pct / 100);
       el.innerHTML = '<span class="gd-dur-price-orig">₱' + base + '</span> ₱' + final;
@@ -334,7 +342,7 @@ function updatePrices() {
         badge.textContent = pct + '% OFF';
       }
     } else {
-      const pct = promoPctFor(d);
+      const pct = promoPctFor(d, selectedType);
       const final = pct > 0 ? base - Math.round(base * pct / 100) : base;
       el.textContent = '₱' + final;
       if (btn) {

@@ -171,7 +171,7 @@
     <div class="sidebar-group-label">Marketing</div>
     <button class="admin-tab" data-tab="content" data-nav="content" onclick="switchTab('content','content')"><span class="tab-icon">🖼️</span><span class="tab-label">Site content</span></button>
     <button class="admin-tab" data-tab="settings" data-nav="announcements" data-anchor="sec-announcements" onclick="switchTab('settings','announcements')"><span class="tab-icon">📣</span><span class="tab-label">Announcements</span></button>
-    <button class="admin-tab" data-tab="loyalty" data-nav="promos" data-anchor="sec-promos" onclick="switchTab('loyalty','promos')"><span class="tab-icon">🏷️</span><span class="tab-label">Promos</span></button>
+    <button class="admin-tab" data-tab="loyalty" data-nav="promos" data-anchor="sec-sale-campaigns" onclick="switchTab('loyalty','promos')"><span class="tab-icon">🏷️</span><span class="tab-label">Promos</span></button>
     <button class="admin-tab" data-tab="posters" data-nav="posters" onclick="switchTab('posters','posters')"><span class="tab-icon">🪧</span><span class="tab-label">Posters</span></button>
     <button class="admin-tab" data-tab="messaging" data-nav="messaging" onclick="switchTab('messaging','messaging')"><span class="tab-icon">💬</span><span class="tab-label">Messaging</span><% if (supportWaiting) { %><span class="nav-badge"><%= supportWaiting %></span><% } %></button>
 
@@ -190,6 +190,9 @@
   <div class="admin-topbar">
     <button class="atb-toggle" onclick="toggleSidebar()" title="Collapse/expand sidebar" aria-label="Toggle sidebar">▤</button>
     <span class="atb-crumb" id="adminCrumb">Today</span>
+    <% if (typeof testDataBanner !== 'undefined' && testDataBanner) { %>
+    <span class="test-data-banner">TEST DATA · not the live catalogue</span>
+    <% } %>
     <label class="admin-search">🔍
       <input id="adminSearch" type="search" placeholder="Search orders, games, customers…" autocomplete="off" aria-label="Search orders, games, customers">
       <kbd>/</kbd>
@@ -517,7 +520,7 @@ function switchTab(name, nav) {
   let initialNav = initial;
   if (initial === 'games' && hash === 'requests') initialNav = 'requests';
   if (initial === 'settings' && hash === 'sec-announcements') initialNav = 'announcements';
-  if (initial === 'loyalty' && hash === 'sec-promos') initialNav = 'promos';
+  if (initial === 'loyalty' && (hash === 'sec-promos' || hash === 'sec-sale-campaigns')) initialNav = 'promos';
   switchTab(initial, initialNav);
 
   // Scroll AFTER switchTab: every panel is display:none until its tab is the
@@ -550,6 +553,12 @@ function switchTab(name, nav) {
     messages.offers_saved = '📣 Promo saved';
     messages.offers_deleted = '🗑 Promo deleted';
     messages.offers_invalid = 'Promo not saved — add a title and short text, and keep the end date on or after the start';
+    messages.campaign_saved = '🏷️ Sale campaign saved';
+    messages.campaign_off = 'Sale campaign is off. Orders already placed keep their prices.';
+    messages.campaign_on = '🏷️ Sale campaign is on';
+    messages.campaign_copied = '🏷️ Campaign copied. It is off until you turn it on.';
+    messages.campaign_invalid = 'Campaign not saved — add a name and keep the end after the start';
+    messages.campaign_rent = 'Only one Rent N Get M can be on during overlapping dates';
     messages.loyalty_redeemed = '🎁 Reward marked redeemed';
     messages.loyalty_redeem_rejected = 'Could not redeem that — check the reward is still available and name a rental or an order';
     messages.loyalty_link_saved = '🔗 Names linked';
