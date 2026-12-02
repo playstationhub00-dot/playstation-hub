@@ -73,16 +73,21 @@
   </div>
 </div>
 <div class="free-modal" id="freeModal" hidden>
-  <div class="free-sheet" role="dialog" aria-modal="true" aria-labelledby="freeTitle">
-    <header class="basket-h">
-      <div>
-        <h2 id="freeTitle">Choose a free game</h2>
-        <p>Regular-tier, in stock, Weekly Non-Trophy.</p>
+  <div class="free-sheet" role="dialog" aria-modal="true" aria-labelledby="freeTitle" aria-describedby="freeSub">
+    <div class="free-sticky">
+      <header class="basket-h free-head">
+        <div>
+          <h2 id="freeTitle">Choose a free game</h2>
+          <p id="freeSub">Regular-tier, in stock, Weekly Non-Trophy.</p>
+        </div>
+        <button type="button" class="basket-x" id="freeClose" aria-label="Close">×</button>
+      </header>
+      <div class="free-search">
+        <input id="freeSearch" type="search" placeholder="Search games" aria-label="Search free games" autocomplete="off">
       </div>
-      <button type="button" class="basket-x" id="freeClose" aria-label="Close">×</button>
-    </header>
-    <input id="freeSearch" type="search" placeholder="Search games" aria-label="Search free games">
-    <div id="freeList"></div>
+      <p class="free-status" id="freeStatus" hidden></p>
+    </div>
+    <div id="freeList" class="free-grid"></div>
   </div>
 </div>
 <script src="/js/basket.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
