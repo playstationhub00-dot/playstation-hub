@@ -85,9 +85,11 @@
       <div class="free-search">
         <input id="freeSearch" type="search" placeholder="Search games" aria-label="Search free games" autocomplete="off">
       </div>
-      <p class="free-status" id="freeStatus" hidden></p>
     </div>
     <div id="freeList" class="free-grid"></div>
+    <div class="free-foot">
+      <button type="button" class="free-confirm" id="freeConfirm" disabled>Add a free game</button>
+    </div>
   </div>
 </div>
 <script src="/js/basket.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

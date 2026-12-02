@@ -271,13 +271,12 @@ body.free-lock { overflow: hidden; }
   max-height: min(88vh, 860px);
   display: flex;
   flex-direction: column;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background: #121212;
   color: #f3f3f3;
   border: 1px solid #2a2a2a;
   border-radius: 18px;
-  padding: 0 18px 16px;
+  padding: 0 18px 12px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
 }
 .free-sticky {
@@ -301,15 +300,47 @@ body.free-lock { overflow: hidden; }
   color: #fff;
   font: inherit;
 }
-.free-status { margin: 0 0 10px; color: #8ee0a8; font-size: 0.82rem; font-weight: 800; }
-.free-status[hidden] { display: none !important; }
 .free-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   align-content: start;
-  padding: 2px 2px 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(88vh - 230px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 2px 12px;
 }
+.free-foot {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: #121212;
+  border-top: 1px solid #2a2a2a;
+  padding: 12px 0 2px;
+}
+.free-confirm {
+  width: 100%;
+  background: #F5B800;
+  color: #111;
+  border: 1.5px solid #F5B800;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1rem;
+  padding: 12px 14px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.free-confirm:disabled {
+  background: #2a2a2a;
+  color: #777;
+  border-color: #2a2a2a;
+  cursor: default;
+}
+.free-confirm:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .free-grid .basket-empty { grid-column: 1 / -1; margin: 0; }
 .free-pick {
   display: flex;
@@ -411,7 +442,12 @@ body.free-lock { overflow: hidden; }
     border-radius: 14px;
     padding: 0 12px 12px;
   }
-  .free-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .free-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-height: none;
+  }
+  .free-foot { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 .test-data-banner { background: #2e2309; color: #ffc65c; border-bottom: 1px solid #4a3a12; font-size: 12px; font-weight: 700; padding: 6px 12px; text-align: center; }
 .basket-remove {
