@@ -128,18 +128,18 @@ body.bf-lock { overflow: hidden; }
    the border takes the theme accent. Mouse/trackpad only; keyboard focus gets
    the outline; reduced motion keeps the cards still. The rank badge sits
    outside the card, so it rides up with it. */
-#bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfComing .game-card, .bf-rank { transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; }
-#bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfComing .gc2-cover { transition: transform 0.35s ease; }
+#bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfComing .game-card, .bf-rank { transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; }
+#bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfComing .gc2-cover { transition: transform 0.35s ease; }
 @media (hover: hover) {
-  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfComing .game-card:hover { transform: translateY(-6px); border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); }
-  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: scale(1.06); }
+  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfComing .game-card:hover { transform: translateY(-6px); border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); }
+  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: scale(1.06); }
   #bfGrid .bf-item:hover .bf-rank { transform: translateY(-6px); }
 }
-#bfGrid .game-card:focus-visible, #bfSoonGrid .game-card:focus-visible, #bfPsGrid .game-card:focus-visible, #bfComing .game-card:focus-visible { border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); outline: none; }
+#bfGrid .game-card:focus-visible, #bfSoonGrid .game-card:focus-visible, #bfPsGrid .game-card:focus-visible, #bfDeluxeGrid .game-card:focus-visible, #bfComing .game-card:focus-visible { border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); outline: none; }
 @media (prefers-reduced-motion: reduce) {
-  #bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfComing .game-card, .bf-rank, #bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfComing .gc2-cover { transition: none; }
-  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfComing .game-card:hover, #bfGrid .bf-item:hover .bf-rank { transform: none; }
-  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: none; }
+  #bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfComing .game-card, .bf-rank, #bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfComing .gc2-cover { transition: none; }
+  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfComing .game-card:hover, #bfGrid .bf-item:hover .bf-rank { transform: none; }
+  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: none; }
 }
 
 .bf-range-label { margin: 0 0 8px; color: #ddd; font-size: 13px; }
@@ -341,7 +341,49 @@ body.qv-lock .mobile-fab { display: none !important; }
 .bf-soon-when { margin: 0 10px 8px; color: #bdbdbd; font-size: 12px; font-weight: 700; }
 .bf-soon-card .gc-actions .bf-reserve { flex: 1 1 auto; width: 100%; }
 .bf-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-#bfClearSearch[hidden] { display: none !important; }
+#bfClearSearch[hidden], #bfReset[hidden], #bfEmptyRequest[hidden], #bfEmptyDot[hidden] { display: none !important; }
+
+/* A search that misses the rental shelf but hits the PS Plus catalog. */
+.bf-deluxe { margin-top: 22px; }
+.bf-deluxe-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bf-deluxe-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.bf-plus-badge {
+  display: inline-flex; align-items: center;
+  background: linear-gradient(90deg, #f5b800, #ffd54a);
+  color: #111; font-weight: 800; font-size: 11px; line-height: 1;
+  padding: 3px 9px; border-radius: 999px; letter-spacing: 0.04em;
+}
+.bf-deluxe-card .bf-plus-on-cover { position: absolute; top: 8px; left: 8px; z-index: 4; }
+.bf-deluxe-note { margin: 4px 0 12px; font-size: 12px; color: #9aa; }
+.bf-deluxe-sub { padding: 0 10px; font-size: 12px; color: #9aa; }
+.bf-deluxe-price { padding: 0 10px; font-size: 13px; font-weight: 800; color: #f5b800; }
+.bf-deluxe-card .bf-deluxe-go { white-space: normal; line-height: 1.25; font-size: 12px; }
+.bf-empty.bf-empty-deluxe {
+  display: block;
+  background: #141418;
+  border: 1px dashed #2a2a30;
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #bbb;
+}
+.bf-empty.bf-empty-deluxe p,
+.bf-empty.bf-empty-deluxe .bf-empty-actions { display: inline; margin: 0; }
+.bf-empty.bf-empty-deluxe #bfClearSearch,
+.bf-empty.bf-empty-deluxe #bfEmptyRequest {
+  display: inline;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #eee;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bf-empty.bf-empty-deluxe .bf-empty-dot { margin: 0 0.35rem; color: #888; }
+.bf-empty.bf-empty-deluxe #bfReset:not([hidden]) { display: inline-flex; margin-left: 0.75rem; vertical-align: middle; }
 
 body.browse-page.hub .qv-actions .basket-add,
 body.browse-page.hub .qv-actions .rcta,

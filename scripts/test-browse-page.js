@@ -39,7 +39,7 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     Object.assign({ id: 2, name: 'Deluxe', description: 'Big recent AAA games' }, price(249, 599, 299, 699)),
     Object.assign({ id: 3, name: 'Special', pill_color: 'pink' }, price(199, 499, 249, 549))
   ],
-  psplus_prices: { nt_price_7d: 159, tr_price_7d: 199 },
+  psplus_prices: { nt_price_7d: 159, nt_price_30d: 399, tr_price_7d: 199 },
   psplus_slots: { nt_slots: 1, tr_slots: 0, ps4_slots: 0 },
   games: [
     game(1, 'Zzyzx Astro', { price_category_id: 1, genre: 'Platformer', release_date: daysAgo(5) }),
@@ -114,6 +114,9 @@ async function main() {
   require('../lib/psplus-catalog-store').all = () => [
     { key: 'returnal', name: 'Returnal', image_url: '', platforms: ['PS5'], genres: ['SHOOTER'], lists: ['catalog'] },
     { key: 'days-gone', name: 'Days Gone', image_url: 'https://image.test/dg.png', platforms: ['PS4'], genres: ['ACTION'], lists: ['catalog'] },
+    { key: 'wwe-2k26', name: 'WWE 2K26', image_url: 'https://image.test/wwe.png', platforms: ['PS5'], genres: ['SPORTS'], lists: ['catalog'] },
+    { key: 'tekken-plus', name: 'Tekken Collection', image_url: 'https://image.test/tekken.png', platforms: ['PS5'], genres: ['FIGHTING'], lists: ['catalog'] },
+    { key: 'zzyzx-tekken', name: 'Zzyzx Tekken', image_url: 'https://image.test/zt.png', platforms: ['PS5'], genres: ['FIGHTING'], lists: ['catalog'] },
     { key: 'hidden-one', name: 'Hidden One', platforms: ['PS5'], genres: [], lists: ['catalog'], hidden: true }
   ];
   require('../server.js');
@@ -131,7 +134,7 @@ async function main() {
     assert.ok(all.includes('<h1>Browse games</h1>'));
     assert.ok(opening(all, 'bfSearch').includes('placeholder="Search games"'));
     assert.ok(opening(all, 'bfSearch').includes('value=""'));
-    assert.deepStrictEqual(tabs(all).map(t => t.key + ' ' + t.count), ['all 6', 'most-rented 3', 'new 3', 'coming-soon 3', 'deals 1', 'available 5', 'buy 1', 'psplus 2']);
+    assert.deepStrictEqual(tabs(all).map(t => t.key + ' ' + t.count), ['all 6', 'most-rented 3', 'new 3', 'coming-soon 3', 'deals 1', 'available 5', 'buy 1', 'psplus 5']);
     assert.deepStrictEqual(tabs(all).filter(t => t.on).map(t => t.key), ['all']);
     assert.ok(all.includes('data-tab="all" href="/browse" aria-current="page"'));
     assert.deepStrictEqual(tabs(all).slice(1, 4).map(t => t.href), ['/browse?tab=most-rented', '/browse?tab=new', '/browse?tab=coming-soon']);
@@ -187,8 +190,8 @@ async function main() {
     assert.ok(lead.includes('<a class="bf-ps-lead" href="/ps-plus/rent">'), 'the lead says Rent, so it opens the rent page');
     assert.ok(lead.includes('Hundreds of games, one account') && lead.includes('from <b>₱159</b>/week') && lead.includes('>Rent</span>'));
     assert.ok(opening(h, 'bfSortWrap').includes(' hidden'), 'one order: no Sort menu');
-    assert.deepStrictEqual(browseData(h).psplus.map(p => p.k).sort(), ['days-gone', 'returnal'], 'hidden games left out');
-    assert.strictEqual(countOf(h), '2 games');
+    assert.deepStrictEqual(browseData(h).psplus.map(p => p.k).sort(), ['days-gone', 'returnal', 'tekken-plus', 'wwe-2k26', 'zzyzx-tekken'], 'hidden games left out');
+    assert.strictEqual(countOf(h), '5 games');
   });
   await okAsync('unknown or empty tabs open All games; an unknown sort falls back', async () => {
     const h = await page('/browse?tab=bundles&sort=cheapest');
@@ -198,6 +201,52 @@ async function main() {
   });
 
   console.log('\nsearch, sort and filters');
+  await okAsync('no search leaves the PS Plus section out', async () => {
+    assert.ok(opening(all, 'bfDeluxe').includes(' hidden'));
+    assert.ok(!between(all, 'bfDeluxe', 'bfSoonSec').includes('bf-deluxe-card'));
+    assert.strictEqual(countOf(all), '6 games');
+  });
+  await okAsync('a search with only a PS Plus hit shows that section under the rentals', async () => {
+    const h = await page('/browse?search=wwe');
+    assert.strictEqual(countOf(h), '0 rental games · 1 in PS Plus Deluxe');
+    assert.deepStrictEqual(shown(h), []);
+    assert.ok(opening(h, 'bfGrid').includes(' hidden'), 'the rental grid, including the request card, stays out of the way');
+    const empty = between(h, 'bfEmpty', 'bfGrid');
+    assert.ok(!opening(h, 'bfEmpty').includes(' hidden'));
+    assert.ok(empty.includes('No rental games match &#34;wwe&#34;. It&#39;s included in PS Plus Deluxe below.'));
+    assert.ok(empty.includes('id="bfClearSearch"'));
+    assert.ok(empty.includes('>Request it</a>'));
+    assert.ok(empty.includes('href="/requests?title=wwe"'));
+    assert.ok(opening(h, 'bfReset').includes(' hidden'), 'no filters to clear');
+    const sec = between(h, 'bfDeluxe', 'bfSoonSec');
+    assert.ok(!opening(h, 'bfDeluxe').includes(' hidden'));
+    assert.ok(sec.includes('Included in PS Plus Deluxe'));
+    assert.ok(sec.includes('>PS PLUS</span>'));
+    assert.ok(sec.includes('Rent PS Plus Deluxe (weekly ₱159 / monthly ₱399 Non-Trophy) and play every game in the catalog.'));
+    assert.ok(sec.includes('src="https://image.test/wwe.png?w=720"'));
+    assert.ok(sec.includes('>WWE 2K26</span>'));
+    assert.ok(sec.includes('From ₱159 / week'));
+    assert.ok(sec.includes('href="/ps-plus/rent"'));
+    assert.ok(sec.includes('>View PS Plus Deluxe</span>'));
+    assert.ok(!sec.includes('Returnal') && !sec.includes('Days Gone'));
+  });
+  await okAsync('a search that hits a rental and a different PS Plus game shows both, once each', async () => {
+    const h = await page('/browse?search=tekken');
+    assert.deepStrictEqual(shown(h), [3]);
+    assert.strictEqual(countOf(h), '1 rental game · 1 in PS Plus Deluxe');
+    assert.ok(opening(h, 'bfEmpty').includes(' hidden'));
+    const sec = between(h, 'bfDeluxe', 'bfSoonSec');
+    assert.ok(sec.includes('Tekken Collection'));
+    assert.ok(sec.includes('src="https://image.test/tekken.png?w=720"'));
+    assert.ok(!sec.includes('Zzyzx Tekken'), 'the rental is not repeated in PS Plus');
+    assert.ok(sec.includes('href="/ps-plus/rent"'));
+  });
+  await okAsync('a console filter does not hide the PS Plus section', async () => {
+    const h = await page('/browse?search=wwe&console=ps4');
+    assert.deepStrictEqual(shown(h), []);
+    assert.ok(between(h, 'bfDeluxe', 'bfSoonSec').includes('WWE 2K26'));
+    assert.ok(!opening(h, 'bfReset').includes(' hidden'), 'filters are on, so Clear filters stays');
+  });
   await okAsync('?search= fills the box and narrows the grid and every tab count', async () => {
     const h = await page('/browse?search=elden');
     assert.ok(opening(h, 'bfSearch').includes('value="elden"'));

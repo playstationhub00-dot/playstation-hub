@@ -88,7 +88,7 @@
       <% view.sorts.forEach(o => { %><option value="<%= o.key %>"<%= o.on ? ' selected' : '' %>><%= o.label %></option><% }) %>
     </select>
   </label>
-  <span class="bf-count" id="bfCount"><%= view.count %> game<%= view.count === 1 ? '' : 's' %></span>
+  <span class="bf-count" id="bfCount"><%= browseCount %></span>
   <div class="bf-chips" id="bfChips"<%= view.filters && applied.length ? '' : ' hidden' %>>
     <% applied.forEach(c => { %><a class="bf-chip-x" data-group="<%= c.group %>" data-value="<%= c.value %>" href="<%= c.href %>" aria-label="Remove <%= c.label %>"><%= c.label %> ✕</a><% }) %>
     <% if (applied.length >= 2) { %><a class="bf-clear" href="<%= clearHref %>" data-clear-all="1">Clear all</a><% } %>
@@ -106,13 +106,17 @@
 <div class="section bf-results" id="section-rentals">
   <div class="bf-notes" id="bfNotes"><% view.notes.forEach(n => { %><p class="cat-desc"><b><%= n.name %></b> — <%= n.desc %></p><% }) %></div>
 
-  <div class="bf-empty" id="bfEmpty"<%= view.count ? ' hidden' : '' %>>
-    <p id="bfEmptyText">No games match.</p>
-    <button type="button" class="btn btn-outline" id="bfClearSearch">Clear search</button>
-    <a class="btn btn-outline" id="bfReset" href="<%= resetHref %>">Clear filters</a>
+  <div class="bf-empty<%= emptyCopy.deluxe ? ' bf-empty-deluxe' : '' %>" id="bfEmpty"<%= view.count ? ' hidden' : '' %>>
+    <p id="bfEmptyText"><%= emptyCopy.deluxe ? emptyCopy.text : 'No games match.' %></p>
+    <div class="bf-empty-actions" id="bfEmptyActions">
+      <button type="button" class="btn btn-outline" id="bfClearSearch"<%= state.search ? '' : ' hidden' %>>Clear search</button>
+      <span class="bf-empty-dot" id="bfEmptyDot"<%= emptyCopy.deluxe ? '' : ' hidden' %> aria-hidden="true">·</span>
+      <a class="bf-empty-req" id="bfEmptyRequest" href="<%= emptyCopy.requestHref %>"<%= emptyCopy.deluxe ? '' : ' hidden' %>>Request it</a>
+      <a class="btn btn-outline" id="bfReset" href="<%= resetHref %>"<%= emptyCopy.showReset ? '' : ' hidden' %>>Clear filters</a>
+    </div>
   </div>
 
-  <div class="games-grid rentals-grid" id="bfGrid"<%= view.kind === 'games' ? '' : ' hidden' %>>
+  <div class="games-grid rentals-grid" id="bfGrid"<%= view.kind === 'games' && !emptyCopy.deluxe ? '' : ' hidden' %>>
     <% gridFacts.forEach(f => { %><div class="bf-item" data-id="<%= f.id %>"<%= leadGames.includes(f.id) ? '' : ' hidden' %>><% if (f.rank && f.rank <= 10) { %><span class="bf-rank bf-rk-<%= f.rank %>"<%= view.ranked ? '' : ' hidden' %>>#<%= f.rank %></span><% } %><%- include('partials/game-card', { game: gamesById[f.id] }) %></div><% }) %>
     <a class="bf-ask" id="bfAsk" href="/requests">
       <span class="bf-ask-plus" aria-hidden="true">+</span>
@@ -136,6 +140,8 @@
     <div class="games-grid rentals-grid" id="bfPsGrid"></div>
     <button type="button" class="btn btn-outline bf-ps-all" id="bfPsAll" hidden></button>
   </div>
+
+  <section class="bf-deluxe" id="bfDeluxe"<%= view.deluxe.length ? '' : ' hidden' %>><%- deluxeHtml %></section>
 
   <section class="bf-soon-sec" id="bfSoonSec"<%= view.kind === 'games' && soon.length ? '' : ' hidden' %>>
     <div class="bf-soon-head">
@@ -216,6 +222,7 @@
 <%- include('partials/rent-modal') %>
 
 <script type="application/json" id="browseData"><%- JSON.stringify(browseData).replace(/</g, '\\u003c') %></script>
+<script src="/js/home-search-core.js?v=<%= assetV %>"></script>
 <script src="/js/browse-filter-core.js?v=<%= assetV %>"></script>
 <script src="/js/browse.js?v=<%= assetV %>"></script>
 <script>

@@ -17,6 +17,13 @@
 //
 // See docs/superpowers/specs/2026-10-11-browse-catalog-tabs-design.md.
 (function (root) {
+  // The header search's matcher (public/js/home-search-core.js). Browse loads
+  // that script first; Node requires the sibling module. PS Plus hits use it
+  // so a query finds the same catalog titles the header box finds.
+  var homeSearch = null;
+  if (typeof module !== 'undefined' && module.exports) homeSearch = require('./home-search-core');
+  else if (root && root.HomeSearchCore) homeSearch = root.HomeSearchCore;
+
   var TABS = [
     ['all', 'All games'], ['most-rented', 'Most rented'], ['new', 'New releases'], ['coming-soon', 'Coming soon'],
     ['deals', 'Deals'], ['available', 'Available now'], ['buy', 'Buy to keep'], ['bundles', 'Bundles'], ['psplus', 'PS Plus Deluxe']
@@ -389,6 +396,117 @@
     return true;
   }
 
+  // Same loose title the header search uses, so "Elden-Ring!" and "Elden Ring"
+  // are one game. Falls back to the Browse fold if that script is missing.
+  function titleKey(name) {
+    if (homeSearch && homeSearch.norm) return homeSearch.norm(name);
+    return fold(name);
+  }
+
+  // PS Plus Deluxe catalog games for a typed search on a rental tab.
+  // Matching is the header search's (every word, accents and punctuation
+  // ignored). Sidebar filters are not applied. A title already in the rental
+  // results is left out so the same game is not shown twice. Order is the
+  // header search's: phrase at the start of the title, then inside it, then
+  // the rest, keeping catalog order within a tie.
+  function deluxeMatches(data, s, rentalHits) {
+    var q = String(s && s.search || '').trim();
+    if (!q || kindOf(s.tab) !== 'games') return [];
+    var taken = {};
+    (rentalHits || []).forEach(function (g) {
+      var key = titleKey(g && g.title);
+      if (key) taken[key] = true;
+    });
+    var list = data.psplus || [];
+    var index = list.map(function (p) { return { t: p.n || '', k: '', item: p }; });
+    var found = homeSearch && homeSearch.search
+      ? homeSearch.search(index, q, index.length || 1)
+      : index.filter(function (e) { return searchHit(e.t, s); });
+    var seen = {};
+    var out = [];
+    found.forEach(function (e) {
+      var key = titleKey(e.t);
+      if (!key || taken[key] || seen[key]) return;
+      seen[key] = true;
+      out.push(e.item);
+    });
+    return out;
+  }
+
+  function requestHref(q) {
+    if (homeSearch && homeSearch.requestHref) return homeSearch.requestHref(q);
+    return '/requests?title=' + encodeURIComponent(String(q || '').trim());
+  }
+
+  // The results line. A search on a rental tab counts rentals and, when any
+  // catalog game matched, how many sit in the PS Plus section.
+  function browseCount(v, s) {
+    var q = String(s && s.search || '').trim();
+    if (v && v.kind === 'games' && q) {
+      var line = plural(v.count, 'rental game');
+      var m = (v.deluxe || []).length;
+      if (m) line += ' · ' + m + ' in PS Plus Deluxe';
+      return line;
+    }
+    var n = v ? v.count : 0;
+    return n + ' game' + (n === 1 ? '' : 's');
+  }
+
+  // The empty grid's sentence. Rentals empty but PS Plus matched: point at
+  // the section below. Nothing anywhere: the existing sentence.
+  function emptyCopy(v, s) {
+    var q = String(s && s.search || '').trim();
+    var deluxe = !!(v && v.kind === 'games' && q && v.count === 0 && (v.deluxe || []).length);
+    if (deluxe) {
+      return {
+        deluxe: true,
+        text: 'No rental games match "' + q + '". It\'s included in PS Plus Deluxe below.',
+        requestHref: requestHref(q),
+        showReset: selectedCount(s) > 0
+      };
+    }
+    return {
+      deluxe: false,
+      text: q ? 'No games match "' + q + '".' : 'No games match.',
+      requestHref: requestHref(q),
+      showReset: true
+    };
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function deluxeNote(week, month) {
+    if (week > 0 && month > 0) return 'Rent PS Plus Deluxe (weekly ₱' + week + ' / monthly ₱' + month + ' Non-Trophy) and play every game in the catalog.';
+    if (week > 0) return 'Rent PS Plus Deluxe (weekly ₱' + week + ' Non-Trophy) and play every game in the catalog.';
+    if (month > 0) return 'Rent PS Plus Deluxe (monthly ₱' + month + ' Non-Trophy) and play every game in the catalog.';
+    return 'Rent PS Plus Deluxe and play every game in the catalog.';
+  }
+
+  // The section under the rental grid. `prices` is the PS Plus Deluxe
+  // product's current Non-Trophy weekly and monthly amounts ({ week, month }).
+  function deluxeSectionHtml(items, prices) {
+    var week = prices && Number(prices.week) > 0 ? Number(prices.week) : 0;
+    var month = prices && Number(prices.month) > 0 ? Number(prices.month) : 0;
+    var cards = (items || []).map(function (p) {
+      var cover = p.c
+        ? '<img src="' + escHtml(p.c) + '" alt="' + escHtml(p.n) + '" class="gc2-cover" loading="lazy" decoding="async">'
+        : '<div class="gc2-cover-placeholder"><span>' + escHtml(p.n) + '</span></div>';
+      var price = week ? '<div class="bf-deluxe-price">From ₱' + week + ' / week</div>' : '';
+      return '<a href="/ps-plus/rent" class="game-card gc2-card rcard bf-deluxe-card">' +
+        '<div class="art gc2-art">' + cover + '<span class="bf-plus-badge bf-plus-on-cover">PS PLUS</span></div>' +
+        '<div class="body gc2-body"><div class="gc2-title" title="' + escHtml(p.n) + '"><span class="gc-title-text">' + escHtml(p.n) + '</span></div>' +
+        '<div class="gc2-tags"><div class="bf-deluxe-sub">Included in PS Plus Deluxe</div>' + price +
+        '<span class="rcta rent bf-deluxe-go">View PS Plus Deluxe</span></div></div></a>';
+    }).join('');
+    return '<div class="bf-deluxe-head"><h2>Included in PS Plus Deluxe</h2><span class="bf-plus-badge">PS PLUS</span></div>' +
+      '<p class="bf-deluxe-note">' + escHtml(deluxeNote(week, month)) + '</p>' +
+      '<div class="games-grid rentals-grid" id="bfDeluxeGrid">' + cards + '</div>';
+  }
+
   // What the tab shows for the search and (site games only) the filters.
   function matches(data, s, ctx, newIds) {
     var k = kindOf(s.tab);
@@ -485,6 +603,7 @@
     var sort = sortOf(s);
     var games = kind === 'games';
     var hits = ordered(matches(data, s, ctx, newIds), sort, games && pinsFirst(s));
+    var deluxe = deluxeMatches(data, s, games ? hits : []);
     return {
       tab: s.tab,
       label: tabLabel(s.tab),
@@ -497,6 +616,7 @@
       }),
       ids: kind === 'psplus' ? [] : hits.map(function (x) { return x.id; }),
       psplus: kind === 'psplus' ? hits : [],
+      deluxe: deluxe,
       count: hits.length,
       ranked: s.tab === 'most-rented' && sort === 'most-rented',
       filters: games,
@@ -537,7 +657,8 @@
     withSearch: withSearch, clearFilters: clearFilters, resetState: resetState, selectedCount: selectedCount,
     toggle: toggle, isOn: isOn, clearGroup: clearGroup, appliedChips: appliedChips, countText: countText,
     applyLabel: applyLabel, parseBands: parseBands, normalizeBands: normalizeBands, bandOf: bandOf, bandLabel: bandLabel,
-    view: view, fold: fold, soonMatches: soonMatches
+    view: view, fold: fold, soonMatches: soonMatches, deluxeMatches: deluxeMatches, browseCount: browseCount,
+    emptyCopy: emptyCopy, deluxeSectionHtml: deluxeSectionHtml, deluxeNote: deluxeNote
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BrowseFilterCore = api;
