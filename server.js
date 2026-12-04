@@ -3339,6 +3339,7 @@ app.get('/browse', (req, res) => {
     browseCount: browseCore.browseCount(view, state),
     emptyCopy: browseCore.emptyCopy(view, state),
     deluxeHtml: view.deluxe.length ? browseCore.deluxeSectionHtml(view.deluxe, psplusNt) : '',
+    catalogHtml: view.catalog.length ? browseCore.catalogSectionHtml(view.catalog, psplusNt, browseCore.CATALOG_PREVIEW) : '',
     browseData: { games: facts, soon, psplus: ps.items, ctx, state, psplusFrom: ps.from, psplusNt },
     announcement: getAnnouncement(), announcements: getAnnouncements(),
     settings: browseSettings, promo, accountSummaryMap

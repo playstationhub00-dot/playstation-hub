@@ -201,10 +201,25 @@ async function main() {
   });
 
   console.log('\nsearch, sort and filters');
-  await okAsync('no search leaves the PS Plus section out', async () => {
+  await okAsync('no search leaves the search section out and lists the catalog under Coming soon', async () => {
     assert.ok(opening(all, 'bfDeluxe').includes(' hidden'));
     assert.ok(!between(all, 'bfDeluxe', 'bfSoonSec').includes('bf-deluxe-card'));
     assert.strictEqual(countOf(all), '6 games');
+    assert.ok(all.indexOf('id="bfCatalog"') > all.indexOf('id="bfSoonSec"'), 'the shelf sits under Coming soon');
+    assert.ok(!opening(all, 'bfCatalog').includes(' hidden'));
+    const shelf = between(all, 'bfCatalog', 'reserveModal');
+    assert.ok(shelf.includes('Included in PS Plus Deluxe'));
+    assert.ok(shelf.includes('>PS PLUS</span>'));
+    assert.ok(shelf.includes('>4</span>'), 'rental titles are not counted again');
+    assert.ok(shelf.includes('Rent PS Plus Deluxe (weekly ₱159 / monthly ₱399 Non-Trophy) and play every game in the catalog.'));
+    ['Days Gone', 'Returnal', 'Tekken Collection', 'WWE 2K26'].forEach(name => assert.ok(shelf.includes(name), name));
+    assert.ok(!shelf.includes('Zzyzx Tekken'), 'a rental is not listed again');
+    assert.ok(shelf.includes('>PS Plus</span>'));
+    assert.ok(shelf.includes('href="/ps-plus/rent"'));
+    assert.ok(shelf.includes('>View PS Plus Deluxe</span>'));
+    assert.ok(shelf.includes('src="https://image.test/wwe.png?w=720"'));
+    assert.ok(!shelf.includes('bfCatalogAll'), 'four games fit in the first rows');
+    assert.ok(!shelf.includes('From ₱159 / week'));
   });
   await okAsync('a search with only a PS Plus hit shows that section under the rentals', async () => {
     const h = await page('/browse?search=wwe');
@@ -229,6 +244,8 @@ async function main() {
     assert.ok(sec.includes('href="/ps-plus/rent"'));
     assert.ok(sec.includes('>View PS Plus Deluxe</span>'));
     assert.ok(!sec.includes('Returnal') && !sec.includes('Days Gone'));
+    assert.ok(opening(h, 'bfCatalog').includes(' hidden'), 'a search does not also show the full catalog');
+    assert.strictEqual((h.match(/bf-catalog-card/g) || []).length, 0);
   });
   await okAsync('a search that hits a rental and a different PS Plus game shows both, once each', async () => {
     const h = await page('/browse?search=tekken');
