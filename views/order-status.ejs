@@ -201,6 +201,15 @@
     <% } %>
   </div>
 
+  <% if (order.payment_proof) {
+       const ordReceipt = receiptFromOrder(order, (settings && settings.payment_methods) || [], { paid: isPaidOrder, totalLabel: pesoText(totalDue) });
+  %>
+  <button type="button" class="ord-receipt-btn" id="ordReceiptBtn">⬇ Download receipt</button>
+  <script type="application/json" id="ordReceiptJson"><%- JSON.stringify(ordReceipt).replace(/</g, '\\u003c') %></script>
+  <script src="/js/receipt.js?v=<%= assetV %>"></script>
+  <script src="/js/order-receipt.js?v=<%= assetV %>"></script>
+  <% } %>
+
   <%
     const ordPromoLines = (typeof promoCheckoutLines === 'function')
       ? ((typeof loyaltyProgress !== 'undefined' && loyaltyProgress && loyaltyProgress.show)

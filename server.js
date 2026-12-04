@@ -576,6 +576,7 @@ app.locals.paymentNote = (settings, gateway) => paymentCopy.paymentNote({
   payment_methods: settings && settings.payment_methods
 });
 
+app.locals.receiptFromOrder = require('./public/js/receipt').fromOrder;
 app.locals.assetV = (() => {
   try {
     return String(Math.floor(fs.statSync(path.join(__dirname, 'public/css/style.css')).mtimeMs));
@@ -4399,6 +4400,18 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
       k: order.url_key,
       href: '/order/' + order.ref + '?k=' + order.url_key,
       total: quote.total,
+      labels: quote.labels || {},
+      lines: (quote.lines || []).map(line => ({
+        game_title: line.game_title,
+        type_name: line.type_name || '',
+        plan: line.plan || '',
+        price_label: basketLib.formatPeso(line.price),
+        free: !!line.free && !(Number(line.price) > 0)
+      })),
+      fb_name: order.fb_name || name,
+      created_at: order.created_at || null,
+      hold_expires_at: order.slot_hold_expires_at || null,
+      methods: checkoutPayments.publicMethods(getSiteSettings()),
       reused: placed.reused
     });
   } catch (e) {

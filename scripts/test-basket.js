@@ -233,6 +233,14 @@ async function main() {
   const order = JSON.parse(placed.body);
   assert.strictEqual(placed.status, 200, placed.body);
   assert.ok(order.ref);
+  assert.strictEqual(order.labels.total, '1,477');
+  assert.strictEqual(order.lines.length, 3);
+  assert.ok(order.lines.every(line => line.price_label && line.type_name && line.plan));
+  assert.ok(order.hold_expires_at);
+  assert.ok(order.created_at);
+  assert.ok(order.fb_name === 'TEST Buyer');
+  assert.ok(order.methods.some(m => m.key === 'gcash' && m.account_number));
+  assert.ok(!JSON.stringify(order).toLowerCase().includes('card'));
   const page = await call('GET', order.href);
   assert.strictEqual(page.status, 200);
   assert.ok(page.body.includes('PS Plus Deluxe'));

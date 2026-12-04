@@ -604,7 +604,7 @@
 </div>
 
 <%- include('partials/checkout-modal', { upcoming: false, cover: game.cover_image || '', title: game.title, gameId: game.id, buyNt: buyNtFinal, buyTr: buyTrFinal }) %>
-<%- include('partials/footer') %>
+<%- include('partials/footer', { hasCheckoutModal: true }) %>
 
 <script>const RENTAL_DURATIONS = <%- JSON.stringify(RENTAL_DURATIONS.map(d => d.days)) %>;</script>
 <script>

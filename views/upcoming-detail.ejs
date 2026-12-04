@@ -426,7 +426,7 @@
 </div>
 
 <%- include('partials/checkout-modal', { upcoming: true, cover: game.cover_image || '', title: game.title, gameId: game.id, buyNt: (typeof udBuyNtFinal !== 'undefined' ? udBuyNtFinal : 0), buyTr: (typeof udBuyTrFinal !== 'undefined' ? udBuyTrFinal : 0) }) %>
-<%- include('partials/footer') %>
+<%- include('partials/footer', { hasCheckoutModal: true }) %>
 
 <script>
 const GAME_TITLE = '<%= game.title.replace(/'/g, "\\'").replace(/"/g, "&quot;") %>';
