@@ -58,6 +58,33 @@
       <p class="ck-instead-note">Switches to the Message us path · the order ref is kept</p>
     </div>
     <div id="ckDone" hidden></div>
+    <div id="ckPayStep" hidden>
+      <div id="ckPayStepper"></div>
+      <div class="ck-ref"><span>YOUR REFERENCE</span><b id="ckRef"></b></div>
+      <h2 id="ckPayTitle">Send your payment</h2>
+      <p class="ck-pay-sub">Pick a method, send the exact amount, then upload a screenshot.</p>
+      <div class="ck-chips" id="ckChips"></div>
+      <div id="ckSendTo"></div>
+      <div class="ck-order-box" id="ckGameLines"></div>
+      <button type="button" class="ck-go" id="ckUploadBtn">Upload payment screenshot</button>
+      <input id="ckPayFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <a class="ck-ghost" id="ckMsgInstead" target="_blank" rel="noopener" href="http://m.me/PlaystationHub00">Message us on Messenger instead</a>
+      <div class="ck-slot" id="ckPayHold" hidden>Slot held for you · <b id="ckPayClock">00:00:00</b></div>
+      <p class="ck-miss">Closed it by mistake? Your order stays at <a id="ckTrack" href="">Track order <span id="ckTrackRef"></span></a></p>
+    </div>
+    <div id="ckDoneStep" hidden>
+      <div id="ckDoneStepper"></div>
+      <div class="ck-paid-ok" aria-hidden="true">✓</div>
+      <div class="ck-done-copy">
+        <h2 id="ckDoneTitle">Payment sent</h2>
+        <p class="ck-pay-sub">We're checking it now. Order <b id="ckDoneRef"></b></p>
+      </div>
+      <div class="ck-order-box ck-next" id="ckNext"></div>
+      <button type="button" class="ck-go" id="ckReceipt">⬇ Download receipt</button>
+      <a class="ck-ghost" id="ckDoneMsg" target="_blank" rel="noopener" href="http://m.me/PlaystationHub00">Message us on Messenger</a>
+      <a class="ck-ghost" id="ckTrackBtn" href="">Track my order</a>
+      <button type="button" class="ck-ghost" id="ckKeep">Keep browsing</button>
+    </div>
     <p class="ck-err" id="ckErr" hidden></p>
   </div>
   <div class="ck-light" id="ckLight" hidden>

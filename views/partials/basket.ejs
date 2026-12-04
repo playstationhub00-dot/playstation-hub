@@ -92,4 +92,9 @@
     </div>
   </div>
 </div>
+<% if (typeof hasCheckoutModal === 'undefined' || !hasCheckoutModal) { %>
+<%- include('checkout-modal', { upcoming: false, cover: '', title: '', gameId: '', buyNt: 0, buyTr: 0 }) %>
+<% } %>
+<script src="/js/receipt.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+<script src="/js/checkout-flow.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/basket.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

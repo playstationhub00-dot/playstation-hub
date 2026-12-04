@@ -780,20 +780,36 @@
   wireVoucher('checkoutVoucherLink', 'voucherCode', 'voucherApply', 'checkoutVoucherCancel', 'checkoutVoucherRemove');
 
   function pay(withCode) {
+    if (go) go.disabled = true;
     var body = payload(withCode && quote && quote.code ? quote.code : '');
     fetch('/api/basket/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
-    }).then(function (res) { return res.json(); }).then(function (data) {
-      if (data && data.href) {
-        write([]);
-        writeCode('');
-        window.location.href = data.href;
-        return;
-      }
-      paintVoucher(data, 'err');
-    }).catch(function () { paintVoucher(quote, 'err'); });
+    }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+      .then(function (res) {
+        var data = res.data || {};
+        if (res.ok && data.ref && typeof window.checkoutShowPay === 'function') {
+          write([]);
+          writeCode('');
+          closeVoucher();
+          closePanel();
+          try {
+            window.checkoutShowPay(data);
+          } catch (e) {
+            if (data.href) window.location.href = data.href;
+          }
+          return;
+        }
+        if (data && data.href) {
+          write([]);
+          writeCode('');
+          window.location.href = data.href;
+          return;
+        }
+        paintVoucher(data, 'err');
+      }).catch(function () { paintVoucher(quote, 'err'); })
+      .then(function () { if (go) go.disabled = false; });
   }
   var go = document.getElementById('voucherContinue');
   if (go) go.addEventListener('click', function () { pay(!!(quote && quote.code)); });

@@ -1,14 +1,29 @@
 (function () {
+  if (window.__checkoutFlowBound) return;
   var root = document.getElementById('checkoutModal');
   if (!root) return;
+  window.__checkoutFlowBound = true;
   var upcoming = root.dataset.upcoming === '1';
   var session = null;
   var tick = null;
+  var payTick = null;
   var file = null;
 
   function $(id) { return document.getElementById(id); }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
   function err(msg) { var el = $('ckErr'); if (!el) return; el.hidden = !msg; el.textContent = msg || ''; }
+
+  function hidePaySteps() {
+    show('ckPayStep', false);
+    show('ckDoneStep', false);
+    clearInterval(payTick);
+    if ($('ckTitle')) $('ckTitle').hidden = false;
+    var sheet = root.querySelector('.ck-sheet');
+    if (sheet) {
+      sheet.classList.remove('ck-paying');
+      sheet.setAttribute('aria-labelledby', 'ckTitle');
+    }
+  }
 
   function selection() {
     var radio = document.querySelector('input[name="rentalType"]:checked, input[name="rental_type"]:checked');
@@ -89,6 +104,7 @@
       }).catch(function () {});
     }
     closeLight();
+    hidePaySteps();
     show('ckChoices', false); show('ckMethods', false); show('ckPayBox', false); show('ckNameWrap', false);
     $('ckDone').hidden = false;
     $('ckDone').innerHTML = '<h3>Hold expired</h3><p>The 15-minute hold ended, so this slot was released. You can start again from the game page if it is still open.</p><button type="button" class="ck-go" onclick="checkoutClose()">Start again</button>';
@@ -244,6 +260,7 @@
         'The ₱100 comes off the rent when your slot opens.',
         'No slot is held, and there is no deposit until then.'
       ];
+    hidePaySteps();
     show('ckLine', false);
     show('ckChoices', false);
     show('ckMethods', false);
@@ -309,6 +326,7 @@
       }
     }
     err('');
+    hidePaySteps();
     file = null;
     clearFileUi();
     closeLight();
@@ -366,7 +384,7 @@
   }
 
   window.checkoutOpen = openModal;
-  window.checkoutClose = function () { closeLight(); root.hidden = true; clearInterval(tick); };
+  window.checkoutClose = function () { closeLight(); root.hidden = true; clearInterval(tick); clearInterval(payTick); };
 
   function realMethods() {
     return (session && session.methods || []).filter(function (m) {
@@ -403,6 +421,7 @@
   }
 
   window.checkoutPay = function () {
+    hidePaySteps();
     if (!session) { err('Still saving your place…'); return; }
     var name = customerName();
     if ($('ckName') && name) $('ckName').value = name;
@@ -415,6 +434,7 @@
   };
 
   window.checkoutBack = function () {
+    hidePaySteps();
     closeLight();
     show('ckMethods', false); show('ckPayBox', false);
     if (root.dataset.kind === 'line' || root.dataset.kind === 'priority') {
@@ -492,6 +512,7 @@
   }
 
   function showMethod(key) {
+    hidePaySteps();
     var m = (session.methods || []).filter(function (x) { return x.key === key; })[0];
     if (!m) return;
     session.method = key;
@@ -588,6 +609,7 @@
         if (!res.ok) { err(res.j.error || 'Could not submit.'); return; }
         clearInterval(tick);
         closeLight();
+        hidePaySteps();
         if (session.line) {
           lineSuccess({ position: session.line.position, ref: session.ref }, 'http://m.me/PlaystationHub00?text=' + encodeURIComponent('Hi! I sent the priority fee. Ref ' + session.ref));
           return;
@@ -608,6 +630,7 @@
       .then(function (res) {
         if (!res.ok) { err(res.j.error || 'Enter your Facebook name.'); return; }
         closeLight();
+        hidePaySteps();
         if (session.line) {
           lineSuccess({ position: session.line.position, ref: res.j.ref }, res.j.href);
           return;
@@ -642,6 +665,269 @@
 
   var lineGo = $('ckLineGo');
   if (lineGo) lineGo.addEventListener('click', function () { window.checkoutJoin(); });
+
+  function stepperHtml(step, aside) {
+    var names = ['Review', 'Details', 'Pay', 'Done'];
+    var bars = names.map(function (_, i) {
+      var n = i + 1;
+      return '<i class="' + (n < step ? 'done' : (n === step ? 'on' : '')) + '"></i>';
+    }).join('');
+    var labels = names.map(function (name, i) {
+      var n = i + 1;
+      return '<span class="' + (n < step ? 'done' : (n === step ? 'on' : '')) + '">' + name + '</span>';
+    }).join('');
+    return '<div class="ck-step-top"><span class="ck-step-k">Step ' + step + ' of 4</span><span class="ck-step-aside">' + esc(aside) + '</span></div>' +
+      '<div class="ck-step-bars">' + bars + '</div><div class="ck-step-labels">' + labels + '</div>';
+  }
+
+  function moneyLabel(label) {
+    return '₱' + (label == null ? '' : label);
+  }
+
+  function payMethods() {
+    return realMethods().filter(function (m) {
+      return !/card/i.test(String(m.key || '') + ' ' + String(m.label || ''));
+    });
+  }
+
+  function paintGameLines() {
+    var total = (session.labels && session.labels.total) || '';
+    var lines = (session.lines || []).map(function (line) {
+      var side = [line.type_name, line.plan, moneyLabel(line.price_label)].filter(function (part) {
+        return part != null && part !== '' && part !== '₱';
+      }).join(' · ');
+      return '<div class="ck-order-line"><span>' + esc(line.game_title || '') + '</span><b>' + esc(side) + '</b></div>';
+    }).join('');
+    $('ckGameLines').innerHTML = lines +
+      '<div class="ck-order-total"><span>To send now</span><span>' + esc(moneyLabel(total)) + '</span></div>';
+  }
+
+  function paintSendTo(key) {
+    var m = (session.methods || []).filter(function (x) { return x.key === key; })[0];
+    if (!m || !$('ckSendTo')) return;
+    session.method = key;
+    var rows = '';
+    if (m.account_name) {
+      rows += '<div class="ck-meta-row"><span>Account name</span><b>' + esc(m.account_name) + '</b><span></span></div>';
+    }
+    if (m.account_number) {
+      rows += '<div class="ck-meta-row"><span>Number</span><b>' + esc(m.account_number) + '</b><button type="button" class="ck-copy" data-copy="' + esc(m.account_number) + '">Copy</button></div>';
+    }
+    var qr = '';
+    var actions = '';
+    if (m.qr_image) {
+      qr = '<div class="ck-qr-card"><button type="button" class="ck-qr-hit" id="ckQrOpen"><img src="' + esc(m.qr_image) + '" alt="' + esc(m.label) + ' QR"></button></div>';
+      actions = '<div class="ck-send-actions"><button type="button" id="ckEnlarge">Tap QR to enlarge</button><button type="button" id="ckDownloadQr">Download QR</button></div>';
+    }
+    var hint = m.qr_image
+      ? 'Scan the QR in ' + esc(m.label) + ', or send to this number. Switch the method above to see its details.'
+      : 'Send to this ' + esc(m.label) + ' account. Switch the method above to see its details.';
+    $('ckSendTo').innerHTML = '<div class="ck-sendbox"><div class="ck-send-h">SEND TO · ' + esc(String(m.label || '').toUpperCase()) + '</div>' +
+      '<div class="ck-send">' + qr + '<div class="ck-send-meta"><div class="ck-meta">' + rows + '</div>' + actions + '</div></div>' +
+      '<p class="ck-send-hint">' + hint + '</p></div>';
+  }
+
+  function paintChips(key) {
+    var box = $('ckChips');
+    if (!box) return;
+    box.innerHTML = (session.methods || []).map(function (m) {
+      return '<button type="button" class="ck-chip' + (m.key === key ? ' on' : '') + '" data-key="' + esc(m.key) + '">' + esc(m.label) + '</button>';
+    }).join('');
+    box.querySelectorAll('.ck-chip').forEach(function (btn) {
+      btn.addEventListener('click', function () { paintChips(btn.getAttribute('data-key')); });
+    });
+    if (key) paintSendTo(key);
+  }
+
+  function startPayClock(iso) {
+    clearInterval(payTick);
+    var row = $('ckPayHold');
+    var el = $('ckPayClock');
+    if (!iso || !el) { if (row) row.hidden = true; return; }
+    if (row) row.hidden = false;
+    function frame() {
+      var left = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000));
+      var hh = String(Math.floor(left / 3600)).padStart(2, '0');
+      var mm = String(Math.floor((left % 3600) / 60)).padStart(2, '0');
+      var ss = String(left % 60).padStart(2, '0');
+      el.textContent = hh + ':' + mm + ':' + ss;
+      if (left <= 0) {
+        clearInterval(payTick);
+        expire();
+      }
+    }
+    frame();
+    payTick = setInterval(frame, 1000);
+  }
+
+  function basketReceipt() {
+    if (!session || !window.PHReceipt) return null;
+    var m = (session.methods || []).filter(function (x) { return x.key === session.method; })[0] || {};
+    var detailLines = (session.lines || []).map(function (line) {
+      var detail = [line.type_name, line.plan].filter(Boolean).join(' · ');
+      if (line.free) detail += ' · Free (Rent 2 Get 1)';
+      return { title: line.game_title, detail: detail, priceLabel: line.price_label, free: !!line.free };
+    });
+    return window.PHReceipt.buildReceipt({
+      ref: session.ref,
+      at: session.created_at,
+      fb_name: session.fb_name,
+      methodLabel: m.label || '',
+      paidTo: [m.account_name, m.account_number].filter(Boolean).join(' · '),
+      paid: false,
+      totalLabel: (session.labels && session.labels.total) || '',
+      lines: detailLines
+    });
+  }
+
+  function showBasketDone() {
+    if (!session) return;
+    clearInterval(payTick);
+    clearInterval(tick);
+    closeLight();
+    show('ckPayStep', false);
+    $('ckTitle').hidden = true;
+    show('ckDoneStep', true);
+    var total = (session.labels && session.labels.total) || '';
+    if ($('ckDoneStepper')) $('ckDoneStepper').innerHTML = stepperHtml(4, 'Sent · ₱' + total);
+    if ($('ckDoneRef')) $('ckDoneRef').textContent = session.ref;
+    if ($('ckTrackBtn')) $('ckTrackBtn').href = session.href || ('/order/' + session.ref);
+    var steps = [
+      { done: true, text: 'You sent ' + moneyLabel(total) },
+      { text: 'We confirm it, usually within a few minutes' },
+      { text: 'You send your PS sign-in QR code on Messenger' },
+      { text: 'We sign you in, and you play' }
+    ];
+    if ($('ckNext')) {
+      $('ckNext').innerHTML = '<div class="ck-send-h">WHAT HAPPENS NEXT</div>' + steps.map(function (step, i) {
+        var mark = step.done ? '<i class="done">✓</i>' : '<i>' + (i + 1) + '</i>';
+        return '<div class="ck-next-row">' + mark + '<span>' + esc(step.text) + '</span></div>';
+      }).join('');
+    }
+    var sheet = root.querySelector('.ck-sheet');
+    if (sheet) {
+      sheet.classList.add('ck-paying');
+      sheet.setAttribute('aria-labelledby', 'ckDoneTitle');
+      sheet.scrollTop = 0;
+    }
+  }
+
+  function uploadBasketProof(next) {
+    if (!session || !next) return;
+    if (!/^image\//.test(next.type || '')) { err('Upload an image (JPG, PNG, or WebP).'); return; }
+    if (next.size > 8 * 1024 * 1024) { err('That image is over 8 MB.'); return; }
+    err('');
+    var body = new FormData();
+    body.append('channel', 'upload');
+    body.append('method', session.method || '');
+    body.append('k', session.k || '');
+    body.append('proof', next);
+    var btn = $('ckUploadBtn');
+    if (btn) btn.disabled = true;
+    fetch('/order/' + encodeURIComponent(session.ref) + '/payment-proof', { method: 'POST', body: body })
+      .then(function (res) {
+        var url = String(res.url || '');
+        if (url.indexOf('msg=payment_submitted') !== -1) { showBasketDone(); return; }
+        if (url.indexOf('msg=no_file') !== -1) { err('Pick an image first.'); return; }
+        if (url.indexOf('msg=file_too_large') !== -1) { err('That image is over 8 MB.'); return; }
+        if (url.indexOf('msg=stale') !== -1) { err('That step was already handled.'); return; }
+        err('Could not submit that screenshot.');
+      })
+      .catch(function () { err('Could not submit that screenshot.'); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function messageInstead(e) {
+    var name = String((session && session.fb_name) || '').trim();
+    if (!session || name.length < 2) return;
+    if (e) e.preventDefault();
+    fetch('/api/checkout/' + encodeURIComponent(session.ref) + '/messenger', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ k: session.k, fb_name: name })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        window.open((res.ok && res.j && res.j.href) || 'http://m.me/PlaystationHub00', '_blank', 'noopener');
+      })
+      .catch(function () { window.open('http://m.me/PlaystationHub00', '_blank', 'noopener'); });
+  }
+
+  window.checkoutShowPay = function (data) {
+    if (!$('ckPayStep') || !data || !data.ref) {
+      if (data && data.href) window.location.href = data.href;
+      return;
+    }
+    err('');
+    closeLight();
+    session = {
+      ref: data.ref,
+      k: data.k,
+      href: data.href || ('/order/' + data.ref),
+      hold_expires_at: data.hold_expires_at || null,
+      created_at: data.created_at || null,
+      fb_name: data.fb_name || '',
+      labels: data.labels || {},
+      lines: data.lines || [],
+      methods: data.methods || [],
+      method: '',
+      basket: true
+    };
+    session.methods = payMethods();
+    show('ckSummary', false);
+    show('ckLine', false);
+    show('ckChoices', false);
+    show('ckMethods', false);
+    show('ckPayBox', false);
+    show('ckNameWrap', false);
+    show('ckHold', false);
+    $('ckDone').hidden = true;
+    $('ckTitle').hidden = true;
+    show('ckDoneStep', false);
+    show('ckPayStep', true);
+    var total = (session.labels && session.labels.total) || '';
+    if ($('ckPayStepper')) $('ckPayStepper').innerHTML = stepperHtml(3, 'Pay · ₱' + total);
+    if ($('ckRef')) $('ckRef').textContent = session.ref;
+    if ($('ckTrackRef')) $('ckTrackRef').textContent = session.ref;
+    if ($('ckTrack')) $('ckTrack').href = session.href;
+    paintGameLines();
+    paintChips(session.methods[0] && session.methods[0].key);
+    startPayClock(session.hold_expires_at);
+    var sheet = root.querySelector('.ck-sheet');
+    if (sheet) {
+      sheet.classList.add('ck-paying');
+      sheet.setAttribute('aria-labelledby', 'ckPayTitle');
+      sheet.scrollTop = 0;
+    }
+    root.hidden = false;
+  };
+
+  var payStep = $('ckPayStep');
+  if (payStep) {
+    payStep.addEventListener('click', function (e) {
+      var copyBtn = e.target.closest && e.target.closest('.ck-copy');
+      if (copyBtn) {
+        e.preventDefault();
+        copyValue(copyBtn.getAttribute('data-copy') || '', copyBtn);
+        return;
+      }
+      if (e.target.closest && e.target.closest('#ckQrOpen, #ckEnlarge')) openLight();
+      if (e.target.closest && e.target.closest('#ckDownloadQr')) downloadQr();
+    });
+  }
+  if ($('ckUploadBtn') && $('ckPayFile')) {
+    $('ckUploadBtn').addEventListener('click', function () { $('ckPayFile').click(); });
+    $('ckPayFile').addEventListener('change', function () {
+      var next = $('ckPayFile').files && $('ckPayFile').files[0];
+      $('ckPayFile').value = '';
+      if (next) uploadBasketProof(next);
+    });
+  }
+  if ($('ckMsgInstead')) $('ckMsgInstead').addEventListener('click', messageInstead);
+  if ($('ckReceipt')) $('ckReceipt').addEventListener('click', function () {
+    var model = basketReceipt();
+    if (model && window.PHReceipt) window.PHReceipt.download(model);
+  });
+  if ($('ckKeep')) $('ckKeep').addEventListener('click', function () { window.checkoutClose(); });
 
   document.querySelectorAll('.bp-card .gd-line-card form').forEach(function (form) {
     form.addEventListener('submit', function (e) {
