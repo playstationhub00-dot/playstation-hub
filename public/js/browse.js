@@ -61,6 +61,13 @@
     if (count) count.textContent = hits.length ? String(hits.length) : '';
     if ($('bfComing')) place(comingCards, $('bfComing'), hits.map(function (x) { return x.id; }));
   }
+  function renderDeluxe(v) {
+    var sec = $('bfDeluxe');
+    if (!sec) return;
+    var items = v.deluxe || [];
+    sec.hidden = !items.length;
+    sec.innerHTML = items.length ? C.deluxeSectionHtml(items, data.psplusNt || {}) : '';
+  }
   function renderPsplus(v) {
     $('bfPsplus').hidden = v.kind !== 'psplus';
     if (v.kind !== 'psplus') { $('bfPsGrid').innerHTML = ''; return; }
@@ -82,7 +89,7 @@
     });
   }
   function renderBar(v) {
-    $('bfCount').textContent = v.count + ' game' + (v.count === 1 ? '' : 's');
+    $('bfCount').textContent = C.browseCount(v, state);
     $('bfSort').innerHTML = v.sorts.map(function (o) {
       return '<option value="' + o.key + '"' + (o.on ? ' selected' : '') + '>' + esc(o.label) + '</option>';
     }).join('');
@@ -103,21 +110,30 @@
     renderBar(v);
     place(gameCards, $('bfGrid'), v.kind === 'games' ? v.ids : []);
     place(soonCards, $('bfSoonGrid'), v.kind === 'soon' ? v.ids : []);
+    var blank = C.emptyCopy(v, state);
     var ask = $('bfAsk');
-    if (ask) { ask.hidden = v.kind !== 'games'; if (v.kind === 'games') $('bfGrid').appendChild(ask); }
-    $('bfGrid').hidden = v.kind !== 'games';
+    if (ask) { ask.hidden = v.kind !== 'games' || blank.deluxe; if (v.kind === 'games') $('bfGrid').appendChild(ask); }
+    $('bfGrid').hidden = v.kind !== 'games' || blank.deluxe;
     $('bfSoonGrid').hidden = v.kind !== 'soon';
     each($('bfGrid'), '.bf-rank', function (el) { el.hidden = !v.ranked; });
     $('bfNotes').innerHTML = v.notes.map(function (n) {
       return '<p class="cat-desc"><b>' + esc(n.name) + '</b> — ' + esc(n.desc) + '</p>';
     }).join('');
-    $('bfEmpty').hidden = v.count > 0;
+    var empty = $('bfEmpty');
+    empty.hidden = v.count > 0;
+    empty.classList.toggle('bf-empty-deluxe', blank.deluxe);
     var emptyText = $('bfEmptyText');
-    if (emptyText) emptyText.textContent = state.search ? 'No games match "' + state.search + '".' : 'No games match.';
+    if (emptyText) emptyText.textContent = blank.text;
     var clearSearch = $('bfClearSearch');
     if (clearSearch) clearSearch.hidden = !state.search;
+    var request = $('bfEmptyRequest');
+    if (request) { request.hidden = !blank.deluxe; request.href = blank.requestHref; }
+    var dot = $('bfEmptyDot');
+    if (dot) dot.hidden = !blank.deluxe;
+    $('bfReset').hidden = !blank.showReset;
     $('bfReset').href = C.href(C.resetState(state));
     renderPsplus(v);
+    renderDeluxe(v);
     renderSoon(v);
     var searchX = $('bfSearchX');
     if (searchX) searchX.hidden = !state.search;

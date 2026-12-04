@@ -221,6 +221,83 @@ ok('the results bar and the panel button', () => {
   assert.deepStrictEqual(C.applyLabel(v({ search: 'zzz' })), { text: 'No games match', disabled: true });
 });
 
+console.log('\nPS Plus Deluxe under a search');
+ok('a typed search lists catalog matches the header search would, below the rentals', () => {
+  const view = v({ search: '2k26 wwe' });
+  const withWwe = {
+    games, soon,
+    psplus: psplus.concat([{ k: 'wwe', n: 'WWE 2K26', c: 'https://image.test/wwe.png?w=720' }])
+  };
+  const found = C.view(withWwe, st({ search: '2k26 wwe' }), ctx);
+  assert.deepStrictEqual(view.deluxe, [], 'the fixture has no WWE rental or catalog game');
+  assert.deepStrictEqual(found.ids, []);
+  assert.deepStrictEqual(found.deluxe.map(p => p.n), ['WWE 2K26']);
+  assert.strictEqual(found.deluxe[0].c, 'https://image.test/wwe.png?w=720');
+  assert.strictEqual(C.browseCount(found, st({ search: '2k26 wwe' })), '0 rental games · 1 in PS Plus Deluxe');
+  assert.deepStrictEqual(C.emptyCopy(found, st({ search: '2k26 wwe' })), {
+    deluxe: true,
+    text: 'No rental games match "2k26 wwe". It\'s included in PS Plus Deluxe below.',
+    requestHref: '/requests?title=' + encodeURIComponent('2k26 wwe'),
+    showReset: false
+  });
+});
+ok('no search leaves Browse unchanged: no PS Plus section and the old count', () => {
+  const view = v({});
+  assert.deepStrictEqual(view.deluxe, []);
+  assert.strictEqual(C.browseCount(view, st({})), '7 games');
+  assert.strictEqual(C.emptyCopy(view, st({})).deluxe, false);
+  assert.strictEqual(C.emptyCopy(v({ search: '' }), st({ search: '   ' })).text, 'No games match.');
+});
+ok('a game already in the rental results is not repeated in PS Plus', () => {
+  const local = { games, soon, psplus: psplus.concat([{ k: 'elden', n: 'Elden Ring', c: '/elden.png' }, { k: 'ghost2', n: 'Ghost of Tsushima', c: '' }]) };
+  const view = C.view(local, st({ search: 'elden' }), ctx);
+  assert.deepStrictEqual(view.ids, [1, 5]);
+  assert.deepStrictEqual(view.deluxe.map(p => p.n), []);
+  assert.strictEqual(C.browseCount(view, st({ search: 'elden' })), '2 rental games');
+});
+ok('punctuation and accents do not make a second card for a game already rented', () => {
+  const local = {
+    games: games.concat([g(8, 'God of War Ragnarök', { text: 'god of war ragnarok' })]),
+    soon,
+    psplus: [
+      { k: 'e', n: 'Elden Ring: Shadow', c: '' },
+      { k: 'e2', n: 'Elden-Ring!', c: '/e.png' },
+      { k: 'gow', n: 'God of War Ragnarok', c: '/gow.png' }
+    ]
+  };
+  const view = C.view(local, st({ search: 'elden' }), ctx);
+  assert.deepStrictEqual(view.deluxe.map(p => p.n), ['Elden Ring: Shadow']);
+  const war = C.view(local, st({ search: 'ragnarok' }), ctx);
+  assert.ok(war.ids.indexOf(8) >= 0);
+  assert.deepStrictEqual(war.deluxe.map(p => p.n), []);
+});
+ok('sidebar filters narrow rentals only; a PS Plus match still shows', () => {
+  const local = { games, soon, psplus: psplus.concat([{ k: 'elden', n: 'Elden Ring', c: '/elden.png' }]) };
+  const open = C.view(local, st({ search: 'elden' }), ctx);
+  assert.ok(open.ids.indexOf(1) >= 0);
+  assert.deepStrictEqual(open.deluxe, [], 'shown as a rental, so not again under PS Plus');
+  const view = C.view(local, st({ search: 'elden', console: 'ps4' }), ctx);
+  assert.deepStrictEqual(view.ids, [], 'Elden Ring is PS5, so the PS4 filter hides the rental');
+  assert.deepStrictEqual(view.deluxe.map(p => p.k), ['elden']);
+  assert.strictEqual(C.browseCount(view, st({ search: 'elden', console: 'ps4' })), '0 rental games · 1 in PS Plus Deluxe');
+  const copy = C.emptyCopy(view, st({ search: 'elden', console: 'ps4' }));
+  assert.strictEqual(copy.deluxe, true);
+  assert.strictEqual(copy.showReset, true);
+});
+ok('nothing matches anywhere keeps the old empty copy', () => {
+  const view = v({ search: 'zzzz', console: 'ps5' });
+  const copy = C.emptyCopy(view, st({ search: 'zzzz', console: 'ps5' }));
+  assert.strictEqual(copy.deluxe, false);
+  assert.strictEqual(copy.text, 'No games match "zzzz".');
+  assert.strictEqual(copy.showReset, true);
+  assert.deepStrictEqual(view.deluxe, []);
+});
+ok('the extra section is only for rental tabs', () => {
+  assert.deepStrictEqual(v({ tab: 'psplus', search: 'ghost' }).deluxe, []);
+  assert.deepStrictEqual(v({ tab: 'coming-soon', search: 'gone' }).deluxe, []);
+  assert.strictEqual(C.browseCount(v({ tab: 'psplus', search: 'ghost' }), st({ tab: 'psplus', search: 'ghost' })), '1 game');
+});
+
 console.log('\nPrice bands');
 ok('price bands use the card price', () => {
   assert.strictEqual(C.bandOf(199, bands), 'low');

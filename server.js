@@ -3293,6 +3293,16 @@ app.get('/browse', (req, res) => {
     };
   });
   const ps = browsePsplusData(accountSummaryMap);
+  // The amount a customer pays now for PS Plus Deluxe, Non-Trophy. Same quote
+  // the rent page's Weekly and Monthly buttons use, so a promo or sale shows
+  // up here without a second price.
+  const psPrices = getPsplusPrices() || {};
+  const ntWeekQuote = catalogueRent(psPrices, 'nt', 7, promo);
+  const ntMonthQuote = catalogueRent(psPrices, 'nt', 30, promo);
+  const psplusNt = {
+    week: ntWeekQuote && ntWeekQuote.final > 0 ? ntWeekQuote.final : (Number(psPrices.nt_price_7d) || 0),
+    month: ntMonthQuote && ntMonthQuote.final > 0 ? ntMonthQuote.final : (Number(psPrices.nt_price_30d) || 0)
+  };
   const weeks = facts.map(f => f.weekly).filter(n => n > 0);
   const week = weeks.length
     ? { min: Math.min.apply(null, weeks), max: Math.max.apply(null, weeks) }
@@ -3325,7 +3335,11 @@ app.get('/browse', (req, res) => {
     applyLabel: browseCore.applyLabel(view),
     clearHref: browseCore.href(browseCore.clearFilters(state)), resetHref: browseCore.href(browseCore.resetState(state)),
     psplusCard: { from: ps.from, href: ps.rent },
-    browseData: { games: facts, soon, psplus: ps.items, ctx, state, psplusFrom: ps.from },
+    psplusNt,
+    browseCount: browseCore.browseCount(view, state),
+    emptyCopy: browseCore.emptyCopy(view, state),
+    deluxeHtml: view.deluxe.length ? browseCore.deluxeSectionHtml(view.deluxe, psplusNt) : '',
+    browseData: { games: facts, soon, psplus: ps.items, ctx, state, psplusFrom: ps.from, psplusNt },
     announcement: getAnnouncement(), announcements: getAnnouncements(),
     settings: browseSettings, promo, accountSummaryMap
   });
