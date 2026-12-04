@@ -40,6 +40,9 @@
   var NEW_MAX = 20;
   var RANKED_MAX = 10;
   var PSPLUS_LIMIT = 24;
+  // First rows of the no-search catalog shelf under Coming soon. Two rows on a
+  // wide desktop; the rest wait behind "Show all N games".
+  var CATALOG_PREVIEW = 12;
 
   function first(v) { return Array.isArray(v) ? v[0] : v; }
 
@@ -433,6 +436,35 @@
     return out;
   }
 
+  // Every rental title, loosely, so a game you can already rent is not listed
+  // again in the PS Plus shelf.
+  function rentalTitleKeys(games) {
+    var taken = {};
+    (games || []).forEach(function (g) {
+      var key = titleKey(g && g.title);
+      if (key) taken[key] = true;
+    });
+    return taken;
+  }
+
+  // The full PS Plus catalog under Coming soon. Only on a rental tab with no
+  // search: a typed search keeps the match section and does not add this one.
+  // Titles that are already rentals are left out. Catalog order is kept.
+  function catalogShelf(data, s) {
+    var q = String(s && s.search || '').trim();
+    if (q || !s || kindOf(s.tab) !== 'games') return [];
+    var taken = rentalTitleKeys(data && data.games);
+    var seen = {};
+    var out = [];
+    ((data && data.psplus) || []).forEach(function (p) {
+      var key = titleKey(p && p.n);
+      if (!key || taken[key] || seen[key]) return;
+      seen[key] = true;
+      out.push(p);
+    });
+    return out;
+  }
+
   function requestHref(q) {
     if (homeSearch && homeSearch.requestHref) return homeSearch.requestHref(q);
     return '/requests?title=' + encodeURIComponent(String(q || '').trim());
@@ -505,6 +537,35 @@
     return '<div class="bf-deluxe-head"><h2>Included in PS Plus Deluxe</h2><span class="bf-plus-badge">PS PLUS</span></div>' +
       '<p class="bf-deluxe-note">' + escHtml(deluxeNote(week, month)) + '</p>' +
       '<div class="games-grid rentals-grid" id="bfDeluxeGrid">' + cards + '</div>';
+  }
+
+  // One catalog card in the Coming soon card shape: cover, a small corner tag,
+  // the title, the inclusion line, and a button. The whole card opens the rent page.
+  function catalogCard(p) {
+    var cover = p.c
+      ? '<img src="' + escHtml(p.c) + '" alt="' + escHtml(p.n) + '" class="gc2-cover" loading="lazy" decoding="async">'
+      : '<div class="gc2-cover-placeholder"><span>' + escHtml(p.n) + '</span></div>';
+    return '<a href="/ps-plus/rent" class="game-card gc2-card rcard bf-catalog-card">' +
+      '<div class="art gc2-art">' + cover + '<span class="st-badge st-soon">PS Plus</span></div>' +
+      '<div class="gc2-title" title="' + escHtml(p.n) + '"><span class="gc-title-text">' + escHtml(p.n) + '</span></div>' +
+      '<p class="bf-catalog-sub">Included in PS Plus Deluxe</p>' +
+      '<div class="gc-actions"><span class="rcta rent bf-deluxe-go">View PS Plus Deluxe</span></div></a>';
+  }
+
+  // The shelf under Coming soon. `limit` caps the first rows; 0 shows every game.
+  function catalogSectionHtml(items, prices, limit) {
+    var all = items || [];
+    var week = prices && Number(prices.week) > 0 ? Number(prices.week) : 0;
+    var month = prices && Number(prices.month) > 0 ? Number(prices.month) : 0;
+    var cap = limit > 0 && all.length > limit ? limit : all.length;
+    var cards = all.slice(0, cap).map(catalogCard).join('');
+    var more = all.length > cap
+      ? '<button type="button" class="btn btn-outline bf-ps-all" id="bfCatalogAll">Show all ' + all.length + ' games</button>'
+      : '';
+    return '<div class="bf-soon-head"><div class="bf-catalog-line"><h2>Included in PS Plus Deluxe <span class="bf-catalog-n">' + all.length + '</span></h2>' +
+      '<span class="bf-plus-badge">PS PLUS</span></div>' +
+      '<p>' + escHtml(deluxeNote(week, month)) + '</p></div>' +
+      '<div class="games-grid rentals-grid" id="bfCatalogGrid">' + cards + '</div>' + more;
   }
 
   // What the tab shows for the search and (site games only) the filters.
@@ -604,6 +665,7 @@
     var games = kind === 'games';
     var hits = ordered(matches(data, s, ctx, newIds), sort, games && pinsFirst(s));
     var deluxe = deluxeMatches(data, s, games ? hits : []);
+    var catalog = catalogShelf(data, s);
     return {
       tab: s.tab,
       label: tabLabel(s.tab),
@@ -617,6 +679,7 @@
       ids: kind === 'psplus' ? [] : hits.map(function (x) { return x.id; }),
       psplus: kind === 'psplus' ? hits : [],
       deluxe: deluxe,
+      catalog: catalog,
       count: hits.length,
       ranked: s.tab === 'most-rented' && sort === 'most-rented',
       filters: games,
@@ -651,14 +714,15 @@
   }
 
   var api = {
-    TABS: TABS, PSPLUS_LIMIT: PSPLUS_LIMIT, RANKED_MAX: RANKED_MAX, NEW_MAX: NEW_MAX, DEFAULT_BANDS: DEFAULT_BANDS,
+    TABS: TABS, PSPLUS_LIMIT: PSPLUS_LIMIT, CATALOG_PREVIEW: CATALOG_PREVIEW, RANKED_MAX: RANKED_MAX, NEW_MAX: NEW_MAX, DEFAULT_BANDS: DEFAULT_BANDS,
     genreParts: genreParts, genreList: genreList, emptyState: emptyState, parseState: parseState, cleanState: cleanState,
     tabVisible: tabVisible, sortOf: sortOf, toQuery: toQuery, href: href, withTab: withTab, withSort: withSort,
     withSearch: withSearch, clearFilters: clearFilters, resetState: resetState, selectedCount: selectedCount,
     toggle: toggle, isOn: isOn, clearGroup: clearGroup, appliedChips: appliedChips, countText: countText,
     applyLabel: applyLabel, parseBands: parseBands, normalizeBands: normalizeBands, bandOf: bandOf, bandLabel: bandLabel,
-    view: view, fold: fold, soonMatches: soonMatches, deluxeMatches: deluxeMatches, browseCount: browseCount,
-    emptyCopy: emptyCopy, deluxeSectionHtml: deluxeSectionHtml, deluxeNote: deluxeNote
+    view: view, fold: fold, soonMatches: soonMatches, deluxeMatches: deluxeMatches, catalogShelf: catalogShelf,
+    browseCount: browseCount, emptyCopy: emptyCopy, deluxeSectionHtml: deluxeSectionHtml, deluxeNote: deluxeNote,
+    catalogSectionHtml: catalogSectionHtml
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BrowseFilterCore = api;

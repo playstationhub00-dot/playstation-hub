@@ -297,6 +297,35 @@ ok('the extra section is only for rental tabs', () => {
   assert.deepStrictEqual(v({ tab: 'coming-soon', search: 'gone' }).deluxe, []);
   assert.strictEqual(C.browseCount(v({ tab: 'psplus', search: 'ghost' }), st({ tab: 'psplus', search: 'ghost' })), '1 game');
 });
+ok('with no search the catalog shelf lists every PS Plus game that is not a rental', () => {
+  const view = v({});
+  assert.deepStrictEqual(view.deluxe, []);
+  assert.deepStrictEqual(view.catalog.map(p => p.n), ['Days Gone', 'Returnal', 'Ghost of Tsushima']);
+  const both = {
+    games, soon,
+    psplus: psplus.concat([{ k: 'elden', n: 'Elden Ring', c: '/elden.png' }, { k: 'elden2', n: 'Elden-Ring!', c: '' }])
+  };
+  const shelf = C.view(both, C.emptyState(), ctx).catalog.map(p => p.n);
+  assert.deepStrictEqual(shelf, ['Days Gone', 'Returnal', 'Ghost of Tsushima']);
+  assert.deepStrictEqual(C.view(both, st({ search: 'elden' }), ctx).catalog, [], 'a search does not add a second section');
+  assert.deepStrictEqual(v({ tab: 'coming-soon' }).catalog, []);
+  assert.deepStrictEqual(v({ tab: 'psplus' }).catalog, []);
+});
+ok('a long catalog shows the first rows and a Show all button', () => {
+  const many = Array.from({ length: 13 }, (_, i) => ({ k: 'g' + i, n: 'Plus Game ' + String(i).padStart(2, '0'), c: '' }));
+  const html = C.catalogSectionHtml(many, { week: 349, month: 699 }, C.CATALOG_PREVIEW);
+  assert.strictEqual((html.match(/bf-catalog-card/g) || []).length, C.CATALOG_PREVIEW);
+  assert.ok(html.includes('Show all 13 games'));
+  assert.ok(html.includes('>13</span>'));
+  assert.ok(html.includes('weekly ₱349 / monthly ₱699'));
+  assert.ok(html.includes('>PS Plus</span>'));
+  assert.ok(html.includes('href="/ps-plus/rent"'));
+  assert.ok(html.includes('Included in PS Plus Deluxe'));
+  assert.ok(!html.includes('From ₱349 / week'), 'the shelf cards do not repeat the weekly price');
+  const all = C.catalogSectionHtml(many, { week: 349, month: 699 }, 0);
+  assert.strictEqual((all.match(/bf-catalog-card/g) || []).length, 13);
+  assert.ok(!all.includes('bfCatalogAll'));
+});
 
 console.log('\nPrice bands');
 ok('price bands use the card price', () => {

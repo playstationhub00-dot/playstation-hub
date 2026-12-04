@@ -128,18 +128,18 @@ body.bf-lock { overflow: hidden; }
    the border takes the theme accent. Mouse/trackpad only; keyboard focus gets
    the outline; reduced motion keeps the cards still. The rank badge sits
    outside the card, so it rides up with it. */
-#bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfComing .game-card, .bf-rank { transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; }
-#bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfComing .gc2-cover { transition: transform 0.35s ease; }
+#bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfCatalogGrid .game-card, #bfComing .game-card, .bf-rank { transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; }
+#bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfCatalogGrid .gc2-cover, #bfComing .gc2-cover { transition: transform 0.35s ease; }
 @media (hover: hover) {
-  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfComing .game-card:hover { transform: translateY(-6px); border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); }
-  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: scale(1.06); }
+  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfCatalogGrid .game-card:hover, #bfComing .game-card:hover { transform: translateY(-6px); border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); }
+  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfCatalogGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: scale(1.06); }
   #bfGrid .bf-item:hover .bf-rank { transform: translateY(-6px); }
 }
-#bfGrid .game-card:focus-visible, #bfSoonGrid .game-card:focus-visible, #bfPsGrid .game-card:focus-visible, #bfDeluxeGrid .game-card:focus-visible, #bfComing .game-card:focus-visible { border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); outline: none; }
+#bfGrid .game-card:focus-visible, #bfSoonGrid .game-card:focus-visible, #bfPsGrid .game-card:focus-visible, #bfDeluxeGrid .game-card:focus-visible, #bfCatalogGrid .game-card:focus-visible, #bfComing .game-card:focus-visible { border-color: var(--theme-btn, #F5B800); box-shadow: 0 0 0 1px var(--theme-btn, #F5B800); outline: none; }
 @media (prefers-reduced-motion: reduce) {
-  #bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfComing .game-card, .bf-rank, #bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfComing .gc2-cover { transition: none; }
-  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfComing .game-card:hover, #bfGrid .bf-item:hover .bf-rank { transform: none; }
-  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: none; }
+  #bfGrid .game-card, #bfSoonGrid .game-card, #bfPsGrid .game-card, #bfDeluxeGrid .game-card, #bfCatalogGrid .game-card, #bfComing .game-card, .bf-rank, #bfGrid .gc2-cover, #bfSoonGrid .cs-cover-img, #bfPsGrid .gc2-cover, #bfDeluxeGrid .gc2-cover, #bfCatalogGrid .gc2-cover, #bfComing .gc2-cover { transition: none; }
+  #bfGrid .game-card:hover, #bfSoonGrid .game-card:hover, #bfPsGrid .game-card:hover, #bfDeluxeGrid .game-card:hover, #bfCatalogGrid .game-card:hover, #bfComing .game-card:hover, #bfGrid .bf-item:hover .bf-rank { transform: none; }
+  #bfGrid .game-card:hover .gc2-cover, #bfSoonGrid .game-card:hover .cs-cover-img, #bfPsGrid .game-card:hover .gc2-cover, #bfDeluxeGrid .game-card:hover .gc2-cover, #bfCatalogGrid .game-card:hover .gc2-cover, #bfComing .game-card:hover .gc2-cover { transform: none; }
 }
 
 .bf-range-label { margin: 0 0 8px; color: #ddd; font-size: 13px; }
@@ -326,6 +326,11 @@ body.qv-lock .mobile-fab { display: none !important; }
 }
 
 .bf-soon-sec { margin-top: 36px; padding-top: 8px; border-top: 1px solid #2a2a2a; }
+.bf-catalog-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bf-catalog-line h2 { display: flex; align-items: baseline; }
+.bf-catalog-line .bf-plus-badge { margin-top: 16px; }
+.bf-catalog-sub { margin: 0 10px 8px; color: #9aa; font-size: 12px; font-weight: 700; }
+.bf-catalog .bf-ps-all { margin-top: 16px; }
 .bf-soon-head h2 { margin: 16px 0 0; font-size: 22px; }
 .bf-soon-head h2 span { color: #9a9a9a; font-size: 16px; margin-left: 6px; }
 .bf-soon-head p { margin: 4px 0 16px; color: #9a9a9a; }
