@@ -10,12 +10,7 @@
   const gcExtra = (typeof seo !== 'undefined' && seo.isPsplusDeluxeTitle && seo.isPsplusDeluxeTitle(game.title)) ? ['psplus'] : [];
   const gcHolds = computeAvailability.holdsFor(gcHoldMap, game.id, gcExtra);
   const gcAvailability = computeAvailability.withHolds(game, gcSum, { nt: game.nt_days_left, tr: game.tr_days_left, ps4: game.ps4_days_left }, gcHolds);
-  const { ntSlots, trSlots, ps4Slots, showPs4, hasTrophy, allUnavail, totalSlots } = gcAvailability;
-  const ntDaysLeft = gcAvailability.ntNext, trDaysLeft = gcAvailability.trNext, ps4DaysLeft = gcAvailability.ps4Next;
-  const isLastSlot = totalSlots === 1;
-  const noSlot = totalSlots === 0;
-  const gcWaits = [ntDaysLeft, trDaysLeft, showPs4 ? ps4DaysLeft : null].filter(d => d != null && Number(d) > 0).map(Number);
-  const gcSoonest = gcWaits.length ? Math.min.apply(null, gcWaits) : null;
+  const { ntSlots, trSlots, ps4Slots, showPs4, hasTrophy, allUnavail } = gcAvailability;
   const gcPill = gcAvailability.pill, gcPillClass = gcAvailability.pillClass;
   const gcHeldOut = gcPill === 'On hold';
   const gcNt = gcAvailability.ntStatus, gcTr = gcAvailability.trStatus, gcPs4 = gcAvailability.ps4Status;
@@ -109,16 +104,6 @@
 
     <span class="st-badge <%= gcPillClass %>"><% if (gcPillClass !== 'st-full') { %><i class="gc-dot" aria-hidden="true"></i><% } %><%= gcPill %></span>
     <% if (game.pinned) { %><span class="gc-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.2-5.8-6.2-10.2a6.2 6.2 0 0 1 12.4 0C18.2 15.2 12 21 12 21z"/></svg>Pinned</span><% } %>
-    <% if (allUnavail && !gcHeldOut) { %>
-    <div class="gc-full-mark"><b>FULL</b><% if (gcSoonest) { %><span>Next slot in <%= gcSoonest %> day<%= gcSoonest === 1 ? '' : 's' %></span><% } %></div>
-    <% } %>
-    <% if (!isLastSlot && allUnavail && !gcHeldOut) { %>
-      <%# The corner ribbon replaces the old "No slots" pill rather than joining
-          it — two labels saying the same thing crowded the card, and this is the
-          same band a sold-out Coming Soon card uses, so every full card on the
-          site now reads identically. %>
-      <div class="card-ribbon">Full</div>
-    <% } %>
     <% if (gcIsNew || gcPromoBadge) { %>
     <div class="gc2-badges">
       <% if (gcPromoBadge) { %><div class="gc2-badge gc2-badge-promo"><%= gcPromoBadge.text %></div><% } %>
