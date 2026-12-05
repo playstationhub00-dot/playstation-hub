@@ -884,7 +884,8 @@ body.home2 .hm-trust li { font-weight: 600; }
     transform: translateX(-50%);
     justify-content: center;
   }
-  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 44px; font-size: 0.88rem; }
+  /* The pager is centered on this row. Keep the caption above the pill. */
+  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 88px; font-size: 0.88rem; }
   /* The phone hero is tall. Cover would slice a wide poster down the middle,
      so the whole picture stays visible inside the same hero box. */
   body.home2 .ann-banner-poster img { object-fit: contain; }

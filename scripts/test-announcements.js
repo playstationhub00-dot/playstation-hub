@@ -384,6 +384,8 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   assert.ok(css.includes('ann-sweep') && css.includes('ann-rise') && css.includes('ann-dot-fill'));
   assert.ok(css.includes('ann-fade 300ms') && css.includes('prefers-reduced-motion: reduce'));
   assert.ok(css.includes('width: 24px') && css.includes('height: 444px') && css.includes('height: 694px'));
+  assert.ok(/\.ann-banner-dots \{\s*left: 50%/.test(css), 'phone dots are centered');
+  assert.ok(css.includes('bottom: 88px'), 'a phone caption sits above the centered dots');
   assert.ok(css.includes('.ann-banner-poster img') && css.includes('object-fit: cover'), 'a poster fills the hero without stretching');
 });
 
