@@ -24,24 +24,143 @@
       </div>
       <div class="adm-card-body">
     <div style="border-color:rgba(240,165,0,0.5);background:linear-gradient(135deg,#0d0d00,#1a1a0a);">
-      <p style="color:#888;font-size:0.85rem;margin:0 0 1.25rem;">The homepage leads with the announcement banner, then the search bar. Posters uploaded here are extra promo slides. They do not replace that announcement or the search, and removing them does not restore an old text hero.</p>
+      <p style="color:#888;font-size:0.85rem;margin:0 0 1.25rem;">Promo slides play after the game slides, in this order. Drag the handle, or use the arrows. They are extra posters: they do not replace the announcement banner or the search, and removing them does not restore an old text hero.</p>
 
       <!-- Current slides -->
       <% if (settings.hero_slides && settings.hero_slides.length > 0) { %>
-      <div style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;">
+      <style>
+        .hero-order-list { display:flex; flex-direction:column; gap:0.6rem; margin-bottom:0.6rem; }
+        .hero-order-row { display:grid; grid-template-columns:36px 28px 112px minmax(0,1fr) auto auto auto; gap:0.5rem; align-items:center; background:#1a1a1a; border:1px solid #2a2a2a; border-radius:10px; padding:0.55rem 0.65rem; }
+        .hero-order-row.hero-order-dragging { opacity:0.55; }
+        .hero-order-handle { display:flex; align-items:center; justify-content:center; width:36px; height:44px; border-radius:8px; background:#111; color:#aaa; cursor:grab; user-select:none; font-weight:800; letter-spacing:-1px; touch-action:none; }
+        .hero-order-pos { font-weight:800; color:#F5B800; text-align:center; }
+        .hero-order-row img { width:112px; height:63px; object-fit:cover; border-radius:6px; background:#111; display:block; }
+        .hero-order-meta { min-width:0; color:#aaa; font-size:0.78rem; line-height:1.35; word-break:break-word; }
+        .hero-order-up, .hero-order-down { width:44px; height:44px; border-radius:8px; border:1px solid #333; background:#111; color:#fff; font-size:1.05rem; cursor:pointer; }
+        .hero-order-up:disabled, .hero-order-down:disabled { opacity:0.35; cursor:default; }
+        .hero-order-row form { margin:0; }
+        .hero-order-row form button { background:#c0392b; border:none; color:#fff; border-radius:8px; padding:0.45rem 0.7rem; cursor:pointer; font-size:0.78rem; min-height:44px; }
+        .hero-order-note { margin:0 0 1rem; min-height:1.2em; color:#6fe39a; font-size:0.8rem; font-weight:700; }
+        .hero-order-note[hidden] { display:none; }
+        @media (max-width: 640px) {
+          .hero-order-row { grid-template-columns:36px 24px 72px minmax(0,1fr); }
+          .hero-order-row img { width:72px; height:48px; }
+          .hero-order-up { grid-column:1; }
+          .hero-order-down { grid-column:2; }
+          .hero-order-row form { grid-column:3 / -1; }
+          .hero-order-row form button { width:100%; }
+        }
+      </style>
+      <div class="hero-order-list" id="heroSlideRows">
         <% settings.hero_slides.forEach((sl, i) => { %>
-        <div style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;padding:0.75rem;display:flex;flex-direction:column;align-items:center;gap:0.5rem;width:160px;">
-          <img src="<%= sl.path %>" style="width:100%;height:100px;object-fit:cover;border-radius:6px;">
-          <% if (sl.caption) { %>
-          <div style="font-size:0.72rem;color:#aaa;text-align:center;word-break:break-word;"><%= sl.caption %></div>
-          <% } %>
-          <form method="POST" action="/admin/hero-slides/delete" onsubmit="return confirm('Delete this slide?');" style="width:100%;">
+        <div class="hero-order-row" data-path="<%= sl.path %>">
+          <span class="hero-order-handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
+          <span class="hero-order-pos"><%= i + 1 %></span>
+          <img src="<%= sl.path %>" alt="">
+          <div class="hero-order-meta"><%= sl.caption || 'No caption' %><% if (sl.link) { %><br><%= sl.link %><% } %></div>
+          <button type="button" class="hero-order-up" aria-label="Move up"<% if (i === 0) { %> disabled<% } %>>↑</button>
+          <button type="button" class="hero-order-down" aria-label="Move down"<% if (i === settings.hero_slides.length - 1) { %> disabled<% } %>>↓</button>
+          <form method="POST" action="/admin/hero-slides/delete" onsubmit="return confirm('Delete this slide?');">
             <input type="hidden" name="index" value="<%= i %>">
-            <button type="submit" style="width:100%;background:#c0392b;border:none;color:#fff;border-radius:6px;padding:0.35rem;cursor:pointer;font-size:0.78rem;">🗑 Delete</button>
+            <input type="hidden" name="path" value="<%= sl.path %>">
+            <button type="submit">🗑 Delete</button>
           </form>
         </div>
         <% }) %>
       </div>
+      <p class="hero-order-note" id="heroOrderNote" hidden>Order saved</p>
+      <script>
+      (function () {
+        var list = document.getElementById('heroSlideRows');
+        if (!list) return;
+        var note = document.getElementById('heroOrderNote');
+        var dragging = null;
+        var chain = Promise.resolve();
+        function rows() { return Array.prototype.slice.call(list.querySelectorAll('.hero-order-row')); }
+        function refresh() {
+          var all = rows();
+          all.forEach(function (row, i) {
+            var pos = row.querySelector('.hero-order-pos');
+            if (pos) pos.textContent = String(i + 1);
+            var up = row.querySelector('.hero-order-up');
+            var down = row.querySelector('.hero-order-down');
+            if (up) up.disabled = i === 0;
+            if (down) down.disabled = i === all.length - 1;
+          });
+        }
+        function save() {
+          var paths = rows().map(function (row) { return row.getAttribute('data-path') || ''; });
+          var body = paths.map(function (p) { return 'path=' + encodeURIComponent(p); }).join('&');
+          if (note) { note.hidden = false; note.textContent = 'Saving order…'; }
+          chain = chain.then(function () {
+            return fetch('/admin/hero-slides/reorder', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+              credentials: 'same-origin',
+              body: body
+            }).then(function (res) {
+              if (!res.ok) throw new Error('save');
+              if (note) note.textContent = 'Order saved';
+            });
+          }).catch(function () {
+            if (note) note.textContent = 'Could not save the order. Reload and try again.';
+          });
+        }
+        function move(row, dir) {
+          var all = rows();
+          var i = all.indexOf(row);
+          var j = i + dir;
+          if (i < 0 || j < 0 || j >= all.length) return;
+          if (dir < 0) list.insertBefore(row, all[j]);
+          else list.insertBefore(all[j], row);
+          refresh();
+          save();
+        }
+        list.addEventListener('click', function (e) {
+          var up = e.target.closest && e.target.closest('.hero-order-up');
+          var down = e.target.closest && e.target.closest('.hero-order-down');
+          if (!up && !down) return;
+          var row = e.target.closest('.hero-order-row');
+          if (row) move(row, up ? -1 : 1);
+        });
+        list.addEventListener('pointerdown', function (e) {
+          rows().forEach(function (row) { row.setAttribute('draggable', 'false'); });
+          if (e.pointerType && e.pointerType !== 'mouse') return;
+          var handle = e.target.closest && e.target.closest('.hero-order-handle');
+          if (!handle) return;
+          var row = handle.closest('.hero-order-row');
+          if (row) row.setAttribute('draggable', 'true');
+        });
+        list.addEventListener('dragstart', function (e) {
+          var row = e.target.closest && e.target.closest('.hero-order-row');
+          if (!row || row.getAttribute('draggable') !== 'true') { e.preventDefault(); return; }
+          dragging = row;
+          row.classList.add('hero-order-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', row.getAttribute('data-path') || ''); } catch (err) {}
+        });
+        list.addEventListener('dragover', function (e) {
+          if (!dragging) return;
+          var row = e.target.closest && e.target.closest('.hero-order-row');
+          if (!row || row === dragging) { e.preventDefault(); return; }
+          e.preventDefault();
+          var rect = row.getBoundingClientRect();
+          var after = e.clientY > rect.top + rect.height / 2;
+          list.insertBefore(dragging, after ? row.nextSibling : row);
+        });
+        list.addEventListener('drop', function (e) {
+          if (!dragging) return;
+          e.preventDefault();
+        });
+        list.addEventListener('dragend', function () {
+          if (!dragging) return;
+          dragging.classList.remove('hero-order-dragging');
+          dragging = null;
+          refresh();
+          save();
+        });
+      })();
+      </script>
       <% } else { %>
       <div style="color:#666;font-size:0.85rem;margin-bottom:1.25rem;padding:0.75rem;background:#111;border-radius:8px;border:1px dashed #333;">No slides yet — upload your first promo poster below to activate the slideshow.</div>
       <% } %>

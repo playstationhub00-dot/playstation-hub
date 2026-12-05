@@ -871,6 +871,7 @@ app.use((req, res, next) => {
       now: new Date(),
       banner: ctx.banner,
       themePromo: res.locals.siteTheme && res.locals.siteTheme.promo,
+      heroSlides: annSettings.hero_slides || [],
       catalog: {
         games: db.get('games').value() || [],
         upcoming: db.get('upcoming').value() || [],
@@ -8472,8 +8473,13 @@ app.post('/admin/hero-slides/upload', requireAuth, upload.single('slide_image'),
 });
 
 app.post('/admin/hero-slides/delete', requireAuth, (req, res) => {
-  const idx = parseInt(req.body.index);
   const slides = db.get('site_settings.hero_slides').value() || [];
+  // Path wins when the list was just reordered in the browser, so the posted
+  // index is no longer the row the owner is looking at. Index remains for
+  // the form that was rendered with the saved order.
+  const idx = req.body.path
+    ? slides.findIndex(sl => sl && sl.path === req.body.path)
+    : parseInt(req.body.index, 10);
   if (idx >= 0 && idx < slides.length) {
     const sl = slides[idx];
     const filePath = path.join(uploadsDir, path.basename(sl.path));
@@ -8482,6 +8488,22 @@ app.post('/admin/hero-slides/delete', requireAuth, (req, res) => {
     db.set('site_settings.hero_slides', slides).write();
   }
   res.redirect('/admin?msg=slide_deleted');
+});
+
+// Same session cookie as upload and delete (SameSite=Lax). The posted paths
+// must be exactly the slides already saved, in the new order.
+app.post('/admin/hero-slides/reorder', requireAuth, (req, res) => {
+  const slides = db.get('site_settings.hero_slides').value() || [];
+  const result = announcementsLib.reorderHeroSlides(slides, req.body.path != null ? req.body.path : req.body.paths);
+  const accept = String(req.get('accept') || '');
+  const json = accept.includes('application/json') && !accept.includes('text/html');
+  if (!result.ok) {
+    if (json) return res.status(400).json({ ok: false, error: 'mismatch' });
+    return res.redirect('/admin?tab=content&msg=hero_order_rejected');
+  }
+  db.set('site_settings.hero_slides', result.slides).write();
+  if (json) return res.json({ ok: true });
+  res.redirect('/admin?tab=content&msg=hero_order_saved');
 });
 
 // Customer CRUD

@@ -29,7 +29,10 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     themes: { base: 'classic', presets: { halloween: { start: '', end: '', line1: '', highlight: '', line2: '' }, christmas: { start: '', end: '', line1: '', highlight: '', line2: '' } } },
     promo: { enabled: true, discounts: { 7: 0, 30: 10 }, deposit: 100 },
     hero_text: { line1: 'Rent the Latest', highlight: 'PS5 & PS4', line2: 'Games', subtitle: 'Old subtitle', title_size: 55, highlight_color: '#F0A500', subtitle_color: '#aaaaaa' },
-    hero_slides: [{ id: 1, path: '/uploads/promo.png', caption: 'Summer sale', link: '/browse' }],
+    hero_slides: [
+      { path: '/uploads/promo.png', caption: 'Summer sale', link: '/browse' },
+      { path: '/uploads/promo-plain.png', caption: '', link: '' }
+    ],
     home_banner_ids: [4, 99],
     payment_methods: [{ key: 'gcash', label: 'GCash', enabled: true }]
   },
@@ -98,6 +101,87 @@ async function main() {
 
   const r = await call('GET', '/');
   const home = r.body;
+  console.log('\nhero posters');
+  await okAsync('promo posters play after the game slides, in the saved order', async () => {
+    assert.strictEqual(r.status, 200);
+    const hero = slice(home, 'id="annBanner"', 'id="find"');
+    const articles = [...hero.matchAll(/<article class="ann-banner-slide[\s\S]*?<\/article>/g)].map(m => m[0]);
+    const posters = articles.filter(a => a.includes('ann-var-poster'));
+    assert.strictEqual(posters.length, 2);
+    assert.ok(articles.indexOf(posters[0]) === articles.length - 2, 'posters follow the game slides');
+    assert.ok(!home.includes('id="hmBanner"'), 'the old Now playing banner stays gone');
+    assert.ok(posters[0].includes('href="/browse"') && posters[0].includes('class="ann-banner-poster"'));
+    assert.ok(posters[0].includes('alt="Summer sale"') && posters[0].includes('>Summer sale</span>'));
+    assert.ok(posters[0].includes('/uploads/promo.png'));
+    assert.ok(posters[1].includes('class="ann-banner-poster"') && posters[1].includes('/uploads/promo-plain.png'));
+    assert.ok(posters[1].includes('alt="PlayStation Hub promo"'));
+    assert.ok(!/<a\b/.test(posters[1]), 'a poster with no link is not clickable');
+    assert.ok(!posters[1].includes('ann-banner-poster-cap'), 'no caption means no overlay');
+    assert.ok(hero.includes('aria-roledescription="carousel"') && hero.includes('data-swipe="1"'));
+    assert.ok((hero.match(/class="ann-dot/g) || []).length >= articles.length);
+  });
+
+  console.log('\nhero slide order');
+  const slidesInDb = () => JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'games.json'), 'utf8')).site_settings.hero_slides;
+  const pathsBody = list => list.map(p => 'path=' + encodeURIComponent(p)).join('&');
+  const reorderLogin = await call('POST', '/admin/login', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=' + encodeURIComponent(TEST_PASSWORD) });
+  const reorderCookie = (reorderLogin.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+  assert.ok(reorderCookie, 'logged in for hero reorder');
+  await okAsync('reordering needs the admin login and keeps the saved slides', async () => {
+    const before = slidesInDb().map(s => s.path);
+    const denied = await call('POST', '/admin/hero-slides/reorder', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html' },
+      body: pathsBody(['/uploads/promo-plain.png', '/uploads/promo.png'])
+    });
+    assert.strictEqual(denied.status, 302);
+    assert.strictEqual(denied.headers.location, '/admin/login');
+    assert.deepStrictEqual(slidesInDb().map(s => s.path), before);
+  });
+  await okAsync('the admin list shows the order, a drag handle, and up and down buttons', async () => {
+    const page = await call('GET', '/admin?tab=content', { headers: { Cookie: reorderCookie } });
+    const slider = slice(page.body, 'id="sec-hero-slider"', 'id="sec-signin-guide"');
+    assert.ok(slider.includes('play after the game slides, in this order'));
+    assert.strictEqual((slider.match(/class="hero-order-row"/g) || []).length, 2);
+    assert.strictEqual((slider.match(/class="hero-order-handle"/g) || []).length, 2);
+    assert.ok(slider.includes('class="hero-order-pos">1</span>') && slider.includes('class="hero-order-pos">2</span>'));
+    assert.strictEqual((slider.match(/class="hero-order-up"/g) || []).length, 2);
+    assert.strictEqual((slider.match(/class="hero-order-down"/g) || []).length, 2);
+    assert.strictEqual((slider.match(/class="hero-order-up"[^>]*disabled/g) || []).length, 1);
+    assert.strictEqual((slider.match(/class="hero-order-down"[^>]*disabled/g) || []).length, 1);
+    assert.ok(slider.includes('id="heroOrderNote"'));
+  });
+  await okAsync('the reorder route rewrites the saved order and the homepage follows it', async () => {
+    const savedReq = await call('POST', '/admin/hero-slides/reorder', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', Cookie: reorderCookie },
+      body: pathsBody(['/uploads/promo-plain.png', '/uploads/promo.png'])
+    });
+    assert.strictEqual(savedReq.status, 302);
+    assert.ok(String(savedReq.headers.location).includes('tab=content') && String(savedReq.headers.location).includes('msg=hero_order_saved'));
+    const saved = slidesInDb();
+    assert.deepStrictEqual(saved.map(s => s.path), ['/uploads/promo-plain.png', '/uploads/promo.png']);
+    assert.strictEqual(saved[0].caption, '');
+    assert.strictEqual(saved[0].link, '');
+    assert.strictEqual(saved[1].caption, 'Summer sale');
+    assert.strictEqual(saved[1].link, '/browse');
+    const hero = slice((await call('GET', '/')).body, 'id="annBanner"', 'id="find"');
+    assert.ok(hero.indexOf('/uploads/promo-plain.png') < hero.indexOf('/uploads/promo.png') && hero.indexOf('/uploads/promo-plain.png') > hero.indexOf('Play free for'));
+  });
+  await okAsync('a missing path or an unknown path is rejected and nothing is rewritten', async () => {
+    const before = slidesInDb().map(s => ({ path: s.path, caption: s.caption, link: s.link }));
+    const missing = await call('POST', '/admin/hero-slides/reorder', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', Cookie: reorderCookie },
+      body: pathsBody(['/uploads/promo.png'])
+    });
+    assert.ok(String(missing.headers.location).includes('msg=hero_order_rejected'));
+    assert.deepStrictEqual(slidesInDb().map(s => ({ path: s.path, caption: s.caption, link: s.link })), before);
+    const unknown = await call('POST', '/admin/hero-slides/reorder', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', Cookie: reorderCookie },
+      body: pathsBody(['/uploads/promo-plain.png', '/uploads/nope.png'])
+    });
+    assert.strictEqual(unknown.status, 400);
+    assert.deepStrictEqual(slidesInDb().map(s => ({ path: s.path, caption: s.caption, link: s.link })), before);
+  });
+
   console.log('\nlayout');
   await okAsync('the blocks render in order, the same on every screen size', async () => {
     assert.strictEqual(r.status, 200);
@@ -108,7 +192,7 @@ async function main() {
     at.forEach((x, i) => assert.ok(x > 0 && (i === 0 || x > at[i - 1]), marks[i] + ' in order'));
   });
   await okAsync('the old sections are gone, and the reservation hero has no price', async () => {
-    ['Which account type is for you?', 'Three ways to play', 'Why Rent From Us', 'Ways to Pay', 'Browse by Price Tier', 'Most Popular', 'hero-v2', 'Rent Longer. Save More.', 'spotlight-section', 'id="hmBanner"', '100% safe', 'no risk', 'always 10% off']
+    ['Which account type is for you?', 'Three ways to play', 'Why Rent From Us', 'Ways to Pay', 'Browse by Price Tier', 'Most Popular', 'hero-v2', 'Rent Longer. Save More.', 'spotlight-section', '100% safe', 'no risk', 'always 10% off']
       .forEach(t => assert.ok(!home.includes(t), t));
     const hero = slice(home, 'id="annBanner"', 'id="find"');
     const gtaAt = hero.indexOf('GTA VI is coming');

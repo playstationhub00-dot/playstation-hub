@@ -3,6 +3,7 @@
   const bannerSlides = bannerFeed && bannerFeed.banner ? bannerFeed.banner : [];
   const bannerMany = bannerSlides.length > 1;
   function bannerLabel(slide) {
+    if (slide && slide.variant === 'poster') return slide.caption || 'PlayStation Hub promo';
     const title = slide.title || '';
     const accent = slide.titleAccent || '';
     const tail = slide.titleTail || '';
@@ -17,7 +18,21 @@
     const slideName = bannerLabel(slide);
   %>
   <article class="ann-banner-slide<%= i === 0 ? ' on' : '' %><%= slide.variant ? ' ann-var-' + slide.variant : '' %> ann-aud-<%= slide.audience %> ann-dev-<%= slide.device %>" data-audience="<%= slide.audience %>" data-device="<%= slide.device %>"<% if (slide.sourceKey) { %> data-source="<%= slide.sourceKey %>"<% } %><% if (bannerMany) { %> aria-roledescription="slide" aria-label="<%= (i + 1) + ' of ' + bannerSlides.length + (slideName ? ': ' + slideName : '') %>"<% } %><% if (i !== 0) { %> aria-hidden="true"<% } %>>
-    <% if (slide.variant === 'collage' && slide.covers && slide.covers.length) { %>
+    <% if (slide.variant === 'poster') {
+      const posterAlt = slide.caption || 'PlayStation Hub promo';
+    %>
+    <% if (slide.link) { %>
+    <a class="ann-banner-poster" href="<%= slide.link %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>>
+      <img src="<%= slide.image %>" alt="<%= posterAlt %>" width="1400" height="788" decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
+      <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
+    </a>
+    <% } else { %>
+    <div class="ann-banner-poster">
+      <img src="<%= slide.image %>" alt="<%= posterAlt %>" width="1400" height="788" decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
+      <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
+    </div>
+    <% } %>
+    <% } else if (slide.variant === 'collage' && slide.covers && slide.covers.length) { %>
     <div class="ann-banner-media" aria-hidden="true">
       <div class="ann-banner-collage n-<%= slide.covers.length %>">
         <% slide.covers.forEach(function (cover) { %>
@@ -36,6 +51,7 @@
       <% } %>
     </div>
     <% } %>
+    <% if (slide.variant !== 'poster') { %>
     <div class="ann-banner-copy">
       <% if (slide.label) { %>
       <span class="ann-banner-label">
@@ -65,6 +81,7 @@
       <p class="ann-banner-foot"><%= slide.footer %></p>
       <% } %>
     </div>
+    <% } %>
   </article>
   <% }) %>
   <% if (bannerMany) { %>

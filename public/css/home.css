@@ -484,6 +484,39 @@ body.home2 .ann-banner-media::after {
   pointer-events: none;
 }
 body.home2 .ann-var-collage .ann-banner-media::after { display: none; }
+/* A promo poster fills the same hero box as the game slides. object-fit
+   covers the box without stretching the picture. The caption is optional. */
+body.home2 .ann-var-poster { padding: 0; }
+body.home2 .ann-banner-poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: #fff;
+  text-decoration: none;
+  background: #0c0c0c;
+}
+body.home2 .ann-banner-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+body.home2 .ann-banner-poster-cap {
+  position: absolute;
+  left: 16px;
+  bottom: 48px;
+  z-index: 2;
+  max-width: min(36rem, calc(100% - 120px));
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
 body.home2 .ann-banner-copy { padding: 28px 40px 28px 28px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 body.home2 .ann-banner-actions { width: 100%; }
 body.home2 .ann-banner-title { font-size: clamp(1.45rem, 2.6vw, 2.15rem); line-height: 1.15; letter-spacing: -0.03em; margin: 12px 0 8px; }
@@ -843,6 +876,10 @@ body.home2 .hm-trust li { font-weight: 600; }
   body.home2 .ann-banner-media::after { background: linear-gradient(180deg, transparent 45%, var(--hr-hero-bg)); }
   body.home2 .ann-banner-copy { padding: 8px 20px 44px; justify-content: flex-start; }
   body.home2 .ann-banner-dots { right: 22px; bottom: 6px; }
+  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 44px; font-size: 0.88rem; }
+  /* The phone hero is tall. Cover would slice a wide poster down the middle,
+     so the whole picture stays visible inside the same hero box. */
+  body.home2 .ann-banner-poster img { object-fit: contain; }
   body.home2 .ann-hours-badge { left: 12px; bottom: 12px; padding: 6px 10px 8px; border-radius: 12px; }
   body.home2 .ann-hours-badge b { font-size: 2rem; }
   body.home2 .ann-banner-title { font-size: 1.85rem; }
