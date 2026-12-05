@@ -70,7 +70,7 @@
         <span class="psp-plat">PS4/PS5</span>
       </div>
       <div class="gp-title psp-title-top">
-        <div class="gd-kicker">PS4/PS5 · From ₱<%= weekFrom %> a week · <%= allUnavail ? ((psView && psView.pill) || 'Full') : 'Available' %></div>
+        <div class="gd-kicker">PS4/PS5 · From ₱<%= weekFrom %> a week · <%= (psView && psView.pill) ? psView.pill : (allUnavail ? 'Full' : ((ntSlots + trSlots + ps4Slots) === 1 ? 'Last slot' : 'Available')) %></div>
         <span class="psp-badge">PS Plus Deluxe</span>
         <h1 class="usd-title gd-title">PS Plus Deluxe</h1>
       </div>

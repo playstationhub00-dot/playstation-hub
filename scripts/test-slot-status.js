@@ -34,11 +34,11 @@ ok('2 or more free seats of a type say Available', () => {
   assert.strictEqual(availability.typeStatus(2, 4).waitText, '');
 });
 
-ok('exactly 1 free seat of a type says Last slot', () => {
+ok('one free seat of a type still says Available', () => {
   const st = availability.typeStatus(1, 3);
-  assert.strictEqual(st.text, 'Last slot');
-  assert.strictEqual(st.key, 'last');
-  assert.strictEqual(st.cls, 'last');
+  assert.strictEqual(st.text, 'Available');
+  assert.strictEqual(st.key, 'available');
+  assert.strictEqual(st.cls, 'ok');
   assert.strictEqual(st.full, false);
   assert.strictEqual(st.waitText, '');
 });
@@ -91,11 +91,15 @@ ok('0, 1, and 2+ seats each get one label, and a hold is shared by both callers'
   };
   const open = availability.withHolds(game, summary, {}, { nt: 0, tr: 0, ps4: 0 });
   assert.strictEqual(open.trStatus.text, 'Available');
-  assert.strictEqual(open.ntStatus.text, 'Last slot');
+  assert.strictEqual(open.ntStatus.text, 'Available');
+  assert.strictEqual(open.totalSlots, 3);
+  assert.strictEqual(open.pill, 'Available');
   const held = availability.withHolds(game, summary, {}, { nt: 0, tr: 1, ps4: 0 });
   assert.strictEqual(held.trSlots, 1);
-  assert.strictEqual(held.trStatus.text, 'Last slot');
-  assert.strictEqual(held.ntStatus.text, 'Last slot', 'a Trophy hold does not take a Non-Trophy seat');
+  assert.strictEqual(held.trStatus.text, 'Available');
+  assert.strictEqual(held.ntStatus.text, 'Available', 'a Trophy hold does not take a Non-Trophy seat');
+  assert.strictEqual(held.totalSlots, 2);
+  assert.strictEqual(held.pill, 'Available');
   const gone = availability.withHolds(game, summary, {}, { nt: 1, tr: 2, ps4: 0 });
   assert.strictEqual(gone.trSlots, 0);
   assert.strictEqual(gone.trStatus.text, 'On hold');
@@ -105,7 +109,7 @@ ok('0, 1, and 2+ seats each get one label, and a hold is shared by both callers'
   assert.strictEqual(gone.pill, 'On hold');
 });
 
-ok('the Phantom Blade mismatch: a held Trophy seat is On hold, one Non-Trophy seat is Last slot', () => {
+ok('the Phantom Blade mismatch: a held Trophy seat is On hold, the one Non-Trophy seat says Available, and the pill says Last slot', () => {
   // What the live card showed: both types "Last slot".
   // What the live rent panel showed: Trophy "Full · Available in N days",
   // Non-Trophy "Available". The panel had already subtracted the checkout
@@ -122,13 +126,16 @@ ok('the Phantom Blade mismatch: a held Trophy seat is On hold, one Non-Trophy se
   assert.ok(days > 0);
   assert.strictEqual(card.trStatus.text, 'On hold', 'the open Trophy seat was lost to a checkout hold');
   assert.strictEqual(card.trStatus.waitText, '');
-  assert.strictEqual(card.ntStatus.text, 'Last slot');
+  assert.strictEqual(card.ntStatus.text, 'Available');
+  assert.strictEqual(card.totalSlots, 1);
+  assert.strictEqual(card.pill, 'Last slot');
   assert.deepStrictEqual(
     [card.trStatus.text, card.trStatus.waitText, card.ntStatus.text],
     [details.trStatus.text, details.trStatus.waitText, details.ntStatus.text]
   );
   const oldCard = availability.withHolds(game, summary, {}, null);
-  assert.strictEqual(oldCard.trStatus.text, 'Last slot', 'without the hold the Trophy row is the old card');
+  assert.strictEqual(oldCard.trStatus.text, 'Available', 'without the hold the Trophy row is still open');
+  assert.strictEqual(oldCard.pill, 'Available');
   assert.notStrictEqual(oldCard.trStatus.text, details.trStatus.text);
 });
 
@@ -165,8 +172,49 @@ ok('a mix of a checkout hold and a real rental says On hold, not Full', () => {
   assert.strictEqual(a.trStatus.text, 'On hold');
   assert.strictEqual(a.trStatus.note, HOLD_NOTE);
   assert.strictEqual(a.trStatus.waitText, '');
-  assert.strictEqual(a.ntStatus.text, 'Last slot');
+  assert.strictEqual(a.ntStatus.text, 'Available');
+  assert.strictEqual(a.totalSlots, 1);
+  assert.strictEqual(a.pill, 'Last slot');
   assert.strictEqual(a.trAvail, false);
+});
+
+ok('game total 1 with one type free: that row says Available and the pill says Last slot', () => {
+  const summary = {
+    trophy: { total: 1, available: 0, sellable: 1, next_end: iso(4) },
+    non_trophy: { total: 1, available: 1, sellable: 1, next_end: null }
+  };
+  const a = availability.withHolds(game, summary, {}, { nt: 0, tr: 0, ps4: 0 });
+  assert.strictEqual(a.totalSlots, 1);
+  assert.strictEqual(a.ntStatus.text, 'Available');
+  assert.strictEqual(a.trStatus.text, 'Full');
+  assert.strictEqual(a.pill, 'Last slot');
+  assert.strictEqual(a.pillClass, 'st-last');
+});
+
+ok('game total 2 keeps the Available pill', () => {
+  const summary = {
+    trophy: { total: 1, available: 1, sellable: 1, next_end: null },
+    non_trophy: { total: 1, available: 1, sellable: 1, next_end: null }
+  };
+  const a = availability.withHolds(game, summary, {}, {});
+  assert.strictEqual(a.totalSlots, 2);
+  assert.strictEqual(a.trStatus.text, 'Available');
+  assert.strictEqual(a.ntStatus.text, 'Available');
+  assert.strictEqual(a.pill, 'Available');
+  assert.strictEqual(a.pillClass, 'st-avail');
+});
+
+ok('game total 0 keeps the Full pill and Join the line', () => {
+  const summary = {
+    trophy: { total: 1, available: 0, sellable: 1, next_end: null },
+    non_trophy: { total: 1, available: 0, sellable: 1, next_end: null }
+  };
+  const a = availability.withHolds(game, summary, {}, {});
+  assert.strictEqual(a.totalSlots, 0);
+  assert.strictEqual(a.trStatus.text, 'Full');
+  assert.strictEqual(a.ntStatus.text, 'Full');
+  assert.strictEqual(a.pill, 'Full');
+  assert.strictEqual(a.allUnavail, true);
 });
 
 ok('rented-only zero stays Full with Available in N days', () => {

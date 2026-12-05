@@ -251,8 +251,8 @@ async function main() {
   console.log('\nrendered page, one slot left (Trophy full until ' + trEnd + ')');
   await okAsync('Last Slot badge, bar and banner', async () => {
     assert.strictEqual(last.status, 200);
-    assert.ok(last.body.includes('From ₱349 a week · Available') || last.body.includes('· Available'));
-    assert.ok(!last.body.includes('Last Slot') && !last.body.includes('slot left'));
+    assert.ok(last.body.includes('From ₱349 a week · Last slot') || last.body.includes('· Last slot'));
+    assert.ok(!last.body.includes('slot left'));
   });
   await okAsync('the full Trophy pill says Full and when it frees up', async () => {
     const n = daysUntil(trEnd);

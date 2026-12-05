@@ -764,9 +764,8 @@ body.hub .rcard .gc-pin svg { width: 11px; height: 11px; fill: currentColor; dis
 }
 body.hub .rcard .st-avail { background: #178a45; color: #fff; }
 body.hub .rcard .st-last {
-  background: #dc2626;
-  color: #fff;
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+  background: #F5B800;
+  color: #111;
 }
 body.hub .rcard .st-hold { background: #3a2a08; color: #F5B800; }
 body.hub .rcard .st-full { background: #3a3032; color: #d7c4c8; }
