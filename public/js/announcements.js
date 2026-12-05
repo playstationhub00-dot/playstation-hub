@@ -229,10 +229,26 @@
       var originX = 0;
       var originY = 0;
       var track = false;
+      var posterLink = false;
+      var swallowPosterClick = false;
+      // A promo poster is one link covering the slide. A sideways swipe still
+      // changes slides, and that gesture must not follow the link.
+      root.addEventListener('click', function (e) {
+        if (!swallowPosterClick) return;
+        swallowPosterClick = false;
+        var poster = e.target && e.target.closest && e.target.closest('a.ann-banner-poster');
+        if (poster && root.contains(poster)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
       root.addEventListener('touchstart', function (e) {
         if (!e.touches || e.touches.length !== 1) return;
         var target = e.target;
-        track = !(target && target.closest && target.closest('a, button'));
+        var poster = target && target.closest && target.closest('a.ann-banner-poster');
+        var control = target && target.closest && target.closest('a, button');
+        posterLink = !!poster;
+        track = !control || posterLink;
         originX = e.touches[0].clientX;
         originY = e.touches[0].clientY;
         touching = true;
@@ -243,10 +259,16 @@
         var dx = point ? point.clientX - originX : 0;
         var dy = point ? point.clientY - originY : 0;
         touching = false;
-        if (track && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        var swiped = track && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+        if (swiped) {
+          if (posterLink) {
+            swallowPosterClick = true;
+            setTimeout(function () { swallowPosterClick = false; }, 500);
+          }
           step(dx < 0 ? 1 : -1, true);
         }
         track = false;
+        posterLink = false;
         setTimeout(start, 350);
       }
       root.addEventListener('touchend', endTouch, { passive: true });

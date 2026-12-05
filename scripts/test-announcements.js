@@ -272,8 +272,73 @@ ok('hero slide seeding is idempotent and does not touch a row that already has t
   assert.strictEqual(dropped.announcements.length, 0);
 });
 
+ok('promo posters are appended after the game slides, in admin order', () => {
+  const catalog = { games: heroGames(), psplusPrices: { nt_price_7d: 349, tr_price_7d: 399 }, summaries: {} };
+  const slides = [
+    { path: '/uploads/second.png', caption: 'Second', link: 'https://example.com/deal' },
+    { path: '', caption: 'Skip me', link: '/browse' },
+    { path: 'not-an-image', caption: 'Skip me too', link: '/browse' },
+    { path: '/uploads/plain.png', caption: '', link: '' },
+    { path: '/uploads/bad-link.png', caption: 'Nope', link: 'javascript:alert(1)' }
+  ];
+  const feed = announcements.present({ entries: heroRows(), now: NOW, catalog, heroSlides: slides });
+  assert.deepStrictEqual(feed.banner.map(s => s.sourceKey || s.image), [
+    'home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h',
+    '/uploads/second.png', '/uploads/plain.png', '/uploads/bad-link.png'
+  ]);
+  const second = feed.banner[4];
+  assert.strictEqual(second.variant, 'poster');
+  assert.strictEqual(second.caption, 'Second');
+  assert.strictEqual(second.link, 'https://example.com/deal');
+  assert.strictEqual(second.external, true);
+  assert.strictEqual(second.audience, 'all');
+  assert.strictEqual(second.device, 'all');
+  assert.strictEqual(feed.banner[5].caption, '');
+  assert.strictEqual(feed.banner[5].link, '');
+  assert.strictEqual(feed.banner[6].link, '', 'an unsafe link is not clickable');
+  assert.ok(!feed.bar.some(s => s.variant === 'poster'));
+  assert.ok(!feed.bell.some(s => s.variant === 'poster'));
+  const none = announcements.present({ entries: heroRows(), now: NOW, catalog });
+  assert.strictEqual(none.banner.length, 4);
+  assert.deepStrictEqual(none.banner.map(s => s.sourceKey), ['home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h']);
+  const empty = announcements.present({ entries: heroRows(), now: NOW, catalog, heroSlides: [] });
+  assert.strictEqual(empty.banner.length, 4);
+});
+
+ok('reordering hero slides keeps each caption and link, and rejects a different set', () => {
+  const slides = [
+    { path: '/uploads/a.png', caption: 'A', link: '/browse' },
+    { path: '/uploads/b.png', caption: 'B', link: '' },
+    { path: '/uploads/c.png', caption: 'C', link: '/ps-plus' }
+  ];
+  const moved = announcements.reorderHeroSlides(slides, ['/uploads/c.png', '/uploads/a.png', '/uploads/b.png']);
+  assert.strictEqual(moved.ok, true);
+  assert.deepStrictEqual(moved.slides.map(s => [s.path, s.caption, s.link]), [
+    ['/uploads/c.png', 'C', '/ps-plus'],
+    ['/uploads/a.png', 'A', '/browse'],
+    ['/uploads/b.png', 'B', '']
+  ]);
+  assert.deepStrictEqual(slides.map(s => s.path), ['/uploads/a.png', '/uploads/b.png', '/uploads/c.png'], 'the saved list is not mutated');
+  const one = announcements.reorderHeroSlides([{ path: '/uploads/a.png', caption: 'A', link: '/x' }], '/uploads/a.png');
+  assert.strictEqual(one.ok, true);
+  assert.strictEqual(one.slides[0].caption, 'A');
+  assert.strictEqual(one.slides[0].link, '/x');
+  assert.strictEqual(announcements.reorderHeroSlides(slides, ['/uploads/a.png', '/uploads/b.png']).ok, false, 'a missing path is rejected');
+  assert.strictEqual(announcements.reorderHeroSlides(slides, ['/uploads/a.png', '/uploads/b.png', '/uploads/nope.png']).ok, false, 'an unknown path is rejected');
+  assert.strictEqual(announcements.reorderHeroSlides(slides, []).ok, false);
+  assert.strictEqual(announcements.reorderHeroSlides(slides, ['/uploads/a.png', '/uploads/a.png', '/uploads/b.png']).ok, false);
+  const dupes = [
+    { path: '/uploads/a.png', caption: '1', link: '/one' },
+    { path: '/uploads/a.png', caption: '2', link: '/two' }
+  ];
+  const kept = announcements.reorderHeroSlides(dupes, ['/uploads/a.png', '/uploads/a.png']);
+  assert.strictEqual(kept.ok, true);
+  assert.deepStrictEqual(kept.slides.map(s => s.caption), ['1', '2']);
+});
+
 ok('the banner script auto-advances on its own interval, and stays quiet for reduced motion', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/js/announcements.js'), 'utf8');
+  assert.ok(js.includes('ann-banner-poster'), 'a full-slide poster link still swipes');
   assert.ok(js.includes("getAttribute('data-interval')"));
   assert.ok(js.includes('prefers-reduced-motion'));
   assert.ok(js.includes('touchstart') && js.includes('touchend'));
@@ -295,6 +360,7 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   assert.ok(css.includes('ann-sweep') && css.includes('ann-rise') && css.includes('ann-dot-fill'));
   assert.ok(css.includes('ann-fade 300ms') && css.includes('prefers-reduced-motion: reduce'));
   assert.ok(css.includes('width: 24px') && css.includes('height: 444px') && css.includes('height: 694px'));
+  assert.ok(css.includes('.ann-banner-poster img') && css.includes('object-fit: cover'), 'a poster fills the hero without stretching');
 });
 
 console.log('\nmigration');
@@ -492,6 +558,7 @@ async function main() {
     assert.ok(bannerAt > navEnd && bannerAt < heroAt, 'banner under the nav and above the search');
     assert.ok(body.indexOf('id="newReleasesSection"') > heroAt, 'new releases follow the search');
     assert.ok(!body.includes('id="hmBanner"'));
+    assert.ok(!body.includes('ann-var-poster') && !body.includes('ann-banner-poster'), 'no hero slides means the hero is unchanged');
     assert.ok(body.indexOf('Read this first') < body.indexOf('Michael wrote this'));
     assert.ok(body.includes('class="ann-bar-slide on'));
     assert.ok(body.includes('ann-dev-mobile'));
