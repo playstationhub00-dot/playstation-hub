@@ -409,8 +409,8 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   const bannerCss = fs.readFileSync(path.join(__dirname, '../public/css/style.css'), 'utf8');
   assert.ok(bannerCss.includes('.ann-banner-dots {') && bannerCss.includes('right: calc(2rem + 14px)'));
   assert.ok(bannerCss.includes('background: #e8e8e8'));
-  assert.ok(bannerCss.includes('background: rgba(0, 0, 0, 0.55)') && bannerCss.includes('bottom: 40px'), 'dots sit on a dark pill above the snow cap');
-  assert.ok(bannerCss.includes('#f5b301') && bannerCss.includes('width: 22px'));
+  assert.ok(bannerCss.includes('background: rgba(0, 0, 0, 0.55)') && bannerCss.includes('bottom: 40px'), 'dots sit on a dark pill');
+  assert.ok(bannerCss.includes('#f5b301') && bannerCss.includes('width: 22px'), 'the active dot stays gold');
   assert.ok(bannerCss.includes('min-width: 24px') && bannerCss.includes('min-height: 24px'));
   assert.ok(!bannerCss.includes('ann-banner-arrow'));
   const bannerView = fs.readFileSync(path.join(__dirname, '../views/partials/announcement-banner.ejs'), 'utf8');
@@ -426,6 +426,13 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   assert.ok(css.includes('bottom: 88px'), 'a phone caption sits above the centered dots');
   assert.ok(css.includes('ann-fit-poster') && css.includes('.ann-poster-main'), 'a poster sizes the hero to the picture');
   assert.ok(/\.ann-poster-main \{[^}]*object-fit: contain/.test(css), 'a poster is shown whole, not cropped');
+  assert.ok(!css.includes('padding-bottom: 22px') && !/snow cap/.test(css), 'a poster does not reserve a strip under the picture');
+  const decor = fs.readFileSync(path.join(__dirname, '../views/partials/theme-decor.ejs'), 'utf8');
+  const themesCss = fs.readFileSync(path.join(__dirname, '../public/css/themes.css'), 'utf8');
+  assert.ok(!decor.includes('theme-snowcap') && !themesCss.includes('theme-snowcap'), 'the hero snow cap is gone');
+  assert.ok(decor.includes('theme-snow'), 'falling snow in the hero stays');
+  const strip = fs.readFileSync(path.join(__dirname, '../views/partials/theme-strip.ejs'), 'utf8');
+  assert.ok(strip.includes('theme-garland'), 'the holiday garland stays');
 });
 
 console.log('\nmigration');

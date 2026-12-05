@@ -146,11 +146,6 @@ body .cs-badge.theme-pumpkin::before {
   animation-duration: 22s;
   animation-direction: reverse;
 }
-.theme-snowcap {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 22px; opacity: 0.9;
-  background: radial-gradient(ellipse 40px 16px at 20px 22px, #f4f8f5 98%, transparent) repeat-x;
-  background-size: 60px 22px;
-}
 @keyframes theme-snow-fall {
   from { background-position: 0 0, 20px 30px; }
   to { background-position: 40px 140px, 60px 170px; }
