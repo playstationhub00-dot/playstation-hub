@@ -768,6 +768,7 @@ body.hub .rcard .st-last {
   color: #fff;
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
 }
+body.hub .rcard .st-hold { background: #3a2a08; color: #F5B800; }
 body.hub .rcard .st-full { background: #3a3032; color: #d7c4c8; }
 body.hub .rcard .st-soon { background: #F5B800; color: #111; }
 body.hub a.rcard.gc2-full .gc2-cover,
@@ -1045,6 +1046,7 @@ body.hub .rcard .slot .gc-ico svg { width: 16px; height: 16px; display: block; }
 body.hub .rcard .slot span:last-child { margin-left: auto; font-weight: 700; }
 body.hub .rcard .slot .ok { color: #3dce7a; }
 body.hub .rcard .slot .last { color: #ef4444; }
+body.hub .rcard .slot .hold { color: #F5B800; }
 body.hub .rcard .slot .full { color: #c4b0b4; font-weight: 600; }
 body.hub .rcard .gc-dot {
   display: inline-block;
@@ -1475,6 +1477,9 @@ body.gp-redesign.hub #typeOptions .gd-wait {
 }
 body.gp-redesign.hub #typeOptions .gd-wait.is-now { background: #14532d; color: #bbf7d0; }
 body.gp-redesign.hub #typeOptions .gd-wait.is-last { background: #3f1218; color: #fecaca; }
+body.gp-redesign.hub #typeOptions .gd-wait.is-hold { background: #3a2a08; color: #F5B800; border: 1px solid #a16207; }
+body.gp-redesign.hub #typeOptions .gd-hold { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 52%; }
+body.gp-redesign.hub #typeOptions .gd-hold-note { font-size: 10px; line-height: 1.35; font-weight: 650; color: #e8c56a; text-align: right; }
 body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait {
   background: #1a1200;
   color: #F5B800;
@@ -1486,6 +1491,10 @@ body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait.is-now
 body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait.is-last {
   background: #3f1218;
   color: #fecaca;
+}
+body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait.is-hold {
+  background: #3a2a08;
+  color: #F5B800;
 }
 body.gp-redesign.hub #durationGrid .gd-dur-btn { justify-content: center; }
 body.gp-redesign.hub #typeOptions .gd-type-name,

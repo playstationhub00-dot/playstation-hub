@@ -53,8 +53,8 @@
 
   const ntSlots = game.non_trophy_slots || 0;
   const trSlots = game.trophy_slots || 0;
-  const ntStatus = computeAvailability.typeStatus(ntSlots, null);
-  const trStatus = computeAvailability.typeStatus(trSlots, null);
+  const ntStatus = game.ntStatus || computeAvailability.typeStatus(ntSlots, null);
+  const trStatus = game.trStatus || computeAvailability.typeStatus(trSlots, null);
   const totalSlots = ntSlots + trSlots;
   const allFull = totalSlots === 0;
 

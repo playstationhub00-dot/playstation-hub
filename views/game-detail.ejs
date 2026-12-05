@@ -114,7 +114,7 @@
   <% const gdEyebrow = []; %>
   <% if (game.platform && !/ps4/i.test(String(game.platform))) { gdEyebrow.push(String(game.platform).toUpperCase() + ' ONLY'); } else if (game.platform) { gdEyebrow.push(String(game.platform).toUpperCase()); } %>
   <% if (gdFromPrice) { gdEyebrow.push('FROM ₱' + gdFromPrice + ' A WEEK'); } %>
-  <% if (allUnavail) { gdEyebrow.push('Full'); } else if (totalSlots > 0) { gdEyebrow.push('Available'); } %>
+  <% if (allUnavail) { gdEyebrow.push(availability.pill); } else if (totalSlots > 0) { gdEyebrow.push('Available'); } %>
   <% const gdSpecs = []; %>
   <% if (game.platform) gdSpecs.push(['Platform', game.platform]); %>
   <% if (gdGenre) gdSpecs.push(['Genre', gdGenre]); %>
@@ -125,10 +125,15 @@
 
   <% if (allUnavail) { %>
   <div class="rsv-full-banner">
-    <span class="rsv-full-icon" aria-hidden="true">🚫</span>
+    <span class="rsv-full-icon" aria-hidden="true"><%= availability.pill === 'On hold' ? '⏳' : '🚫' %></span>
     <div>
+      <% if (availability.pill === 'On hold') { %>
+      <div class="rsv-full-title">On hold</div>
+      <div class="rsv-full-sub">Someone is checking out. May open in a few minutes. You can still fall in line for free.</div>
+      <% } else { %>
       <div class="rsv-full-title">All Slots Full</div>
       <div class="rsv-full-sub">You can still request a slot below, or fall in line for free.</div>
+      <% } %>
     </div>
   </div>
   <% } %>

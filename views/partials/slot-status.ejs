@@ -3,8 +3,10 @@
   (Available / Last slot / Full, plus Available in N days when full).
   hideWait: a type that has never been stocked has no return date to show.
 %>
-<% const slotSt = (typeof st !== 'undefined' && st) ? st : { full: true, text: 'Full', key: 'full', waitText: '' }; %>
+<% const slotSt = (typeof st !== 'undefined' && st) ? st : { full: true, text: 'Full', key: 'full', waitText: '', onHold: false, note: '' }; %>
 <% const slotHideWait = typeof hideWait !== 'undefined' && hideWait; %>
-<% if (!slotSt.full) { %>
+<% if (slotSt.onHold) { %>
+<span class="gd-hold"><span class="gd-wait is-hold"><%= slotSt.text %></span><span class="gd-hold-note"><%= slotSt.note %></span></span>
+<% } else if (!slotSt.full) { %>
 <span class="gd-wait <%= slotSt.key === 'last' ? 'is-last' : 'is-now' %>"><%= slotSt.text %></span>
 <% } else { %><span class="gd-type-status gd-status-rented">Full</span><% if (!slotHideWait && slotSt.waitText) { %><span class="gd-wait"><%= slotSt.waitText %></span><% } %><% } %>

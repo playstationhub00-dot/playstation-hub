@@ -401,7 +401,7 @@
     $('qvRows').hidden = false;
     $('qvRows').innerHTML = (fact.rows || []).map(function (r) {
       var kind = r.label === 'Trophy' ? 'tr' : r.label === 'PS4 Primary' ? 'ps4' : 'nt';
-      var st = r.status === 'Last slot' ? 'last' : r.status === 'Full' ? 'full' : 'ok';
+      var st = r.status === 'Last slot' ? 'last' : r.status === 'Full' ? 'full' : r.status === 'On hold' ? 'hold' : 'ok';
       return '<div class="qv-row">' +
         '<span class="qv-name qv-' + kind + '">' + rowIcon(kind) + esc(r.label) + '</span>' +
         '<span class="qv-st qv-st-' + st + '"><i></i>' + esc(r.status) + '</span>' +

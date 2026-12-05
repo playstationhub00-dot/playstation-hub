@@ -29,9 +29,10 @@
   const trNext = psNext.tr != null ? psNext.tr : null;
   const ntNext = psNext.nt != null ? psNext.nt : null;
   const ps4Next = psNext.ps4 != null ? psNext.ps4 : null;
-  const trStatus = computeAvailability.typeStatus(trSlots, trNext);
-  const ntStatus = computeAvailability.typeStatus(ntSlots, ntNext);
-  const ps4Status = computeAvailability.typeStatus(ps4Slots, ps4Next);
+  const psView = (typeof slotView !== 'undefined' && slotView) ? slotView : null;
+  const trStatus = psView ? psView.trStatus : computeAvailability.typeStatus(trSlots, trNext);
+  const ntStatus = psView ? psView.ntStatus : computeAvailability.typeStatus(ntSlots, ntNext);
+  const ps4Status = psView ? psView.ps4Status : computeAvailability.typeStatus(ps4Slots, ps4Next);
   const psPairs = [
     [prices.nt_price_7d, 7], [prices.nt_price_30d, 30], [prices.tr_price_7d, 7], [prices.tr_price_30d, 30]
   ].filter(([base]) => base > 0).map(([base, d]) => {
@@ -69,7 +70,7 @@
         <span class="psp-plat">PS4/PS5</span>
       </div>
       <div class="gp-title psp-title-top">
-        <div class="gd-kicker">PS4/PS5 · From ₱<%= weekFrom %> a week · <%= allUnavail ? 'Full' : 'Available' %></div>
+        <div class="gd-kicker">PS4/PS5 · From ₱<%= weekFrom %> a week · <%= allUnavail ? ((psView && psView.pill) || 'Full') : 'Available' %></div>
         <span class="psp-badge">PS Plus Deluxe</span>
         <h1 class="usd-title gd-title">PS Plus Deluxe</h1>
       </div>

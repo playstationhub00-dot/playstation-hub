@@ -97,12 +97,15 @@ ok('0, 1, and 2+ seats each get one label, and a hold is shared by both callers'
   assert.strictEqual(held.trStatus.text, 'Last slot');
   assert.strictEqual(held.ntStatus.text, 'Last slot', 'a Trophy hold does not take a Non-Trophy seat');
   const gone = availability.withHolds(game, summary, {}, { nt: 1, tr: 2, ps4: 0 });
-  assert.strictEqual(gone.trStatus.text, 'Full');
-  assert.strictEqual(gone.ntStatus.text, 'Full');
+  assert.strictEqual(gone.trSlots, 0);
+  assert.strictEqual(gone.trStatus.text, 'On hold');
+  assert.strictEqual(gone.ntStatus.text, 'On hold');
+  assert.strictEqual(gone.trAvail, false);
   assert.strictEqual(gone.allUnavail, true);
+  assert.strictEqual(gone.pill, 'On hold');
 });
 
-ok('the Phantom Blade mismatch: a held Trophy seat is Full, one Non-Trophy seat is Last slot', () => {
+ok('the Phantom Blade mismatch: a held Trophy seat is On hold, one Non-Trophy seat is Last slot', () => {
   // What the live card showed: both types "Last slot".
   // What the live rent panel showed: Trophy "Full · Available in N days",
   // Non-Trophy "Available". The panel had already subtracted the checkout
@@ -117,8 +120,8 @@ ok('the Phantom Blade mismatch: a held Trophy seat is Full, one Non-Trophy seat 
   const details = availability.withHolds(game, summary, {}, holdsForGame);
   const days = daysUntil(end);
   assert.ok(days > 0);
-  assert.strictEqual(card.trStatus.text, 'Full');
-  assert.strictEqual(card.trStatus.waitText, 'Available in ' + days + ' day' + (days === 1 ? '' : 's'));
+  assert.strictEqual(card.trStatus.text, 'On hold', 'the open Trophy seat was lost to a checkout hold');
+  assert.strictEqual(card.trStatus.waitText, '');
   assert.strictEqual(card.ntStatus.text, 'Last slot');
   assert.deepStrictEqual(
     [card.trStatus.text, card.trStatus.waitText, card.ntStatus.text],
@@ -127,6 +130,60 @@ ok('the Phantom Blade mismatch: a held Trophy seat is Full, one Non-Trophy seat 
   const oldCard = availability.withHolds(game, summary, {}, null);
   assert.strictEqual(oldCard.trStatus.text, 'Last slot', 'without the hold the Trophy row is the old card');
   assert.notStrictEqual(oldCard.trStatus.text, details.trStatus.text);
+});
+
+const HOLD_NOTE = 'Someone is checking out. May open in a few minutes.';
+
+console.log('\nOn hold versus Full');
+
+ok('held-only zero says On hold and stays unrentable', () => {
+  const summary = {
+    trophy: { total: 1, available: 1, sellable: 1, next_end: null },
+    non_trophy: { total: 2, available: 2, sellable: 2, next_end: null }
+  };
+  const a = availability.withHolds(game, summary, {}, { nt: 0, tr: 1, ps4: 0 });
+  assert.strictEqual(a.trSlots, 0);
+  assert.strictEqual(a.trAvail, false);
+  assert.strictEqual(a.trStatus.text, 'On hold');
+  assert.strictEqual(a.trStatus.key, 'hold');
+  assert.strictEqual(a.trStatus.cls, 'hold');
+  assert.strictEqual(a.trStatus.full, true);
+  assert.strictEqual(a.trStatus.note, HOLD_NOTE);
+  assert.strictEqual(a.trStatus.waitText, '');
+  assert.strictEqual(a.ntStatus.text, 'Available');
+  assert.strictEqual(a.ntAvail, true);
+  assert.strictEqual(a.allUnavail, false);
+  assert.strictEqual(a.pill, 'Available');
+});
+
+ok('a mix of a checkout hold and a real rental says On hold, not Full', () => {
+  const summary = {
+    trophy: { total: 2, available: 1, sellable: 2, next_end: iso(5) },
+    non_trophy: { total: 1, available: 1, sellable: 1, next_end: null }
+  };
+  const a = availability.withHolds(game, summary, {}, { nt: 0, tr: 1, ps4: 0 });
+  assert.strictEqual(a.trStatus.text, 'On hold');
+  assert.strictEqual(a.trStatus.note, HOLD_NOTE);
+  assert.strictEqual(a.trStatus.waitText, '');
+  assert.strictEqual(a.ntStatus.text, 'Last slot');
+  assert.strictEqual(a.trAvail, false);
+});
+
+ok('rented-only zero stays Full with Available in N days', () => {
+  const end = iso(5);
+  const summary = {
+    trophy: { total: 2, available: 0, sellable: 2, next_end: end },
+    non_trophy: { total: 1, available: 0, sellable: 1, next_end: end }
+  };
+  const days = daysUntil(end);
+  const rented = availability.withHolds(game, summary, {}, { nt: 0, tr: 0, ps4: 0 });
+  assert.strictEqual(rented.trStatus.text, 'Full');
+  assert.strictEqual(rented.trStatus.waitText, 'Available in ' + days + ' day' + (days === 1 ? '' : 's'));
+  assert.strictEqual(rented.ntStatus.text, 'Full');
+  assert.strictEqual(rented.pill, 'Full');
+  const stray = availability.withHolds(game, summary, {}, { nt: 0, tr: 3, ps4: 0 });
+  assert.strictEqual(stray.trStatus.text, 'Full', 'a hold cannot take a seat that was already rented');
+  assert.strictEqual(stray.trStatus.waitText, rented.trStatus.waitText);
 });
 
 console.log('\nholds versus the line');

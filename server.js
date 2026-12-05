@@ -2122,7 +2122,7 @@ app.get('/ps-plus', asyncRoute(async (req, res) => {
     return n > 0 && (min == null || n < min) ? n : min;
   }, null);
   // PS Plus has one real catalog entry behind it, so a review naming it floats.
-  res.render('ps-plus', Object.assign({ byYear, years, popular, prices: getPsplusPrices(), slots, catalog, activeTab, fromWeekly, nextDays, singleWeekly, thisMonth, psplusGameId: psplusGame ? psplusGame.id : null, psplusSlug, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings() },
+  res.render('ps-plus', Object.assign({ byYear, years, popular, prices: getPsplusPrices(), slots, catalog, activeTab, fromWeekly, nextDays, slotView: live.view || null, singleWeekly, thisMonth, psplusGameId: psplusGame ? psplusGame.id : null, psplusSlug, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings() },
     reviewBlockLocals(psplusGame ? psplusGame.title : '')));
 }));
 
@@ -2143,7 +2143,8 @@ function psplusLiveSlots(holdMap) {
   return {
     game,
     slots: { nt_slots: a.ntSlots, tr_slots: a.trSlots, ps4_slots: a.ps4Slots },
-    nextDays: { tr: a.trNext, nt: a.ntNext, ps4: a.ps4Next }
+    nextDays: { tr: a.trNext, nt: a.ntNext, ps4: a.ps4Next },
+    view: a
   };
 }
 
@@ -2174,7 +2175,7 @@ app.get('/ps-plus/rent', async (req, res) => {
   }));
   const psplusTitle = psplusGame ? psplusGame.title : 'PS Plus Deluxe';
   res.render('psplus-rent', Object.assign({
-    prices, slots, psplusCover, nextDays, promo: settings.promo, announcement: getAnnouncement(),
+    prices, slots, psplusCover, nextDays, slotView: live.view || null, promo: settings.promo, announcement: getAnnouncement(),
     announcements: getAnnouncements(), settings, order_error: req.query.order_error || null, queues,
     deluxeGames, voucherHint: vouchers.hintFor(promoContext().live),
     voucher_error: req.query.voucher || ''
@@ -2615,9 +2616,13 @@ function resolveUpcomingSlots(game) {
 function presentUpcoming(game, holdMap) {
   const resolved = resolveUpcomingSlots(game);
   const h = computeAvailability.holdsFor(holdMap, resolved.id);
+  const ntBefore = resolved.non_trophy_slots || 0;
+  const trBefore = resolved.trophy_slots || 0;
   return Object.assign({}, resolved, {
-    non_trophy_slots: Math.max(0, (resolved.non_trophy_slots || 0) - (h.nt || 0)),
-    trophy_slots: Math.max(0, (resolved.trophy_slots || 0) - (h.tr || 0))
+    non_trophy_slots: Math.max(0, ntBefore - (h.nt || 0)),
+    trophy_slots: Math.max(0, trBefore - (h.tr || 0)),
+    ntStatus: computeAvailability.seatLabel(ntBefore, null, h.nt),
+    trStatus: computeAvailability.seatLabel(trBefore, null, h.tr)
   });
 }
 

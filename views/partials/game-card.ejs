@@ -17,6 +17,7 @@
   const gcWaits = [ntDaysLeft, trDaysLeft, showPs4 ? ps4DaysLeft : null].filter(d => d != null && Number(d) > 0).map(Number);
   const gcSoonest = gcWaits.length ? Math.min.apply(null, gcWaits) : null;
   const gcPill = gcAvailability.pill, gcPillClass = gcAvailability.pillClass;
+  const gcHeldOut = gcPill === 'On hold';
   const gcNt = gcAvailability.ntStatus, gcTr = gcAvailability.trStatus, gcPs4 = gcAvailability.ps4Status;
   // Gated on slot state for the same reason as the detail page: a card must never
   // advertise "Buy ₱X" for an account that has already been sold, since the detail
@@ -93,7 +94,7 @@
   const gcMonthWas = gcMonthPick && gcMonthPick.final < gcMonthPick.base ? gcMonthPick.base : null;
   const gcSalePct = Math.max.apply(null, [0].concat(gcWeekQuotes.concat(gcMonthQuotes).map(q => q.campaign_pct || 0)));
 %>
-<a href="<%= seo.rentPath(game.title) %>" class="game-card gc2-card rcard<%= allUnavail ? ' full gc2-full' : '' %>">
+<a href="<%= seo.rentPath(game.title) %>" class="game-card gc2-card rcard<%= allUnavail && !gcHeldOut ? ' full gc2-full' : '' %>">
   <div class="art gc2-art">
     <% if (game.cover_image) { %>
       <img <%- imgCard(game.cover_image) %> width="480" height="720" alt="<%= game.title %>" class="gc2-cover" loading="lazy" decoding="async" style="object-position: <%= game.cover_focal_x != null ? game.cover_focal_x : 50 %>% <%= game.cover_focal_y != null ? game.cover_focal_y : 50 %>%;">
@@ -108,10 +109,10 @@
 
     <span class="st-badge <%= gcPillClass %>"><% if (gcPillClass !== 'st-full') { %><i class="gc-dot" aria-hidden="true"></i><% } %><%= gcPill %></span>
     <% if (game.pinned) { %><span class="gc-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.2-5.8-6.2-10.2a6.2 6.2 0 0 1 12.4 0C18.2 15.2 12 21 12 21z"/></svg>Pinned</span><% } %>
-    <% if (allUnavail) { %>
+    <% if (allUnavail && !gcHeldOut) { %>
     <div class="gc-full-mark"><b>FULL</b><% if (gcSoonest) { %><span>Next slot in <%= gcSoonest %> day<%= gcSoonest === 1 ? '' : 's' %></span><% } %></div>
     <% } %>
-    <% if (!isLastSlot && allUnavail) { %>
+    <% if (!isLastSlot && allUnavail && !gcHeldOut) { %>
       <%# The corner ribbon replaces the old "No slots" pill rather than joining
           it — two labels saying the same thing crowded the card, and this is the
           same band a sold-out Coming Soon card uses, so every full card on the
