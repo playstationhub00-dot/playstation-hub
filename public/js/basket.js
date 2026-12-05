@@ -152,8 +152,9 @@
             '<button type="button" class="basket-plan-btn' + (Number(line.days) === 30 ? ' on' : '') + '" data-act="days" data-days="30">Monthly</button></div>');
     var upgrade = '';
     if (line.free && line.upgrade) {
+      var canDropUpgrade = ((line.offered) || []).indexOf('nt') !== -1;
       upgrade = '<p class="upgrade-applied">' + escapeHtml(line.upgrade_applied || 'Trophy upgrade') + '</p>' +
-        '<button type="button" class="upgrade-remove" data-act="unupgrade">Remove upgrade</button>';
+        (canDropUpgrade ? '<button type="button" class="upgrade-remove" data-act="unupgrade">Remove upgrade</button>' : '');
     } else if (line.free && line.upgrade_offer) {
       upgrade = '<div class="upgrade-row"><button type="button" class="upgrade-btn" data-act="upgrade">Upgrade to Trophy +₱' + money(line.upgrade_rent || 50) + '</button></div>' +
         '<p class="upgrade-note">' + escapeHtml(line.upgrade_note || '') + '</p>';
@@ -513,7 +514,9 @@
   var freeSeq = 0;
   var freeCache = [];
   var sessionFreeId = null;
+  var sessionFreeType = 'nt';
   var freeLastFocus = null;
+  var freeOffer = { upgrade_rent: 50, deposit: 100, upgrade_enabled: true };
 
   function lockFree(on) {
     if (document.body && document.body.classList) document.body.classList.toggle('free-lock', !!on);
@@ -554,31 +557,106 @@
     }
     return null;
   }
+  function freeState(g) {
+    var state = g && g.availability;
+    if (state === 'both' || state === 'trophyOnly' || state === 'ntOnly' || state === 'none') return state;
+    return g && g.trophy ? 'both' : 'ntOnly';
+  }
+  function upgradeOn() {
+    return freeOffer.upgrade_enabled !== false && Number(freeOffer.upgrade_rent) > 0;
+  }
+  function ntOpen(g) {
+    var state = freeState(g);
+    return state === 'both' || state === 'ntOnly';
+  }
+  function trOpen(g) {
+    return upgradeOn() && (freeState(g) === 'both' || freeState(g) === 'trophyOnly');
+  }
+  function pesoAmount(n) { return '₱' + money(n); }
   function paintFreeConfirm() {
     var btn = document.getElementById('freeConfirm');
-    if (!btn) return;
+    var box = document.getElementById('freeSlot');
+    var label = document.getElementById('freeSlotLabel');
+    var slots = document.getElementById('freeSlots');
+    var note = document.getElementById('freeSlotNote');
     var game = selectedFreeGame();
-    if (!game) {
-      btn.disabled = true;
-      btn.textContent = 'Add a free game';
+    if (!game || freeState(game) === 'none') {
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Add a free game';
+      }
+      if (box) box.hidden = true;
       return;
     }
+    if (sessionFreeType === 'tr' && !trOpen(game)) sessionFreeType = ntOpen(game) ? 'nt' : 'tr';
+    if (sessionFreeType !== 'tr' && !ntOpen(game)) sessionFreeType = 'tr';
+    var trophy = sessionFreeType === 'tr' && trOpen(game);
+    var title = game.title || 'game';
+    if (label) label.textContent = 'Account type for ' + title;
+    if (slots) {
+      var ntTag = ntOpen(game) ? '' : '<span class="tag tag-full">Full</span>';
+      var trTag = trOpen(game)
+        ? (trophy ? '<span class="tag tag-ok">Available</span>' : '')
+        : '<span class="tag tag-full">Full</span>';
+      slots.innerHTML =
+        '<button type="button" class="basket-seg is-nt' + (trophy ? '' : ' on') + (ntOpen(game) ? '' : ' is-off') + '" data-type="nt"' + (ntOpen(game) ? '' : ' disabled') + '>Non-Trophy ' + ntTag + '</button>' +
+        '<button type="button" class="basket-seg is-tr' + (trophy ? ' on' : '') + (trOpen(game) ? '' : ' is-off') + '" data-type="tr"' + (trOpen(game) ? '' : ' disabled') + '>Trophy ' + trTag + '</button>';
+    }
+    if (note) {
+      var help = '';
+      if (freeState(game) === 'trophyOnly' && trophy) {
+        help = 'Non-Trophy is full on this title, so Trophy is selected for you. That\'s a ' +
+          pesoAmount(freeOffer.upgrade_rent) + ' upgrade plus a ' + pesoAmount(freeOffer.deposit) +
+          ' refundable deposit. Not offered as PS4 Primary.';
+      } else if (trophy) {
+        help = 'That\'s a ' + pesoAmount(freeOffer.upgrade_rent) + ' upgrade plus a ' +
+          pesoAmount(freeOffer.deposit) + ' refundable deposit. Not offered as PS4 Primary.';
+      } else if (!trOpen(game)) {
+        help = 'Trophy is full on this title, so Non-Trophy stays free.';
+      }
+      note.hidden = !help;
+      note.textContent = help;
+    }
+    if (box) box.hidden = false;
+    if (!btn) return;
     btn.disabled = false;
-    btn.textContent = 'Add ' + (game.title || 'game') + ' free';
+    btn.textContent = trophy
+      ? ('Add ' + title + ' as Trophy · +' + pesoAmount(freeOffer.upgrade_rent))
+      : ('Add ' + title + ' free');
   }
   function freeFocal(n) {
     var v = Number(n);
     if (!isFinite(v)) return 50;
     return Math.max(0, Math.min(100, v));
   }
-  function freeArt(g) {
+  function freeArt(g, bar) {
     var src = String((g && g.cover) || '');
     var img = src
       ? '<img src="' + escapeHtml(src) + '" alt="" width="480" height="720" loading="lazy" decoding="async" style="object-position:' + freeFocal(g.fx) + '% ' + freeFocal(g.fy) + '%">'
       : '';
     return '<span class="free-art">' + img +
       '<span class="free-ph">No cover</span>' +
+      (bar || '') +
       '<span class="free-check" aria-hidden="true">✓</span></span>';
+  }
+  function freeCard(g) {
+    var state = freeState(g);
+    var booked = state === 'none';
+    var on = !booked && sessionFreeId != null && String(sessionFreeId) === String(g.id);
+    var tier = '<span class="free-tier">' + escapeHtml(g.tier || 'Regular') + '</span>';
+    var badge = state === 'trophyOnly' ? '<span class="badge-tr">Available in Trophy</span>' : '';
+    var meta = badge ? '<span class="meta-row">' + tier + badge + '</span>' : tier;
+    var join = booked
+      ? '<a class="join-line" href="' + escapeHtml(g.href || '#') + '">Join the line</a>'
+      : '';
+    var cls = 'free-pick' + (on ? ' is-selected' : '') + (booked ? ' is-booked' : '');
+    var inner = freeArt(g, booked ? '<span class="booked-bar">Fully booked</span>' : '') +
+      '<span class="free-name">' + escapeHtml(g.title) + '</span>' + meta + join;
+    if (booked) {
+      return '<div class="' + cls + '" data-id="' + escapeHtml(g.id) + '" data-availability="none">' + inner + '</div>';
+    }
+    return '<button type="button" class="' + cls + '" data-id="' + escapeHtml(g.id) + '" data-availability="' +
+      escapeHtml(state) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + inner + '</button>';
   }
   function paintFree() {
     var list = document.getElementById('freeList');
@@ -593,19 +671,14 @@
       paintFreeConfirm();
       return;
     }
-    list.innerHTML = games.map(function (g) {
-      var on = sessionFreeId != null && String(sessionFreeId) === String(g.id);
-      return '<button type="button" class="free-pick' + (on ? ' is-selected' : '') + '" data-id="' + escapeHtml(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        freeArt(g) +
-        '<span class="free-name">' + escapeHtml(g.title) + '</span>' +
-        '<span class="free-tier">' + escapeHtml(g.tier || 'Regular') + '</span></button>';
-    }).join('');
+    list.innerHTML = games.map(freeCard).join('');
     paintFreeConfirm();
   }
   function openFree() {
     var modal = document.getElementById('freeModal');
     if (!modal) return;
     sessionFreeId = null;
+    sessionFreeType = 'nt';
     freeCache = [];
     paintFreeConfirm();
     var search = document.getElementById('freeSearch');
@@ -639,6 +712,9 @@
       .then(function (data) {
         if (seq !== freeSeq) return;
         freeCache = (data && data.games) || [];
+        if (data && isFinite(Number(data.upgrade_rent))) freeOffer.upgrade_rent = Number(data.upgrade_rent);
+        if (data && isFinite(Number(data.deposit))) freeOffer.deposit = Number(data.deposit);
+        if (data && data.upgrade_enabled != null) freeOffer.upgrade_enabled = !!data.upgrade_enabled;
         paintFree();
       })
       .catch(function () {
@@ -661,26 +737,50 @@
       if (img && img.tagName === 'IMG') img.remove();
     }, true);
     freeList.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.join-line')) return;
       var btn = e.target.closest && e.target.closest('.free-pick');
-      if (!btn) return;
+      if (!btn || btn.classList.contains('is-booked') || btn.getAttribute('data-availability') === 'none') return;
       var id = btn.getAttribute('data-id');
       if (read().some(function (row) { return String(row.id) === String(id); })) return;
       sessionFreeId = id;
+      var picked = selectedFreeGame();
+      sessionFreeType = picked && freeState(picked) === 'trophyOnly' ? 'tr' : 'nt';
       var picks = freeList.querySelectorAll('.free-pick');
       for (var i = 0; i < picks.length; i++) {
         var on = picks[i] === btn;
         picks[i].classList.toggle('is-selected', on);
-        picks[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (picks[i].getAttribute('aria-pressed') != null) picks[i].setAttribute('aria-pressed', on ? 'true' : 'false');
       }
       paintFreeConfirm();
     });
   }
+  var freeSlots = document.getElementById('freeSlots');
+  if (freeSlots) freeSlots.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-type]');
+    if (!btn || btn.disabled) return;
+    var next = btn.getAttribute('data-type');
+    var game = selectedFreeGame();
+    if (!game) return;
+    if (next === 'tr' && !trOpen(game)) return;
+    if (next === 'nt' && !ntOpen(game)) return;
+    sessionFreeType = next === 'tr' ? 'tr' : 'nt';
+    paintFreeConfirm();
+  });
   function confirmFree() {
-    if (sessionFreeId == null || !selectedFreeGame()) return;
+    var game = selectedFreeGame();
+    if (sessionFreeId == null || !game || freeState(game) === 'none') return;
     var id = sessionFreeId;
+    var trophy = sessionFreeType === 'tr' && trOpen(game);
+    if (!trophy && !ntOpen(game)) return;
     var rows = read();
     if (!rows.some(function (row) { return String(row.id) === String(id); })) {
-      rows.push({ id: /^\d+$/.test(String(id)) ? Number(id) : id, type: 'nt', days: 7, free: true, upgrade: false });
+      rows.push({
+        id: /^\d+$/.test(String(id)) ? Number(id) : id,
+        type: trophy ? 'tr' : 'nt',
+        days: 7,
+        free: true,
+        upgrade: trophy
+      });
       write(rows);
     }
     closeFree();

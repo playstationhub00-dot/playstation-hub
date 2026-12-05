@@ -373,7 +373,7 @@ async function main() {
     assert.ok(open.body.includes('id="freeConfirm" disabled>Add a free game'));
     assert.ok(open.body.includes('class="free-grid"'));
     assert.ok(open.body.includes('aria-modal="true"'));
-    assert.ok(open.body.includes('Regular-tier, in stock, Weekly Non-Trophy.'));
+    assert.ok(open.body.includes('Regular-tier, Weekly. Free on Non-Trophy when a slot is open.'));
     const buy = sliceBetween(open.body, 'id="buyPanel"', '<!-- /buyPanel -->');
     assert.ok(buy.includes('onclick="addBuyToBasket()"'));
     assert.ok(!buy.includes("checkoutOpen('buy')"));

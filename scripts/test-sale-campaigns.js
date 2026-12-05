@@ -250,6 +250,43 @@ ok('free game exclusions and the trophy upgrade', () => {
   assert.strictEqual(full.lines[2].price, 0);
   assert.strictEqual(full.lines[2].account_type, 'nt');
   assert.strictEqual(full.deposit, 0);
+  const trophyOnly = sale.priceBasket({
+    games, campaigns: [camp], now: LIVE, promo: promoOff, categories, depositEach: 100,
+    offered: { 1: ['nt', 'tr'], 6: ['nt', 'tr'], 8: ['tr'] },
+    selections: [
+      { game_id: 1, account_type: 'nt', days: 30 },
+      { game_id: 6, account_type: 'nt', days: 30 },
+      { game_id: 8, account_type: 'tr', days: 7, free: true, upgrade: true }
+    ]
+  });
+  assert.strictEqual(trophyOnly.ok, true, (trophyOnly.errors || []).join(' | '));
+  assert.strictEqual(trophyOnly.lines[2].account_type, 'tr');
+  assert.strictEqual(trophyOnly.lines[2].upgrade, true);
+  assert.strictEqual(trophyOnly.lines[2].free, true);
+  assert.strictEqual(trophyOnly.lines[2].price, camp.upgrade.rent);
+  assert.strictEqual(trophyOnly.lines[2].deposit, 100);
+  assert.strictEqual(trophyOnly.lines[2].days, 7);
+  assert.ok(trophyOnly.lines[2].sale_label.indexOf('Trophy upgrade +₱' + camp.upgrade.rent) !== -1);
+  const ntClosed = sale.priceBasket({
+    games, campaigns: [camp], now: LIVE, promo: promoOff, categories, depositEach: 100,
+    offered: { 1: ['nt', 'tr'], 6: ['nt', 'tr'], 8: ['tr'] },
+    selections: [
+      { game_id: 1, account_type: 'nt', days: 30 },
+      { game_id: 6, account_type: 'nt', days: 30 },
+      { game_id: 8, account_type: 'nt', days: 7, free: true }
+    ]
+  });
+  assert.strictEqual(ntClosed.ok, false);
+  const bothClosed = sale.priceBasket({
+    games, campaigns: [camp], now: LIVE, promo: promoOff, categories, depositEach: 100,
+    offered: { 1: ['nt', 'tr'], 6: ['nt', 'tr'], 8: [] },
+    selections: [
+      { game_id: 1, account_type: 'nt', days: 30 },
+      { game_id: 6, account_type: 'nt', days: 30 },
+      { game_id: 8, account_type: 'tr', days: 7, free: true, upgrade: true }
+    ]
+  });
+  assert.strictEqual(bothClosed.ok, false);
 });
 
 ok('a buy stays at its price and does not count toward Rent 2 Get 1', () => {
