@@ -12,7 +12,8 @@
   }
 %>
 <% if (bannerSlides.length) { %>
-<section class="ann-banner<%= bannerMany ? ' ann-banner-fx' : '' %>" id="annBanner" aria-label="Highlights"<% if (bannerMany) { %> role="region" aria-roledescription="carousel" aria-live="off" tabindex="0" data-interval="6500" data-swipe="1"<% } %>>
+<% const posterFit = !!(bannerSlides[0] && bannerSlides[0].variant === 'poster'); %>
+<section class="ann-banner<%= bannerMany ? ' ann-banner-fx' : '' %><%= posterFit ? ' ann-fit-poster' : '' %>" id="annBanner" aria-label="Highlights"<% if (posterFit) { %> data-poster-fit="1"<% } %><% if (bannerMany) { %> role="region" aria-roledescription="carousel" aria-live="off" tabindex="0" data-interval="6500" data-swipe="1"<% } %>>
   <%- include('theme-decor') %>
   <% bannerSlides.forEach(function (slide, i) {
     const slideName = bannerLabel(slide);
@@ -22,13 +23,13 @@
       const posterAlt = slide.caption || 'PlayStation Hub promo';
     %>
     <% if (slide.link) { %>
-    <a class="ann-banner-poster" href="<%= slide.link %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>>
-      <img src="<%= slide.image %>" alt="<%= posterAlt %>" width="1400" height="788" decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
+    <a class="ann-banner-poster" href="<%= slide.link %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %> style="--ann-poster:url('<%= slide.image %>')">
+      <img class="ann-poster-main" src="<%= slide.image %>" alt="<%= posterAlt %>"<% if (slide.width && slide.height) { %> width="<%= slide.width %>" height="<%= slide.height %>"<% } %> decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
       <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
     </a>
     <% } else { %>
-    <div class="ann-banner-poster">
-      <img src="<%= slide.image %>" alt="<%= posterAlt %>" width="1400" height="788" decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
+    <div class="ann-banner-poster" style="--ann-poster:url('<%= slide.image %>')">
+      <img class="ann-poster-main" src="<%= slide.image %>" alt="<%= posterAlt %>"<% if (slide.width && slide.height) { %> width="<%= slide.width %>" height="<%= slide.height %>"<% } %> decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
       <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
     </div>
     <% } %>
@@ -112,6 +113,11 @@
   slides[first].classList.add('on');
   slides[first].removeAttribute('aria-hidden');
   if (dots[first]) { dots[first].classList.add('on'); dots[first].setAttribute('aria-current', 'true'); }
+  <% if (posterFit) { %>
+  if (root.hasAttribute('data-poster-fit')) {
+    root.classList.toggle('ann-fit-poster', slides[first].classList.contains('ann-var-poster'));
+  }
+  <% } %>
 })();
 </script>
 <% } %>
