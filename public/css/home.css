@@ -992,14 +992,6 @@ body.home2 .ann-banner.ann-fit-poster .ann-banner-poster-cap {
   bottom: 28px;
   z-index: 2;
 }
-/* The snow cap is 22px along the bottom of the card. It stays, and the picture
-   ends above it, so the cap is a border instead of a cover over the artwork. */
-html[data-theme="christmas"] body.home2 .ann-banner.ann-fit-poster > .ann-banner-slide.ann-var-poster {
-  padding-bottom: 22px;
-}
-html[data-theme="christmas"] body.home2 .ann-banner.ann-fit-poster.ann-banner-fx > .ann-banner-slide:not(:first-of-type) .ann-banner-poster {
-  bottom: 22px;
-}
 body.home2 .ann-banner.ann-fit-poster .ann-banner-sweep {
   top: 0;
   right: 0;
@@ -1008,7 +1000,7 @@ body.home2 .ann-banner.ann-fit-poster .ann-banner-sweep {
 }
 @media (max-width: 820px) {
   /* A short poster has no room for centered dots. Keep the same pill in the
-     bottom-right corner, above the snow cap, as on desktop. */
+     bottom-right corner as on desktop. */
   body.home2 .ann-banner.ann-fit-poster .ann-banner-dots {
     left: auto;
     right: 14px;

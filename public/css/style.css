@@ -392,7 +392,6 @@ a.ann-bell-item:hover { background: rgba(255, 255, 255, 0.04); }
 .ann-banner-dots {
   position: absolute;
   right: calc(2rem + 14px);
-  /* The Christmas snow cap is 22px. 40px leaves about 18px of clear space above it. */
   bottom: 40px;
   z-index: 6;
   display: flex;
