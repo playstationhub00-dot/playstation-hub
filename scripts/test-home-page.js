@@ -1,8 +1,8 @@
 // Run: node scripts/test-home-page.js
 //
 // The "arcade store" homepage as the server renders it: the blocks in order,
-// the tagline and compact search, the banner (pins first, cover art only, the
-// owner's slides after), Top rented, the Power-up and trust lines, quick picks,
+// the tagline and compact search, the banner (built-in slides, or the owner's
+// posters in their place when any poster has a path), Top rented, the Power-up and trust lines, quick picks,
 // the game shelves, Coming soon, PS Plus, Choose your player, Achievements,
 // How to play, and the old sections gone. Boots a throwaway instance (temp
 // DATA_DIR, blank MONGODB_URI, in-memory sessions, a made-up admin password);
@@ -102,13 +102,14 @@ async function main() {
   const r = await call('GET', '/');
   const home = r.body;
   console.log('\nhero posters');
-  await okAsync('promo posters play after the game slides, in the saved order', async () => {
+  await okAsync('promo posters replace the built-in game slides and play first', async () => {
     assert.strictEqual(r.status, 200);
     const hero = slice(home, 'id="annBanner"', 'id="find"');
     const articles = [...hero.matchAll(/<article class="ann-banner-slide[\s\S]*?<\/article>/g)].map(m => m[0]);
     const posters = articles.filter(a => a.includes('ann-var-poster'));
+    assert.strictEqual(articles.length, 2);
     assert.strictEqual(posters.length, 2);
-    assert.ok(articles.indexOf(posters[0]) === articles.length - 2, 'posters follow the game slides');
+    assert.ok(!hero.includes('data-source="home-hero-'), 'built-in hero slides stay out while a poster exists');
     assert.ok(!home.includes('id="hmBanner"'), 'the old Now playing banner stays gone');
     assert.ok(posters[0].includes('href="/browse"') && posters[0].includes('class="ann-banner-poster"'));
     assert.ok(posters[0].includes('alt="Summer sale"') && posters[0].includes('>Summer sale</span>'));
@@ -118,7 +119,10 @@ async function main() {
     assert.ok(!/<a\b/.test(posters[1]), 'a poster with no link is not clickable');
     assert.ok(!posters[1].includes('ann-banner-poster-cap'), 'no caption means no overlay');
     assert.ok(hero.includes('aria-roledescription="carousel"') && hero.includes('data-swipe="1"'));
-    assert.ok((hero.match(/class="ann-dot/g) || []).length >= articles.length);
+    assert.strictEqual((hero.match(/class="ann-dot/g) || []).length, articles.length);
+    articles.forEach((_, i) => {
+      assert.ok(hero.includes((i + 1) + ' of ' + articles.length), 'slide and dot labels use the poster count');
+    });
   });
 
   console.log('\nhero slide order');
@@ -140,7 +144,8 @@ async function main() {
   await okAsync('the admin list shows the order, a drag handle, and up and down buttons', async () => {
     const page = await call('GET', '/admin?tab=content', { headers: { Cookie: reorderCookie } });
     const slider = slice(page.body, 'id="sec-hero-slider"', 'id="sec-signin-guide"');
-    assert.ok(slider.includes('play after the game slides, in this order'));
+    assert.ok(slider.includes('replace the built-in game slides and show first, in this order'));
+    assert.ok(slider.includes('Announcements play after them'));
     assert.strictEqual((slider.match(/class="hero-order-row"/g) || []).length, 2);
     assert.strictEqual((slider.match(/class="hero-order-handle"/g) || []).length, 2);
     assert.ok(slider.includes('class="hero-order-pos">1</span>') && slider.includes('class="hero-order-pos">2</span>'));
@@ -164,7 +169,11 @@ async function main() {
     assert.strictEqual(saved[1].caption, 'Summer sale');
     assert.strictEqual(saved[1].link, '/browse');
     const hero = slice((await call('GET', '/')).body, 'id="annBanner"', 'id="find"');
-    assert.ok(hero.indexOf('/uploads/promo-plain.png') < hero.indexOf('/uploads/promo.png') && hero.indexOf('/uploads/promo-plain.png') > hero.indexOf('Play free for'));
+    const articles = [...hero.matchAll(/<article class="ann-banner-slide[\s\S]*?<\/article>/g)].map(m => m[0]);
+    assert.strictEqual(articles.length, 2);
+    assert.ok(articles[0].includes('/uploads/promo-plain.png') && articles[1].includes('/uploads/promo.png'));
+    assert.ok(!hero.includes('data-source="home-hero-'));
+    assert.ok(!hero.includes('Play free for'));
   });
   await okAsync('a missing path or an unknown path is rejected and nothing is rewritten', async () => {
     const before = slidesInDb().map(s => ({ path: s.path, caption: s.caption, link: s.link }));
@@ -182,6 +191,35 @@ async function main() {
     assert.deepStrictEqual(slidesInDb().map(s => ({ path: s.path, caption: s.caption, link: s.link })), before);
   });
 
+  await okAsync('deleting every poster brings the built-in hero slides back, unchanged', async () => {
+    for (const p of ['/uploads/promo-plain.png', '/uploads/promo.png']) {
+      const del = await call('POST', '/admin/hero-slides/delete', {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: reorderCookie },
+        body: 'path=' + encodeURIComponent(p)
+      });
+      assert.strictEqual(del.status, 302);
+    }
+    assert.deepStrictEqual(slidesInDb(), []);
+    const page = await call('GET', '/');
+    const hero = slice(page.body, 'id="annBanner"', 'id="find"');
+    const articles = [...hero.matchAll(/<article class="ann-banner-slide[\s\S]*?<\/article>/g)].map(m => m[0]);
+    assert.strictEqual(articles.length, 4);
+    assert.deepStrictEqual([...hero.matchAll(/data-source="([^"]+)"/g)].map(m => m[1]), [
+      'home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h'
+    ]);
+    assert.ok(!hero.includes('ann-var-poster'));
+    const gtaAt = hero.indexOf('GTA VI is coming');
+    assert.ok(gtaAt > 0 && hero.indexOf('<article') === hero.lastIndexOf('<article', gtaAt), 'GTA slide is first');
+    const gta = hero.slice(hero.lastIndexOf('<article', gtaAt), hero.indexOf('</article>', gtaAt));
+    assert.ok(!gta.includes('₱'), 'no price on the reservation card');
+    assert.ok(gta.includes('Reserve on Messenger') && gta.includes('Browse new games'));
+    assert.ok(hero.indexOf('GTA VI is coming') < hero.indexOf('Call of Duty'));
+    assert.ok(hero.includes('Hundreds of games') && hero.includes('From ₱159 / week'));
+    assert.ok(hero.includes('Play free for') && hero.includes('Message us'));
+    assert.strictEqual((hero.match(/class="ann-dot/g) || []).length, 4);
+    [1, 2, 3, 4].forEach(n => assert.ok(hero.includes(n + ' of 4')));
+  });
+
   console.log('\nlayout');
   await okAsync('the blocks render in order, the same on every screen size', async () => {
     assert.strictEqual(r.status, 200);
@@ -191,19 +229,12 @@ async function main() {
     const at = marks.map(m => home.indexOf(m));
     at.forEach((x, i) => assert.ok(x > 0 && (i === 0 || x > at[i - 1]), marks[i] + ' in order'));
   });
-  await okAsync('the old sections are gone, and the reservation hero has no price', async () => {
+  await okAsync('the old sections are gone, and the poster hero has no extra heading', async () => {
     ['Which account type is for you?', 'Three ways to play', 'Why Rent From Us', 'Ways to Pay', 'Browse by Price Tier', 'Most Popular', 'hero-v2', 'Rent Longer. Save More.', 'spotlight-section', '100% safe', 'no risk', 'always 10% off']
       .forEach(t => assert.ok(!home.includes(t), t));
     const hero = slice(home, 'id="annBanner"', 'id="find"');
-    const gtaAt = hero.indexOf('GTA VI is coming');
-    assert.ok(gtaAt > 0, 'GTA slide is first in the hero');
-    const gta = hero.slice(hero.lastIndexOf('<article', gtaAt), hero.indexOf('</article>', gtaAt));
-    assert.ok(!gta.includes('₱'), 'no price on the reservation card');
-    assert.ok(gta.includes('Reserve on Messenger') && gta.includes('Browse new games'));
-    assert.ok(hero.indexOf('GTA VI is coming') < hero.indexOf('Call of Duty'));
+    assert.ok(hero.includes('ann-var-poster') && !hero.includes('data-source="home-hero-'));
     assert.ok(hero.includes('aria-roledescription="carousel"') && hero.includes('data-interval="6500"'));
-    assert.ok(hero.includes('Hundreds of games') && hero.includes('From ₱159 / week'));
-    assert.ok(hero.includes('Play free for') && hero.includes('Message us'));
     assert.ok(hero.includes('loading="lazy"'));
     assert.strictEqual((hero.match(/<h1\b/g) || []).length, 0);
     assert.strictEqual((home.match(/<h1\b/g) || []).length, 1);

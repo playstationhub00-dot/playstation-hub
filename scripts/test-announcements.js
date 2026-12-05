@@ -272,37 +272,55 @@ ok('hero slide seeding is idempotent and does not touch a row that already has t
   assert.strictEqual(dropped.announcements.length, 0);
 });
 
-ok('promo posters are appended after the game slides, in admin order', () => {
+ok('posters replace every built-in hero slide and play before announcements', () => {
   const catalog = { games: heroGames(), psplusPrices: { nt_price_7d: 349, tr_price_7d: 399 }, summaries: {} };
+  const holiday = entry({
+    id: 9, title: 'December Holiday Promo', text: 'A gift for the holidays.', place_banner: true,
+    priority: 9, sort: 0, button_label: 'See the promo', button_url: '/promos'
+  });
+  const rows = heroRows().map(row => row.source_key === 'home-hero-gta6' ? Object.assign({}, row, { place_bell: true }) : row);
   const slides = [
-    { path: '/uploads/second.png', caption: 'Second', link: 'https://example.com/deal' },
+    { path: '/uploads/gta.png', caption: 'GTA VI', link: '/browse' },
+    { path: '/uploads/cod.png', caption: 'Call of Duty MW4', link: '/game/call-of-duty-modern-warfare-4' },
     { path: '', caption: 'Skip me', link: '/browse' },
     { path: 'not-an-image', caption: 'Skip me too', link: '/browse' },
-    { path: '/uploads/plain.png', caption: '', link: '' },
-    { path: '/uploads/bad-link.png', caption: 'Nope', link: 'javascript:alert(1)' }
+    { path: '/uploads/plus.png', caption: 'PS Plus', link: '/ps-plus' },
+    { path: '/uploads/free.png', caption: 'Play free', link: 'javascript:alert(1)' }
   ];
-  const feed = announcements.present({ entries: heroRows(), now: NOW, catalog, heroSlides: slides });
-  assert.deepStrictEqual(feed.banner.map(s => s.sourceKey || s.image), [
-    'home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h',
-    '/uploads/second.png', '/uploads/plain.png', '/uploads/bad-link.png'
+  const feed = announcements.present({ entries: rows.concat([holiday]), now: NOW, catalog, heroSlides: slides });
+  assert.strictEqual(feed.banner.length, 5);
+  assert.deepStrictEqual(feed.banner.map(s => s.variant === 'poster' ? s.image : s.title), [
+    '/uploads/gta.png', '/uploads/cod.png', '/uploads/plus.png', '/uploads/free.png', 'December Holiday Promo'
   ]);
-  const second = feed.banner[4];
-  assert.strictEqual(second.variant, 'poster');
-  assert.strictEqual(second.caption, 'Second');
-  assert.strictEqual(second.link, 'https://example.com/deal');
-  assert.strictEqual(second.external, true);
-  assert.strictEqual(second.audience, 'all');
-  assert.strictEqual(second.device, 'all');
-  assert.strictEqual(feed.banner[5].caption, '');
-  assert.strictEqual(feed.banner[5].link, '');
-  assert.strictEqual(feed.banner[6].link, '', 'an unsafe link is not clickable');
+  assert.ok(feed.banner.slice(0, 4).every(s => s.variant === 'poster'));
+  assert.ok(!feed.banner.some(s => /^home-hero-/.test(s.sourceKey || '')));
+  assert.strictEqual(feed.banner[0].caption, 'GTA VI');
+  assert.strictEqual(feed.banner[0].link, '/browse');
+  assert.strictEqual(feed.banner[3].link, '', 'an unsafe link is not clickable');
+  assert.strictEqual(feed.banner[4].buttonUrl, '/promos');
   assert.ok(!feed.bar.some(s => s.variant === 'poster'));
   assert.ok(!feed.bell.some(s => s.variant === 'poster'));
+  assert.ok(feed.bell.some(s => s.sourceKey === 'home-hero-gta6'), 'the bell still lists the built-in GTA note');
+});
+
+ok('with no usable poster the built-in hero slides stay in their current order', () => {
+  const catalog = { games: heroGames(), psplusPrices: { nt_price_7d: 349, tr_price_7d: 399 }, summaries: {} };
+  const holiday = entry({
+    id: 9, title: 'December Holiday Promo', text: 'A gift for the holidays.', place_banner: true, priority: 9, sort: 0
+  });
+  const builtin = ['home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h'];
   const none = announcements.present({ entries: heroRows(), now: NOW, catalog });
   assert.strictEqual(none.banner.length, 4);
-  assert.deepStrictEqual(none.banner.map(s => s.sourceKey), ['home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h']);
+  assert.deepStrictEqual(none.banner.map(s => s.sourceKey), builtin);
   const empty = announcements.present({ entries: heroRows(), now: NOW, catalog, heroSlides: [] });
-  assert.strictEqual(empty.banner.length, 4);
+  assert.deepStrictEqual(empty.banner.map(s => s.sourceKey), builtin);
+  const blanks = announcements.present({
+    entries: heroRows(), now: NOW, catalog,
+    heroSlides: [{ path: '', caption: 'Skip me' }, { path: 'not-an-image', caption: 'Skip me too' }]
+  });
+  assert.deepStrictEqual(blanks.banner.map(s => s.sourceKey), builtin);
+  const withNote = announcements.present({ entries: heroRows().concat([holiday]), now: NOW, catalog });
+  assert.deepStrictEqual(withNote.banner.map(s => s.sourceKey || s.title), ['December Holiday Promo'].concat(builtin));
 });
 
 ok('reordering hero slides keeps each caption and link, and rejects a different set', () => {
