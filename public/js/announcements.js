@@ -31,7 +31,16 @@
     slides[first].removeAttribute('aria-hidden');
     if (dots[first]) dots[first].classList.add('on');
     for (var d = 0; d < dots.length; d++) if (d !== first) dots[d].classList.remove('on');
+    syncPosterFit(root);
   }
+  // Poster slides size the hero to the first picture. An announcement slide
+  // (text and art in the fixed hero box) drops that class so it keeps its height.
+  function syncPosterFit(root) {
+    if (!root || !root.hasAttribute('data-poster-fit')) return;
+    var active = root.querySelector('.ann-banner-slide.on');
+    root.classList.toggle('ann-fit-poster', !!(active && active.classList.contains('ann-var-poster')));
+  }
+
   window.phAnnPick = pick;
 
   // Gold sweep on the homepage hero only. The outgoing slide stays put and
@@ -101,6 +110,7 @@
       if (region) region.textContent = chosen.getAttribute('aria-label') || '';
     }
     if (!chosen) pick(root, selector);
+    else syncPosterFit(root);
     if (typeof root._annAfterShow === 'function') root._annAfterShow();
   }
 

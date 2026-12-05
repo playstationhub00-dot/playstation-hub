@@ -272,6 +272,44 @@ ok('hero slide seeding is idempotent and does not touch a row that already has t
   assert.strictEqual(dropped.announcements.length, 0);
 });
 
+ok('a poster records the upload’s pixel size and ignores a missing file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poster-size-'));
+  const prev = process.env.DATA_DIR;
+  process.env.DATA_DIR = dir;
+  fs.mkdirSync(path.join(dir, 'uploads'));
+  const zlib = require('zlib');
+  function png(w, h) {
+    const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    function chunk(type, data) {
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(data.length, 0);
+      const body = Buffer.concat([Buffer.from(type), data]);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(zlib.crc32(body) >>> 0, 0);
+      return Buffer.concat([len, body, crc]);
+    }
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+    const row = Buffer.alloc(1 + w * 3);
+    const raw = Buffer.concat(Array.from({ length: h }, () => row));
+    const idat = zlib.deflateSync(raw);
+    return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
+  }
+  fs.writeFileSync(path.join(dir, 'uploads', 'wide.png'), png(30, 10));
+  const feed = announcements.present({ heroSlides: [{ path: '/uploads/wide.png', caption: 'Wide', link: '' }], entries: [], now: NOW });
+  assert.strictEqual(feed.banner[0].width, 30);
+  assert.strictEqual(feed.banner[0].height, 10);
+  const missing = announcements.present({ heroSlides: [{ path: '/uploads/nope.png', caption: '', link: '' }], entries: [], now: NOW });
+  assert.strictEqual(missing.banner[0].width, 0);
+  assert.strictEqual(missing.banner[0].height, 0);
+  if (prev == null) delete process.env.DATA_DIR;
+  else process.env.DATA_DIR = prev;
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 ok('posters replace every built-in hero slide and play before announcements', () => {
   const catalog = { games: heroGames(), psplusPrices: { nt_price_7d: 349, tr_price_7d: 399 }, summaries: {} };
   const holiday = entry({
@@ -386,7 +424,8 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   assert.ok(css.includes('width: 24px') && css.includes('height: 444px') && css.includes('height: 694px'));
   assert.ok(/\.ann-banner-dots \{\s*left: 50%/.test(css), 'phone dots are centered');
   assert.ok(css.includes('bottom: 88px'), 'a phone caption sits above the centered dots');
-  assert.ok(css.includes('.ann-banner-poster img') && css.includes('object-fit: cover'), 'a poster fills the hero without stretching');
+  assert.ok(css.includes('ann-fit-poster') && css.includes('.ann-poster-main'), 'a poster sizes the hero to the picture');
+  assert.ok(/\.ann-poster-main \{[^}]*object-fit: contain/.test(css), 'a poster is shown whole, not cropped');
 });
 
 console.log('\nmigration');
