@@ -395,8 +395,8 @@ async function ok(desc, fn) { await fn(); passed++; console.log('  ok - ' + desc
       assert.deepStrictEqual(availability(), before);
       const soonPageAfter = await upcomingHtml();
       const soonAfter = trophyCard(soonPageAfter);
-      assert.ok(soonAfter.includes('Available'), soonAfter);
-      assert.ok(!/slots? left/.test(soonAfter), soonAfter);
+      assert.ok(soonAfter.includes('>Last slot<'), soonAfter);
+      assert.ok(!soonAfter.includes('>Full<'), soonAfter);
       assert.ok(soonPageAfter.includes('const TR_SLOTS   = 1;'));
       const releasedPage = await call('GET', '/game/zzyzx-released');
       assert.strictEqual(releasedPage.status, 200, releasedPage.body.slice(0, 200));

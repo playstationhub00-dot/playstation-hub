@@ -1320,10 +1320,6 @@ function loyaltySnapshot() {
 // ── Accounts (per-account slot inventory) ──────────────────────────────────
 const ACCOUNT_SLOT_TYPES = ['trophy', 'non_trophy', 'ps4_primary'];
 const ACCOUNT_STATUSES = ['open', 'rented', 'buyed', 'na', 'maintenance'];
-// Slot states that can still be sold as permanent access. 'rented' stays sellable
-// on purpose: that rental ends on a known date, so access can be handed over
-// afterward. 'buyed' / 'na' / 'maintenance' mean the slot is genuinely gone.
-const SELLABLE_SLOT_STATUSES = ['open', 'rented'];
 function blankSlot(enabled) {
   return { enabled: enabled !== false, status: 'open', renter_id: null, renter_name: '', start: '', end: '' };
 }
@@ -1410,19 +1406,10 @@ function getMonthLog(key) {
 function gameAccountSummary(gameId) {
   const gid = parseInt(gameId);
   const summary = {};
-  ACCOUNT_SLOT_TYPES.forEach(t => { summary[t] = { available: 0, total: 0, sellable: 0, next_end: null }; });
+  ACCOUNT_SLOT_TYPES.forEach(t => { summary[t] = computeAvailability.blankSeatBucket(); });
   getAccounts().forEach(acc => {
     if (!acc.game_ids.includes(gid)) return;
-    ACCOUNT_SLOT_TYPES.forEach(t => {
-      const s = acc.slots[t];
-      if (!s || !s.enabled) return;
-      summary[t].total++;
-      if (SELLABLE_SLOT_STATUSES.includes(s.status)) summary[t].sellable++;
-      if (s.status === 'open') summary[t].available++;
-      else if (s.status === 'rented' && s.end) {
-        if (!summary[t].next_end || s.end < summary[t].next_end) summary[t].next_end = s.end;
-      }
-    });
+    ACCOUNT_SLOT_TYPES.forEach(t => computeAvailability.tallySeat(summary[t], acc.slots[t]));
   });
   return summary;
 }
@@ -1432,23 +1419,14 @@ function buildAccountSummaryMap() {
   const map = {};
   function blankSummary() {
     const s = {};
-    ACCOUNT_SLOT_TYPES.forEach(t => { s[t] = { available: 0, total: 0, sellable: 0, next_end: null }; });
+    ACCOUNT_SLOT_TYPES.forEach(t => { s[t] = computeAvailability.blankSeatBucket(); });
     return s;
   }
   getAccounts().forEach(acc => {
     acc.game_ids.forEach(gid => {
       if (!map[gid]) map[gid] = blankSummary();
       const summary = map[gid];
-      ACCOUNT_SLOT_TYPES.forEach(t => {
-        const s = acc.slots[t];
-        if (!s || !s.enabled) return;
-        summary[t].total++;
-        if (SELLABLE_SLOT_STATUSES.includes(s.status)) summary[t].sellable++;
-        if (s.status === 'open') summary[t].available++;
-        else if (s.status === 'rented' && s.end) {
-          if (!summary[t].next_end || s.end < summary[t].next_end) summary[t].next_end = s.end;
-        }
-      });
+      ACCOUNT_SLOT_TYPES.forEach(t => computeAvailability.tallySeat(summary[t], acc.slots[t]));
     });
   });
   return map;
@@ -2108,8 +2086,9 @@ app.get('/how-to-sign-in', (req, res) => {
 });
 
 // PS Plus Deluxe public page
-app.get('/ps-plus', (req, res) => {
+app.get('/ps-plus', asyncRoute(async (req, res) => {
   const entries = getPsplus();
+  const holdMap = await loadHoldMap();
   // Group by year then sort months within each year
   const byYear = {};
   entries.forEach(e => {
@@ -2123,9 +2102,10 @@ app.get('/ps-plus', (req, res) => {
   // computeAvailability). The hand-typed non_trophy_slots on the game row
   // used to say 14 here while the rent page, which counts real accounts,
   // said 4.
-  const live = psplusLiveSlots();
+  const live = psplusLiveSlots(holdMap);
   const psplusGame = live.game;
   const slots = live.slots;
+  const nextDays = live.nextDays;
   const psplusSlug = psplusGame ? gameSlug(psplusGame.title) : null;
   // All Games tab: every PS Plus Deluxe game with the owner's monthly games
   // folded in (lib/psplus-catalog-view.js). Opens on that tab unless ?tab=
@@ -2142,22 +2122,24 @@ app.get('/ps-plus', (req, res) => {
     return n > 0 && (min == null || n < min) ? n : min;
   }, null);
   // PS Plus has one real catalog entry behind it, so a review naming it floats.
-  res.render('ps-plus', Object.assign({ byYear, years, popular, prices: getPsplusPrices(), slots, catalog, activeTab, fromWeekly, singleWeekly, thisMonth, psplusGameId: psplusGame ? psplusGame.id : null, psplusSlug, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings() },
+  res.render('ps-plus', Object.assign({ byYear, years, popular, prices: getPsplusPrices(), slots, catalog, activeTab, fromWeekly, nextDays, singleWeekly, thisMonth, psplusGameId: psplusGame ? psplusGame.id : null, psplusSlug, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings() },
     reviewBlockLocals(psplusGame ? psplusGame.title : '')));
-});
+}));
 
 // Hero (/ps-plus) and the rent page (/ps-plus/rent) must count the same
 // Deluxe row the same way a game page counts slots. Prefer the Deluxe title
 // when several rows mention PS Plus, then fall back to the hand-typed
 // psplus_slots object only when there is no game row at all.
-function psplusLiveSlots() {
+function psplusLiveSlots(holdMap) {
   const games = getGames().filter(g => {
     const t = String(g.title || '').toLowerCase();
     return t.includes('ps plus') || t.includes('playstation plus');
   });
   const game = games.find(g => String(g.title || '').toLowerCase().includes('deluxe')) || games[0] || null;
   if (!game) return { game: null, slots: getPsplusSlots(), nextDays: { tr: null, nt: null, ps4: null } };
-  const a = computeAvailability(game, gameAccountSummary(game.id));
+  // Orders for this product are stored as game_id "psplus", not the catalogue id.
+  const holds = computeAvailability.holdsFor(holdMap, game.id, ['psplus']);
+  const a = computeAvailability.withHolds(game, gameAccountSummary(game.id), {}, holds);
   return {
     game,
     slots: { nt_slots: a.ntSlots, tr_slots: a.trSlots, ps4_slots: a.ps4Slots },
@@ -2167,7 +2149,7 @@ function psplusLiveSlots() {
 
 app.get('/ps-plus/rent', async (req, res) => {
   const prices = getPsplusPrices();
-  const live = psplusLiveSlots();
+  const live = psplusLiveSlots(await loadHoldMap());
   const psplusGame = live.game;
   const slots = live.slots;
   const nextDays = live.nextDays;
@@ -2628,6 +2610,17 @@ function resolveUpcomingSlots(game) {
   });
 }
 
+// The Coming soon page already subtracts a live checkout hold from the count
+// resolveUpcomingSlots returns. Cards that show Full must use the same number.
+function presentUpcoming(game, holdMap) {
+  const resolved = resolveUpcomingSlots(game);
+  const h = computeAvailability.holdsFor(holdMap, resolved.id);
+  return Object.assign({}, resolved, {
+    non_trophy_slots: Math.max(0, (resolved.non_trophy_slots || 0) - (h.nt || 0)),
+    trophy_slots: Math.max(0, (resolved.trophy_slots || 0) - (h.tr || 0))
+  });
+}
+
 // Repeats an existing list — never invents new items — up to a floor of
 // `min` cards, for the two homepage rows that auto-loop. Below that floor two
 // things go wrong: the row may not even overflow the viewport, so
@@ -2658,9 +2651,10 @@ function sortUpcoming(list) {
   });
 }
 
-app.get('/', (req, res) => {
+app.get('/', asyncRoute(async (req, res) => {
+  const holdMap = await loadHoldMap();
   const all = getGames().map(resolveGamePrices).map(resolveSlotDays).sort((a, b) => a.title.localeCompare(b.title));
-  const upcoming = sortUpcoming(getUpcoming()).map(resolveUpcomingSlots);
+  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
   const psplusPopular = [...getPsplusPopular()].sort((a, b) => (a.rank || 999) - (b.rank || 999)).slice(0, 10);
   const psplusPrices = getPsplusPrices();
   const homePsplusGame = getGames().find(g => g.title.toLowerCase().includes('ps plus') || g.title.toLowerCase().includes('playstation plus'));
@@ -2777,9 +2771,9 @@ app.get('/', (req, res) => {
     bands: getBrowseBands(),
     hasPs4: all.some(g => g.platform === 'PS4' || g.platform === 'PS4/PS5')
   };
-  res.render('index', Object.assign({ home, featured, specialDeals, games: all, upcoming: upcomingForLoop, psplusPopular, psplusPrices, psplusSlug: homePsplusSlug, psplusLogo: homePsplusGame ? homePsplusGame.cover_image || null : null, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: s, promo: s.promo, priceCategories: getPriceCategories(), accountSummaryMap: buildAccountSummaryMap(), activeRenters, gamesPurchased, newReleases, payViaGateway: !!process.env.PAYMONGO_SECRET_KEY },
+  res.render('index', Object.assign({ home, featured, specialDeals, games: all, upcoming: upcomingForLoop, psplusPopular, psplusPrices, psplusSlug: homePsplusSlug, psplusLogo: homePsplusGame ? homePsplusGame.cover_image || null : null, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: s, promo: s.promo, priceCategories: getPriceCategories(), accountSummaryMap: buildAccountSummaryMap(), slotHoldMap: holdMap, activeRenters, gamesPurchased, newReleases, payViaGateway: !!process.env.PAYMONGO_SECRET_KEY },
     homeReviews));
-});
+}));
 
 // Shared by /buy (summary cards) and /bundle/:slug (full page) so both compute
 // game lists and prices the same way. Some accounts (e.g. "PS HUB Main
@@ -3037,8 +3031,9 @@ app.get('/bundle/:slug', (req, res) => {
 // See docs/superpowers/specs/2026-10-11-browse-catalog-tabs-design.md.
 // rank: the game's place in the Most rented order (null when never rented);
 // todayIso: today's date, for "released" (the homepage New releases rule).
-function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso) {
-  const a = computeAvailability(g, accountSummaryMap[g.id]);
+function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso, holdMap) {
+  const holds = computeAvailability.holdsFor(holdMap, g.id, seo.isPsplusDeluxeTitle(g.title) ? ['psplus'] : []);
+  const a = computeAvailability.withHolds(g, accountSummaryMap[g.id], { nt: g.nt_days_left, tr: g.tr_days_left, ps4: g.ps4_days_left }, holds);
   const bundle = resolveBundleInfo(g);
   const cat = g.price_category_id ? getPriceCategory(g.price_category_id) : null;
   // The card's "from ₱X" (views/partials/game-card.ejs): the cheapest final price
@@ -3064,15 +3059,14 @@ function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso) {
     href: seo.rentPath(g.title),
     rows: (function () {
       const pay = (base, days) => (base > 0 ? gameDiscount.applyPct(base, gameDiscount.discountPct(g, days, promo)) : null);
-      const word = n => n > 1 ? 'Available' : n === 1 ? 'Last slot' : 'Full';
       const rows = [];
-      if (a.hasTrophy) rows.push({ label: 'Trophy', week: pay(g.tr_price_7d, 7), month: pay(g.tr_price_30d, 30), status: word(a.trSlots) });
-      rows.push({ label: 'Non-Trophy', week: pay(g.nt_price_7d, 7), month: pay(g.nt_price_30d, 30), status: word(a.ntSlots) });
+      if (a.hasTrophy) rows.push({ label: 'Trophy', week: pay(g.tr_price_7d, 7), month: pay(g.tr_price_30d, 30), status: a.trStatus.text });
+      rows.push({ label: 'Non-Trophy', week: pay(g.nt_price_7d, 7), month: pay(g.nt_price_30d, 30), status: a.ntStatus.text });
       if (a.showPs4) rows.push({
         label: 'PS4 Primary',
         week: pay(g.tr_price_7d || g.nt_price_7d, 7),
         month: pay(g.tr_price_30d || g.nt_price_30d, 30),
-        status: word(a.ps4Slots)
+        status: a.ps4Status.text
       });
       return rows;
     })(),
@@ -3102,7 +3096,7 @@ function psplusFromWeekly() {
 // Browse's PS Plus Deluxe tab: the games the /ps-plus page lists, whether the
 // PS Plus Deluxe account has a slot free, and its rent page. A catalogue that
 // has not loaded simply gives no PS Plus games.
-function browsePsplusData(accountSummaryMap) {
+function browsePsplusData(accountSummaryMap, holdMap) {
   let items = [];
   try {
     const catalog = psplusCatalogView.buildPublicCatalog({
@@ -3118,7 +3112,8 @@ function browsePsplusData(accountSummaryMap) {
   const psGame = getGames().find(g => /ps plus deluxe|playstation plus deluxe/i.test(g.title));
   let avail, availPs4;
   if (psGame) {
-    const a = computeAvailability(psGame, accountSummaryMap[psGame.id]);
+    const holds = computeAvailability.holdsFor(holdMap, psGame.id, ['psplus']);
+    const a = computeAvailability.withHolds(psGame, accountSummaryMap[psGame.id], {}, holds);
     avail = !!(a.trAvail || a.ntAvail || (a.showPs4 && a.ps4Avail));
     availPs4 = !!(a.showPs4 && a.ps4Avail);
   } else {
@@ -3142,12 +3137,13 @@ async function computeStorefront() {
   const settings = getSiteSettings();
   const promo = settings.promo;
   const accountSummaryMap = buildAccountSummaryMap();
+  const holdMap = await loadHoldMap();
   const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays);
   const customers = getCustomers();
   const priceCategories = getPriceCategories();
   const ranks = new Map(homeView.rentalRanking(allGames, customers, now).map((g, i) => [Number(g.id), i + 1]));
   const todayIso = now.toISOString().slice(0, 10);
-  const facts = allGames.map(g => browseGameFacts(g, accountSummaryMap, promo, ranks.get(Number(g.id)), todayIso));
+  const facts = allGames.map(g => browseGameFacts(g, accountSummaryMap, promo, ranks.get(Number(g.id)), todayIso, holdMap));
   const byId = {};
   allGames.forEach(g => { byId[g.id] = g; });
   let orderRows = [];
@@ -3185,7 +3181,7 @@ async function computeStorefront() {
     };
   });
   let psplusCount = 0;
-  try { psplusCount = browsePsplusData(accountSummaryMap).items.length; }
+  try { psplusCount = browsePsplusData(accountSummaryMap, holdMap).items.length; }
   catch (e) { psplusCount = 0; }
   const menu = navMenuLib.build({
     games: facts,
@@ -3217,6 +3213,7 @@ app.get('/trending', asyncRoute(async (req, res) => {
     games: snap.trend.games,
     fallback: snap.trend.fallback,
     accountSummaryMap: buildAccountSummaryMap(),
+    slotHoldMap: await loadHoldMap(),
     promo: settings.promo,
     announcement: getAnnouncement(),
     announcements: getAnnouncements(),
@@ -3224,14 +3221,15 @@ app.get('/trending', asyncRoute(async (req, res) => {
   });
 }));
 
-app.get('/collections', (req, res) => {
+app.get('/collections', asyncRoute(async (req, res) => {
   const settings = getSiteSettings();
   const promo = settings.promo;
+  const holdMap = await loadHoldMap();
   const accountSummaryMap = buildAccountSummaryMap();
   const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays);
   const bundles = allGames.filter(g => g.is_bundle);
   const buyGames = allGames.filter(g => (g.buy_nt_price || 0) > 0 || (g.buy_tr_price || 0) > 0);
-  const upcoming = sortUpcoming(getUpcoming()).map(resolveUpcomingSlots);
+  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
   let psplusCount = 0;
   try { psplusCount = browsePsplusData(accountSummaryMap).items.length; }
   catch (e) { psplusCount = 0; }
@@ -3244,24 +3242,26 @@ app.get('/collections', (req, res) => {
     soonCount: upcoming.length,
     psplusCount,
     accountSummaryMap,
+    slotHoldMap: holdMap,
     promo,
     announcement: getAnnouncement(),
     announcements: getAnnouncements(),
     settings
   });
-});
+}));
 
-app.get('/browse', (req, res) => {
+app.get('/browse', asyncRoute(async (req, res) => {
   const browseSettings = getSiteSettings();
   const promo = browseSettings.promo;
+  const holdMap = await loadHoldMap();
   const accountSummaryMap = buildAccountSummaryMap();
   const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays)
     .sort((a, b) => a.title.localeCompare(b.title));
   const priceCategories = getPriceCategories();
   const ranks = new Map(homeView.rentalRanking(allGames, getCustomers(), new Date()).map((g, i) => [Number(g.id), i + 1]));
   const todayIso = new Date().toISOString().slice(0, 10);
-  const facts = allGames.map(g => browseGameFacts(g, accountSummaryMap, promo, ranks.get(Number(g.id)), todayIso));
-  const upcoming = sortUpcoming(getUpcoming()).map(resolveUpcomingSlots);
+  const facts = allGames.map(g => browseGameFacts(g, accountSummaryMap, promo, ranks.get(Number(g.id)), todayIso, holdMap));
+  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
   const soon = upcoming.map((u, i) => {
     const money = n => { const v = Number(n); return v > 0 ? v : null; };
     const ntW = money(u.nt_price_7d), ntM = money(u.nt_price_30d);
@@ -3294,7 +3294,7 @@ app.get('/browse', (req, res) => {
       rows
     };
   });
-  const ps = browsePsplusData(accountSummaryMap);
+  const ps = browsePsplusData(accountSummaryMap, holdMap);
   // The amount a customer pays now for PS Plus Deluxe, Non-Trophy. Same quote
   // the rent page's Weekly and Monthly buttons use, so a promo or sale shows
   // up here without a second price.
@@ -3344,9 +3344,9 @@ app.get('/browse', (req, res) => {
     catalogHtml: view.catalog.length ? browseCore.catalogSectionHtml(view.catalog, psplusNt, browseCore.CATALOG_PREVIEW) : '',
     browseData: { games: facts, soon, psplus: ps.items, ctx, state, psplusFrom: ps.from, psplusNt },
     announcement: getAnnouncement(), announcements: getAnnouncements(),
-    settings: browseSettings, promo, accountSummaryMap
+    settings: browseSettings, promo, accountSummaryMap, slotHoldMap: holdMap
   });
-});
+}));
 
 // ── Game Detail Page ──────────────────────────────────────────────────────────
 function renderNotFound(res) {
@@ -6437,9 +6437,10 @@ app.post('/api/track/search-miss', (req, res) => {
 // Open slots across a game's account types. `g` must already be run through
 // resolveGamePrices and resolveSlotDays. Used by the search index and the admin
 // dashboard's "Most asked-about games".
-function slotsFreeFor(g, accountSummaryMap) {
-  const avail = computeAvailability(g, accountSummaryMap[g.id], { nt: g.nt_days_left, tr: g.tr_days_left, ps4: g.ps4_days_left });
-  return avail.ntSlots + avail.trSlots + (avail.showPs4 ? avail.ps4Slots : 0);
+function slotsFreeFor(g, accountSummaryMap, holdMap) {
+  const holds = computeAvailability.holdsFor(holdMap, g.id, seo.isPsplusDeluxeTitle(g.title) ? ['psplus'] : []);
+  const avail = computeAvailability.withHolds(g, accountSummaryMap[g.id], { nt: g.nt_days_left, tr: g.tr_days_left, ps4: g.ps4_days_left }, holds);
+  return avail.totalSlots;
 }
 
 app.get('/search', (req, res) => {
@@ -6455,8 +6456,9 @@ app.get('/search', (req, res) => {
 
 app.get('/api/search-index', async (req, res) => {
   const accountSummaryMap = buildAccountSummaryMap();
+  const holdMap = await loadHoldMap();
   const available = getGames().map(resolveGamePrices).map(resolveSlotDays).map(g => {
-    const slots = slotsFreeFor(g, accountSummaryMap);
+    const slots = slotsFreeFor(g, accountSummaryMap, holdMap);
     const prices = [g.nt_price_7d, g.nt_price_30d, g.tr_price_7d, g.tr_price_30d].filter(p => p > 0);
     const buyPrices = [g.buy_nt_price, g.buy_tr_price].filter(p => p > 0);
     // A bundle account carries the titles it contains as hidden search keywords, so
@@ -6571,6 +6573,7 @@ app.get('/game/:slug', async (req, res) => {
   // aggregate counts the whole pool on purpose — it describes the business, so
   // the same figure is true on every game page.
   const promoNow = promoContext();
+  const holdMap = await loadHoldMap();
   res.render('game-detail', Object.assign({
     game: resolved,
     psnView: gamePsnView.buildGamePsnView(resolved),
@@ -6582,8 +6585,8 @@ app.get('/game/:slug', async (req, res) => {
     order_error: req.query.order_error || null,
     voucher_error: req.query.voucher || '',
     voucherHint: vouchers.hintFor(promoNow.live),
-    related: similarCatalog(resolved, { excludeCatalogId: game.id }),
-    slotHolds: await slotHoldsFor(game.id),
+    related: similarCatalog(resolved, { excludeCatalogId: game.id, holdMap }),
+    slotHolds: computeAvailability.holdsFor(holdMap, game.id),
     checkoutMethods: checkoutPayments.publicMethods(gdSettings),
     queues
   }, reviewBlockLocals(game.title)));
@@ -6602,6 +6605,18 @@ async function slotHoldsFor(gameId) {
   }
 }
 
+// Checkout holds for every game, one query. Cards, browse facts, and the
+// details panel all read this map through availability.holdsFor / withHolds.
+async function loadHoldMap() {
+  try {
+    const rows = await orders.listByStates(['awaiting_payment', 'verifying_payment']);
+    return holdsLib.countMap(rows, new Date());
+  } catch (e) {
+    console.error('[slot holds]', e.message);
+    return {};
+  }
+}
+
 function similarCatalog(game, opts) {
   opts = opts || {};
   const genreKey = String((game && game.genre) || '').split('/')[0].trim().toLowerCase();
@@ -6616,7 +6631,8 @@ function similarCatalog(game, opts) {
     .slice(0, 6)
     .map(({ g }) => {
       const row = resolveGamePrices(g);
-      const avail = computeAvailability(row, summaryMap[g.id]);
+      const holds = computeAvailability.holdsFor(opts.holdMap, g.id);
+      const avail = computeAvailability.withHolds(row, summaryMap[g.id], {}, holds);
       return {
         title: g.title,
         href: '/game/' + gameSlug(g.title),
@@ -7781,10 +7797,8 @@ app.get('/upcoming/:slug', asyncRoute(async (req, res) => {
     return res.redirect(301, '/upcoming/' + canonical + (q === -1 ? '' : req.originalUrl.slice(q)));
   }
 
-  const resolvedGame = resolveUpcomingSlots(game);
-  const soonHolds = await slotHoldsFor(resolvedGame.id);
-  resolvedGame.non_trophy_slots = Math.max(0, (resolvedGame.non_trophy_slots || 0) - soonHolds.nt);
-  resolvedGame.trophy_slots = Math.max(0, (resolvedGame.trophy_slots || 0) - soonHolds.tr);
+  const holdMap = await loadHoldMap();
+  const resolvedGame = presentUpcoming(game, holdMap);
   // Same queue the released game page numbers. A full Coming Soon type joins
   // this list, so "You'd be #N" matches the admin panel for this game id.
   let queues = { nt: [], tr: [], ps4: [] };
@@ -7797,7 +7811,7 @@ app.get('/upcoming/:slug', asyncRoute(async (req, res) => {
   // by sortForGame() the same way. It never surfaces as "reviews of this game";
   // it's the trust signal for the business, which is exactly what a customer
   // deciding whether to reserve an unreleased game needs to see.
-  res.render('upcoming-detail', Object.assign({ game: resolvedGame, psnView: gamePsnView.buildGamePsnView(resolvedGame), announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), order_error: req.query.order_error || null, queues, related: similarCatalog(resolvedGame), checkoutMethods: checkoutPayments.publicMethods(getSiteSettings()) },
+  res.render('upcoming-detail', Object.assign({ game: resolvedGame, psnView: gamePsnView.buildGamePsnView(resolvedGame), announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), order_error: req.query.order_error || null, queues, related: similarCatalog(resolvedGame, { holdMap }), checkoutMethods: checkoutPayments.publicMethods(getSiteSettings()) },
     reviewBlockLocals(resolvedGame.title)));
 }));
 

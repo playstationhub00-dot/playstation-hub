@@ -1474,6 +1474,7 @@ body.gp-redesign.hub #typeOptions .gd-wait {
   white-space: nowrap;
 }
 body.gp-redesign.hub #typeOptions .gd-wait.is-now { background: #14532d; color: #bbf7d0; }
+body.gp-redesign.hub #typeOptions .gd-wait.is-last { background: #3f1218; color: #fecaca; }
 body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait {
   background: #1a1200;
   color: #F5B800;
@@ -1481,6 +1482,10 @@ body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait {
 body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait.is-now {
   background: #052e16;
   color: #86efac;
+}
+body.gp-redesign.hub #typeOptions .gd-type-pill.gd-type-selected .gd-wait.is-last {
+  background: #3f1218;
+  color: #fecaca;
 }
 body.gp-redesign.hub #durationGrid .gd-dur-btn { justify-content: center; }
 body.gp-redesign.hub #typeOptions .gd-type-name,

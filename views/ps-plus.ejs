@@ -57,6 +57,10 @@
       const ntS = (slots||{}).nt_slots || 0;
       const trS = (slots||{}).tr_slots || 0;
       const ps4S = (slots||{}).ps4_slots || 0;
+      const psDays = (typeof nextDays !== 'undefined' && nextDays) ? nextDays : {};
+      const ntSt = computeAvailability.typeStatus(ntS, psDays.nt);
+      const trSt = computeAvailability.typeStatus(trS, psDays.tr);
+      const ps4St = computeAvailability.typeStatus(ps4S, psDays.ps4);
     %>
     <div style="background:#111;border:1px solid #222;border-radius:14px;padding:1rem 1.25rem;margin-bottom:3rem;display:inline-block;min-width:260px;">
       <div style="font-size:0.7rem;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:0.6rem;">PS4/PS5 &nbsp;·&nbsp; PS Plus Deluxe</div>
@@ -64,26 +68,26 @@
       <div style="display:flex;flex-direction:column;gap:0.35rem;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;font-size:0.8rem;">
           <span style="color:#aaa;font-weight:600;">🎮 Non-Trophy</span>
-          <% if (ntS > 0) { %>
-            <span style="color:#22c55e;font-weight:700;">● Available (<%= ntS %>)</span>
+          <% if (!ntSt.full) { %>
+            <span style="color:<%= ntSt.key === 'last' ? '#ef4444' : '#22c55e' %>;font-weight:700;">● <%= ntSt.text %></span>
           <% } else { %>
-            <span style="color:#ef4444;font-weight:600;">● Not Available</span>
+            <span style="color:#ef4444;font-weight:600;">● Full<% if (ntSt.waitText) { %> · <%= ntSt.waitText %><% } %></span>
           <% } %>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;font-size:0.8rem;">
           <span style="color:#aaa;font-weight:600;">🏆 Trophy Account</span>
-          <% if (trS > 0) { %>
-            <span style="color:#ffc400;font-weight:700;">● Available (<%= trS %>)</span>
+          <% if (!trSt.full) { %>
+            <span style="color:<%= trSt.key === 'last' ? '#ef4444' : '#ffc400' %>;font-weight:700;">● <%= trSt.text %></span>
           <% } else { %>
-            <span style="color:#ef4444;font-weight:600;">● Not Available</span>
+            <span style="color:#ef4444;font-weight:600;">● Full<% if (trSt.waitText) { %> · <%= trSt.waitText %><% } %></span>
           <% } %>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1.5rem;font-size:0.8rem;">
           <span style="color:#aaa;font-weight:600;">🕹️ PS4 Primary</span>
-          <% if (ps4S > 0) { %>
-            <span style="color:#60a5fa;font-weight:700;">● Available (<%= ps4S %>)</span>
+          <% if (!ps4St.full) { %>
+            <span style="color:<%= ps4St.key === 'last' ? '#ef4444' : '#60a5fa' %>;font-weight:700;">● <%= ps4St.text %></span>
           <% } else { %>
-            <span style="color:#ef4444;font-weight:600;">● Not Available</span>
+            <span style="color:#ef4444;font-weight:600;">● Full<% if (ps4St.waitText) { %> · <%= ps4St.waitText %><% } %></span>
           <% } %>
         </div>
       </div>

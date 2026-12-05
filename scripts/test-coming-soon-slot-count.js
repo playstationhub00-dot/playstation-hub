@@ -185,9 +185,8 @@ async function main() {
     const released = await get('/game/zzyzx-released');
     assert.strictEqual(released.status, 200, released.body.slice(0, 200));
     const tr = typeCard(released.body, 'label-tr');
-    assert.ok(tr.includes('>Available<'), tr);
-    assert.ok(!tr.includes('left<'), tr);
-    assert.ok(tr.includes('Available'), tr);
+    assert.ok(tr.includes('>Last slot<'), tr);
+    assert.ok(!tr.includes('>Full<'), tr);
   });
 
   await okAsync('a rented or bought account row with no customer is not left on sale', async () => {
@@ -202,8 +201,8 @@ async function main() {
     const held = await get('/upcoming/zzyzx-held-open-3');
     assert.strictEqual(held.status, 200, held.body.slice(0, 200));
     const tr = typeCard(held.body, 'typeCard-tr');
-    assert.ok(tr.includes('>Available<'), tr);
-    assert.ok(!/slots? left/.test(tr), tr);
+    assert.ok(tr.includes('>Last slot<'), tr);
+    assert.ok(!tr.includes('>Full<'), tr);
     assert.ok(held.body.includes('const TR_SLOTS   = 1;'));
   });
 
