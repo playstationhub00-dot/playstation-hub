@@ -265,6 +265,7 @@ body.bf-lock { overflow: hidden; }
 .qv-st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: block; }
 .qv-st-ok { color: #3dce7a; background: rgba(61, 206, 122, 0.14); }
 .qv-st-last { color: #fff; background: #dc2626; }
+.qv-st-hold { color: #111; background: #F5B800; }
 .qv-st-full { color: #9a9a9a; background: #222; }
 .qv-actions {
   display: grid;

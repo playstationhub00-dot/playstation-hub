@@ -136,8 +136,8 @@ async function main() {
       assert.ok(!homeCard.includes('₱'), 'homepage card ' + id + ' has no price');
       assert.ok(homeCard.includes('Coming soon'));
     });
-    assert.ok(card(home, 5).includes('cs-full') && card(home, 5).includes('<div class="card-ribbon">Full</div>'));
-    assert.ok(card(browse, 5).includes('<div class="card-ribbon">Full</div>'));
+    assert.ok(card(home, 5).includes('cs-full') && !card(home, 5).includes('card-ribbon'));
+    assert.ok(card(browse, 5).includes('cs-full') && !card(browse, 5).includes('card-ribbon'));
     assert.ok(card(home, 2).includes('<span class="cs-cd-n">5</span><span class="cs-cd-u">days</span>'));
     assert.ok(card(browse, 2).includes('<span class="cs-cd-n">5</span><span class="cs-cd-u">days</span>'));
   });

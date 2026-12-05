@@ -53,6 +53,8 @@
 
   const ntSlots = game.non_trophy_slots || 0;
   const trSlots = game.trophy_slots || 0;
+  const ntStatus = game.ntStatus || computeAvailability.typeStatus(ntSlots, null);
+  const trStatus = game.trStatus || computeAvailability.typeStatus(trSlots, null);
   const totalSlots = ntSlots + trSlots;
   const allFull = totalSlots === 0;
 
@@ -190,7 +192,7 @@
               <span class="gd-type-name">Trophy</span>
               <span class="bp-type-sub">Your profile · ₱<%= udPromo.deposit || 100 %> refundable deposit</span>
             </span>
-            <span class="gd-type-status <%= trSlots > 0 ? 'gd-status-avail' : 'gd-status-rented' %>"><%= trSlots > 0 ? 'Available' : 'Full' %></span>
+            <%- include('partials/slot-status', { st: trStatus }) %>
           </label>
           <% } %>
           <% if (hasNt) { %>
@@ -201,7 +203,7 @@
               <span class="gd-type-name">Non-Trophy</span>
               <span class="bp-type-sub">Our account · no deposit</span>
             </span>
-            <span class="gd-type-status <%= ntSlots > 0 ? 'gd-status-avail' : 'gd-status-rented' %>"><%= ntSlots > 0 ? 'Available' : 'Full' %></span>
+            <%- include('partials/slot-status', { st: ntStatus }) %>
           </label>
           <% } %>
         </div>

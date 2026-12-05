@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const ejs = require('ejs');
 const seo = require('../lib/seo');
+const computeAvailability = require('../lib/availability');
 const feed = require('../lib/psplus-feed');
 const cat = require('../lib/psplus-catalog');
 const view = require('../lib/psplus-catalog-view');
@@ -41,6 +42,7 @@ function render({ games = STORED, tab = 'games', popular = POPULAR, entries = EN
     assetV: 'test', announcement: null, announcements: [],
     byYear, years: ['2026'], popular, prices: { nt_price_7d: 120, nt_price_30d: 350, tr_price_7d: 150, tr_price_30d: 450 },
     slots: { nt_slots: 2, tr_slots: 1, ps4_slots: 0 }, psplusGameId: 17, psplusSlug: 'ps-plus-deluxe',
+    computeAvailability,
     catalog, activeTab: tab, fromWeekly: 120,
     reviews: [], reviewStats: null, recommend: null, reviewBadge: null, reviewDisplayName: null,
     seo
@@ -161,7 +163,7 @@ console.log('\nwiring');
 
 ok('/ps-plus builds the catalog and picks the tab', () => {
   const SRC = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  const i = SRC.indexOf("app.get('/ps-plus', (req, res) => {");
+  const i = SRC.indexOf("app.get('/ps-plus', asyncRoute(async (req, res) => {");
   const route = SRC.slice(i, SRC.indexOf('\napp.', i + 10));
   assert.ok(route.includes('psplusCatalogView.buildPublicCatalog({'));
   assert.ok(route.includes("(req.query.month ? 'monthly' : 'games')"));

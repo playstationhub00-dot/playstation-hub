@@ -1,10 +1,12 @@
 <%
+  const gdSum = typeof accountSummary !== 'undefined' ? accountSummary : null;
+  const gdAvailability = (typeof computeAvailability === 'function')
+    ? computeAvailability.withHolds(game, gdSum, { nt: game.nt_days_left, tr: game.tr_days_left, ps4: game.ps4_days_left }, (typeof slotHolds !== 'undefined' && slotHolds) ? slotHolds : null)
+    : null;
   var gdSeo = seo.gamePage({
     game: game,
     promo: (typeof promo !== 'undefined' ? promo : null),
-    availability: (typeof computeAvailability === 'function')
-      ? computeAvailability(game, typeof accountSummary !== 'undefined' ? accountSummary : null, { nt: game.nt_days_left, tr: game.tr_days_left, ps4: game.ps4_days_left })
-      : null
+    availability: gdAvailability
   });
 %>
 <!DOCTYPE html>
@@ -27,9 +29,11 @@
 <%- include('partials/nav', { active: 'browse' }) %>
 
 <%
-  // ── Availability: from linked accounts (phase 2) or legacy per-game counts, per slot type ──
+  // ── Availability: same helper as the game card (open seats, minus checkout holds) ──
   const sum = typeof accountSummary !== 'undefined' ? accountSummary : null;
-  const availability = holdsLib.applyCounts(computeAvailability(game, sum, { nt: game.nt_days_left, tr: game.tr_days_left, ps4: game.ps4_days_left }), (typeof slotHolds !== 'undefined' && slotHolds) ? slotHolds : null);
+  const availability = typeof gdAvailability !== 'undefined' && gdAvailability
+    ? gdAvailability
+    : computeAvailability.withHolds(game, sum, { nt: game.nt_days_left, tr: game.tr_days_left, ps4: game.ps4_days_left }, (typeof slotHolds !== 'undefined' && slotHolds) ? slotHolds : null);
   const gdPsn = typeof psnView !== 'undefined' && psnView ? psnView : { hasPsn: false, media: [], hideGallery: false, info: [], genre: game.genre || '' };
   const { ntSlots, trSlots, ps4Slots, ntAvail, trAvail, ps4Avail, hasTrophy, showPs4, allUnavail, hasTrophyAcc, hasNtAcc, hasPs4Acc, totalSlots } = availability;
   const noSlot = totalSlots === 0;
@@ -110,7 +114,7 @@
   <% const gdEyebrow = []; %>
   <% if (game.platform && !/ps4/i.test(String(game.platform))) { gdEyebrow.push(String(game.platform).toUpperCase() + ' ONLY'); } else if (game.platform) { gdEyebrow.push(String(game.platform).toUpperCase()); } %>
   <% if (gdFromPrice) { gdEyebrow.push('FROM ₱' + gdFromPrice + ' A WEEK'); } %>
-  <% if (allUnavail) { gdEyebrow.push('Full'); } else if (totalSlots > 0) { gdEyebrow.push('Available'); } %>
+  <% gdEyebrow.push(availability.pill); %>
   <% const gdSpecs = []; %>
   <% if (game.platform) gdSpecs.push(['Platform', game.platform]); %>
   <% if (gdGenre) gdSpecs.push(['Genre', gdGenre]); %>
@@ -121,10 +125,15 @@
 
   <% if (allUnavail) { %>
   <div class="rsv-full-banner">
-    <span class="rsv-full-icon" aria-hidden="true">🚫</span>
+    <span class="rsv-full-icon" aria-hidden="true"><%= availability.pill === 'On hold' ? '⏳' : '🚫' %></span>
     <div>
+      <% if (availability.pill === 'On hold') { %>
+      <div class="rsv-full-title">On hold</div>
+      <div class="rsv-full-sub">Someone is checking out. May open in a few minutes. You can still fall in line for free.</div>
+      <% } else { %>
       <div class="rsv-full-title">All Slots Full</div>
       <div class="rsv-full-sub">You can still request a slot below, or fall in line for free.</div>
+      <% } %>
     </div>
   </div>
   <% } %>
@@ -241,8 +250,7 @@
               <span class="gd-type-name">Trophy</span>
               <span class="bp-type-sub">Your profile · ₱<%= promo.deposit || 0 %> refundable deposit</span>
             </span>
-            <% if (trAvail) { %><span class="gd-wait is-now">Available</span>
-            <% } else { %><span class="gd-type-status gd-status-rented">Full</span><% if (!trNotStocked && trNext != null && trNext > 0) { %><span class="gd-wait">Available in <%= trNext %> day<%= trNext !== 1 ? 's' : '' %></span><% } %><% } %>
+            <%- include('partials/slot-status', { st: availability.trStatus, hideWait: trNotStocked }) %>
           </label>
           <% } %>
 
@@ -253,8 +261,7 @@
               <span class="gd-type-name">Non-Trophy</span>
               <span class="bp-type-sub">Our account · no deposit</span>
             </span>
-            <% if (ntAvail) { %><span class="gd-wait is-now">Available</span>
-            <% } else { %><span class="gd-type-status gd-status-rented">Full</span><% if (!ntNotStocked && ntNext != null && ntNext > 0) { %><span class="gd-wait">Available in <%= ntNext %> day<%= ntNext !== 1 ? 's' : '' %></span><% } %><% } %>
+            <%- include('partials/slot-status', { st: availability.ntStatus, hideWait: ntNotStocked }) %>
           </label>
 
           <% if (showPs4) { %>
@@ -265,8 +272,7 @@
               <span class="gd-type-name">PS4 Primary</span>
               <span class="bp-type-sub">Your PS4 · ₱<%= promo.deposit || 0 %> refundable deposit</span>
             </span>
-            <% if (ps4Avail) { %><span class="gd-wait is-now">Available</span>
-            <% } else { %><span class="gd-type-status gd-status-rented">Full</span><% if (!ps4NotStocked && ps4Next != null && ps4Next > 0) { %><span class="gd-wait">Available in <%= ps4Next %> day<%= ps4Next !== 1 ? 's' : '' %></span><% } %><% } %>
+            <%- include('partials/slot-status', { st: availability.ps4Status, hideWait: ps4NotStocked }) %>
           </label>
           <% } %>
 

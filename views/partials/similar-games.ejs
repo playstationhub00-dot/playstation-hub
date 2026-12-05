@@ -11,8 +11,6 @@
     <a class="gp-sim<%= simFull ? ' is-full rcard full gc2-full' : '' %>" href="<%= item.href %>">
       <span class="gp-sim-cover">
         <% if (item.cover) { %><img class="<%= simFull ? 'gc2-cover' : '' %>" src="<%= item.cover %>" alt="<%= item.title %>" width="300" height="450" loading="lazy" decoding="async"><% } else { %><span class="gp-rel-ph<%= simFull ? ' gc2-cover-placeholder' : '' %>"></span><% } %>
-        <% if (simFull) { %><div class="gc-full-mark"><b>FULL</b></div><% } %>
-        <span class="gp-sim-badge<%= simFull ? ' gp-sim-full' : ' gp-sim-open' %>"><%= simFull ? 'Full' : 'Available' %></span>
       </span>
       <span class="gp-sim-name"><%= item.title %></span>
       <span class="gp-sim-status<%= simFull ? ' is-full' : ' is-open' %>"><%= item.status %></span>
