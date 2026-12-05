@@ -78,7 +78,7 @@
       <header class="basket-h free-head">
         <div>
           <h2 id="freeTitle">Choose a free game</h2>
-          <p id="freeSub">Regular-tier, in stock, Weekly Non-Trophy.</p>
+          <p id="freeSub">Regular-tier, Weekly. Free on Non-Trophy when a slot is open.</p>
         </div>
         <button type="button" class="basket-x" id="freeClose" aria-label="Close">×</button>
       </header>
@@ -88,6 +88,11 @@
     </div>
     <div id="freeList" class="free-grid"></div>
     <div class="free-foot">
+      <div class="slot-box" id="freeSlot" hidden>
+        <p class="slot-label" id="freeSlotLabel"></p>
+        <div class="basket-segs" id="freeSlots" role="group" aria-label="Account type"></div>
+        <p class="upgrade-note" id="freeSlotNote" hidden></p>
+      </div>
       <button type="button" class="free-confirm" id="freeConfirm" disabled>Add a free game</button>
     </div>
   </div>

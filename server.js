@@ -4236,10 +4236,23 @@ async function basketPrepare(body) {
     let type = sel.account_type;
     if (sel.free) {
       const trophy = types.includes('tr');
-      if (sel.upgrade && !trophy) sel.upgrade = false;
-      type = sel.upgrade && trophy ? 'tr' : 'nt';
+      const nt = types.includes('nt');
+      if (sel.upgrade && trophy) {
+        type = 'tr';
+      } else {
+        sel.upgrade = false;
+        type = 'nt';
+      }
       sel.account_type = type;
       sel.days = 7;
+      if (type === 'nt' && !nt) {
+        blocked.push((game.title || 'That game') + ' has no free Non-Trophy slot.');
+        continue;
+      }
+      if (type === 'tr' && !trophy) {
+        blocked.push((game.title || 'That game') + ' has no free Trophy slot.');
+        continue;
+      }
     }
     if (!types.includes(type)) blocked.push((game.title || 'That game') + ' has no free slot for that account type.');
   }
@@ -4316,35 +4329,52 @@ app.post('/api/basket/quote', asyncRoute(async (req, res) => {
 
 app.get('/api/basket/free-games', asyncRoute(async (req, res) => {
   const rent = saleCampaigns.liveRent(currentCampaigns(), new Date());
-  if (!rent) return res.json({ games: [] });
+  if (!rent) return res.json({ games: [], upgrade_rent: 0, deposit: 0, upgrade_enabled: false });
   const exclude = new Set(String(req.query.exclude || '').split(',').map(s => s.trim()).filter(Boolean));
   const categories = getPriceCategories();
-  const out = [];
+  const available = [];
+  const booked = [];
   for (const raw of getGames() || []) {
     if (!raw || exclude.has(String(raw.id))) continue;
     const game = resolveGamePrices(raw);
     const holds = await slotHoldsFor(game.id);
     const avail = holdsLib.applyCounts(computeAvailability(game, gameAccountSummary(game.id)), holds);
+    // Stock is not a listing filter. Regular tier and the other campaign
+    // exclusions still apply. A full game stays on the list so the customer
+    // can join the line; a Trophy-only game can be added with the upgrade.
     const eligible = saleCampaigns.freeEligible(game, rent, {
       categories,
-      inStock: !!avail.ntAvail
+      inStock: true
     });
     if (!eligible) continue;
     const tier = tierStyle.tierOf(game, categories);
     const rawCover = game.cover_image || '';
-    out.push({
+    const availability = computeAvailability.freeGameAvailability(avail);
+    const row = {
       id: game.id,
       title: game.title,
       cover: imageVariants.cardSrc(rawCover) || '',
       fx: game.cover_focal_x != null && game.cover_focal_x !== '' ? game.cover_focal_x : 50,
       fy: game.cover_focal_y != null && game.cover_focal_y !== '' ? game.cover_focal_y : 50,
       tier: tier ? tier.name : 'Regular',
-      trophy: !!(avail.hasTrophy && avail.trAvail)
-    });
-    if (out.length >= 40) break;
+      trophy: availability === 'both' || availability === 'trophyOnly',
+      availability,
+      href: seo.rentPath(game.title)
+    };
+    if (availability === 'none') booked.push(row);
+    else available.push(row);
   }
-  out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
-  res.json({ games: out });
+  const byTitle = (a, b) => String(a.title).localeCompare(String(b.title));
+  available.sort(byTitle);
+  booked.sort(byTitle);
+  const promo = (getSiteSettings().promo) || {};
+  const upgradeOn = !!(rent.upgrade && rent.upgrade.enabled);
+  res.json({
+    games: available.slice(0, 40).concat(booked.slice(0, 12)),
+    upgrade_rent: upgradeOn ? rent.upgrade.rent : 0,
+    deposit: Math.max(0, Number(promo.deposit) || 0),
+    upgrade_enabled: upgradeOn
+  });
 }));
 
 app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
