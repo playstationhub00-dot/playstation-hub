@@ -670,21 +670,23 @@ body.home2 .ann-banner.ann-banner-fx .ann-banner-slide.st-on .ann-banner-copy:ha
   from { opacity: 0; }
   to { opacity: 1; }
 }
+body.home2 .ann-banner .ann-dot { width: 24px; height: 24px; }
 body.home2 .ann-banner .ann-dot.on::after {
-  width: 24px;
-  background: color-mix(in srgb, var(--theme-btn, #F5B800) 35%, transparent);
+  width: 22px;
+  background: #f5b301;
 }
 body.home2 .ann-banner .ann-dot.ann-fill::before {
   content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 24px;
-  height: 5px;
-  margin: -2.5px 0 0 -12px;
+  width: 22px;
+  height: 8px;
+  margin: -4px 0 0 -11px;
   border-radius: 99px;
-  background: var(--theme-btn, #F5B800);
+  background: rgba(255, 255, 255, 0.35);
   z-index: 1;
+  transform: scaleX(0);
   transform-origin: left center;
   animation: ann-dot-fill var(--ann-int, 6500ms) linear forwards;
 }
@@ -693,7 +695,7 @@ body.home2 .ann-banner.ann-hold .ann-dot.ann-fill::before { animation-play-state
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-body.home2 .ann-banner-dots { z-index: 5; }
+body.home2 .ann-banner-dots { z-index: 6; }
 @media (prefers-reduced-motion: reduce) {
   body.home2 .ann-banner.ann-banner-fx .ann-banner-slide.on.in { animation: ann-fade 300ms ease-out both; }
   body.home2 .ann-banner.ann-banner-fx .ann-banner-slide.st-on .ann-banner-label,
@@ -706,7 +708,7 @@ body.home2 .ann-banner-dots { z-index: 5; }
   body.home2 .ann-banner.ann-banner-fx .ann-banner-slide.st-on .ann-banner-accent-block { animation: none; }
   body.home2 .ann-banner-sweep { display: none; }
   body.home2 .ann-banner .ann-dot.ann-fill::before { animation: none; }
-  body.home2 .ann-banner .ann-dot.on::after { background: var(--theme-btn, #F5B800); }
+  body.home2 .ann-banner .ann-dot.on::after { background: #f5b301; }
 }
 .hr-pays { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .hr-pays span { border: 1px solid var(--border, #333); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 800; color: var(--text-primary, #fff); }
@@ -875,8 +877,15 @@ body.home2 .hm-trust li { font-weight: 600; }
   body.home2 .ann-banner-media { flex: none; width: 100%; height: 230px; min-height: 230px; }
   body.home2 .ann-banner-media::after { background: linear-gradient(180deg, transparent 45%, var(--hr-hero-bg)); }
   body.home2 .ann-banner-copy { padding: 8px 20px 44px; justify-content: flex-start; }
-  body.home2 .ann-banner-dots { right: 22px; bottom: 6px; }
-  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 44px; font-size: 0.88rem; }
+  body.home2 .ann-banner-dots {
+    left: 50%;
+    right: auto;
+    bottom: 40px;
+    transform: translateX(-50%);
+    justify-content: center;
+  }
+  /* The pager is centered on this row. Keep the caption above the pill. */
+  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 88px; font-size: 0.88rem; }
   /* The phone hero is tall. Cover would slice a wide poster down the middle,
      so the whole picture stays visible inside the same hero box. */
   body.home2 .ann-banner-poster img { object-fit: contain; }

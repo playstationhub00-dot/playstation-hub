@@ -371,13 +371,21 @@ ok('the banner script auto-advances on its own interval, and stays quiet for red
   const bannerCss = fs.readFileSync(path.join(__dirname, '../public/css/style.css'), 'utf8');
   assert.ok(bannerCss.includes('.ann-banner-dots {') && bannerCss.includes('right: calc(2rem + 14px)'));
   assert.ok(bannerCss.includes('background: #e8e8e8'));
+  assert.ok(bannerCss.includes('background: rgba(0, 0, 0, 0.55)') && bannerCss.includes('bottom: 40px'), 'dots sit on a dark pill above the snow cap');
+  assert.ok(bannerCss.includes('#f5b301') && bannerCss.includes('width: 22px'));
+  assert.ok(bannerCss.includes('min-width: 24px') && bannerCss.includes('min-height: 24px'));
   assert.ok(!bannerCss.includes('ann-banner-arrow'));
+  const bannerView = fs.readFileSync(path.join(__dirname, '../views/partials/announcement-banner.ejs'), 'utf8');
+  assert.ok(bannerView.includes('aria-label="Go to slide <%= i + 1 %>"'));
+  assert.ok(bannerView.includes('aria-current="true"'));
   const css = fs.readFileSync(path.join(__dirname, '../public/css/home.css'), 'utf8');
   assert.ok(css.includes('height: 420px') && css.includes('height: 680px'));
   assert.ok(css.includes('ann-wipe') && css.includes('clip-path: polygon(100% 0, 130% 0, 115% 100%, 85% 100%)'));
   assert.ok(css.includes('ann-sweep') && css.includes('ann-rise') && css.includes('ann-dot-fill'));
   assert.ok(css.includes('ann-fade 300ms') && css.includes('prefers-reduced-motion: reduce'));
   assert.ok(css.includes('width: 24px') && css.includes('height: 444px') && css.includes('height: 694px'));
+  assert.ok(/\.ann-banner-dots \{\s*left: 50%/.test(css), 'phone dots are centered');
+  assert.ok(css.includes('bottom: 88px'), 'a phone caption sits above the centered dots');
   assert.ok(css.includes('.ann-banner-poster img') && css.includes('object-fit: cover'), 'a poster fills the hero without stretching');
 });
 

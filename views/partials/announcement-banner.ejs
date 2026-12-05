@@ -89,7 +89,7 @@
   <div class="ann-banner-live" aria-live="off" aria-atomic="true"></div>
   <div class="ann-banner-dots" role="group" aria-label="Banner slides">
     <% bannerSlides.forEach(function (slide, i) { %>
-    <button type="button" class="ann-dot<%= i === 0 ? ' on' : '' %>" data-index="<%= i %>" aria-label="<%= bannerLabel(slide) || ('Banner ' + (i + 1)) %>, <%= i + 1 %> of <%= bannerSlides.length %>"<% if (i === 0) { %> aria-current="true"<% } %>></button>
+    <button type="button" class="ann-dot<%= i === 0 ? ' on' : '' %>" data-index="<%= i %>" aria-label="Go to slide <%= i + 1 %>"<% if (i === 0) { %> aria-current="true"<% } %>></button>
     <% }) %>
   </div>
   <% } %>
