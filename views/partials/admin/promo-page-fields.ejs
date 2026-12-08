@@ -17,6 +17,8 @@
     return !(value === false || value === 0 || value === '0' || value === 'off' || value === 'false');
   }
   const onPromos = promoShown(row.show_on_promos);
+  const withBell = typeof promoBell !== 'undefined' && promoBell;
+  const onBell = row.show_in_bell === true || row.show_in_bell === 1 || row.show_in_bell === '1' || row.show_in_bell === 'on';
   const filled = !!(row.slug || row.teaser || row.description || row.claim_steps || row.terms || row.rent_url || row.start_on || row.end_on || row.show_on_promos === false);
   const openFlag = typeof promoOpen !== 'undefined' ? promoOpen : undefined;
   const open = openFlag === true || (openFlag !== false && filled);
@@ -29,6 +31,14 @@
 <details class="set-fold"<%= open ? ' open' : '' %>>
   <summary>Promos page <span>Slug, teaser, how to claim, terms, and the Rent now link</span></summary>
   <div class="form-grid">
+    <% if (withBell) { %>
+    <div class="form-group">
+      <label>Show in What's New bell</label>
+      <p class="set-hint">Off until you turn it on. The bell shows 8 items. The homepage hero, badges, and checkout stay as they are.</p>
+      <input type="hidden" name="show_in_bell" value="0">
+      <label class="toggle-switch"><input type="checkbox" name="show_in_bell" value="1" <%= onBell ? 'checked' : '' %>><span class="toggle-slider"></span></label>
+    </div>
+    <% } %>
     <div class="form-group">
       <label>Show on the Promos page</label>
       <p class="set-hint"><%= defaultOn ? 'On by default. Turn it off to keep this off /promos. The homepage hero and the announcement bar are unchanged.' : 'Off until you turn it on, so an existing code stays off the Promos page. Badges and checkout are unchanged.' %></p>

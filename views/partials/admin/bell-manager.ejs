@@ -1,0 +1,128 @@
+<%#
+  What's New bell manager. The Showing rows are the customer bell, in the
+  same order. Rows past the 8-item limit stay on but are greyed out.
+%>
+<%
+  const board = (typeof bellBoard !== 'undefined' && bellBoard) ? bellBoard : { rows: [], limit: 8 };
+  const rows = board.rows || [];
+  const showing = rows.filter(function (row) { return row.status === 'Showing'; }).length;
+%>
+<div class="adm-card" id="sec-bell">
+  <div class="adm-card-head" style="border-left:3px solid #F5B800;">
+    <div class="sa-left">
+      <div class="sa-icon" style="background:rgba(245,184,0,0.15);">🔔</div>
+      <div>
+        <div class="sa-title">What's New bell</div>
+        <div class="sa-desc">What customers see when they open the bell, in that order. Showing <%= showing %> of <%= board.limit %>.</div>
+      </div>
+    </div>
+  </div>
+  <div class="adm-card-body">
+    <p class="gdt-note">The bell holds <%= board.limit %> items. Pin, then priority, then the sort number. A grey row is on, but it is past the <%= board.limit %>-item limit, so customers do not see it. Ended items stay off the bell. Prices and checkout are not changed here.</p>
+    <% if (!rows.length) { %>
+    <p class="set-hint">Nothing is set to show in the What's New bell.</p>
+    <% } else { %>
+    <div style="overflow-x:auto;">
+      <table class="games-table" id="bellManagerTable">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Title</th>
+            <th>Text</th>
+            <th>Date</th>
+            <th>Source</th>
+            <th>Status</th>
+            <th>Bell</th>
+            <th>Pin</th>
+            <th>Order</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach(function (row, index) {
+            const prev = index > 0 ? rows[index - 1] : null;
+            const next = index < rows.length - 1 ? rows[index + 1] : null;
+            const canUp = !!(prev && !!prev.pin === !!row.pin && prev.priority === row.priority);
+            const canDown = !!(next && !!next.pin === !!row.pin && next.priority === row.priority);
+            const grey = row.cutoff ? 'opacity:0.55;' : '';
+          %>
+          <tr class="<%= row.cutoff ? 'bell-cutoff' : '' %>" style="<%= grey %>" data-bell-status="<%= row.status %>">
+            <td>
+              <% if (row.image) { %>
+              <img src="<%= row.image %>" alt="" width="36" height="36" style="width:36px;height:36px;object-fit:cover;border-radius:6px;display:block;">
+              <% } else { %>
+              <span aria-hidden="true" style="font-size:1.15rem;"><%= row.icon || '📣' %></span>
+              <% } %>
+            </td>
+            <td>
+              <strong><%= row.title %></strong>
+              <% if (row.legacyDefault) { %><div class="set-hint">on by default (old entry)</div><% } %>
+              <% if (row.cutoff) { %><div class="set-hint">On, past the <%= board.limit %>-item limit</div><% } %>
+            </td>
+            <td><%= row.text || '—' %></td>
+            <td><%= row.dateLabel || '—' %></td>
+            <td><%= row.source %></td>
+            <td><span class="bell-status"><%= row.status %></span></td>
+            <td>
+              <form method="POST" action="/admin/bell">
+                <input type="hidden" name="source" value="<%= row.bellSource %>">
+                <% if (row.bellSource === 'poster') { %>
+                <input type="hidden" name="path" value="<%= row.path %>">
+                <% } else { %>
+                <input type="hidden" name="id" value="<%= row.id %>">
+                <% } %>
+                <button type="submit" name="on" value="0" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.75rem;">On</button>
+              </form>
+            </td>
+            <td>
+              <form method="POST" action="/admin/bell">
+                <input type="hidden" name="source" value="<%= row.bellSource %>">
+                <% if (row.bellSource === 'poster') { %>
+                <input type="hidden" name="path" value="<%= row.path %>">
+                <% } else { %>
+                <input type="hidden" name="id" value="<%= row.id %>">
+                <% } %>
+                <button type="submit" name="bell_pin" value="<%= row.pin ? '0' : '1' %>" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.75rem;"><%= row.pin ? 'Pinned' : 'Pin' %></button>
+              </form>
+            </td>
+            <td>
+              <div style="display:flex;gap:0.25rem;align-items:center;flex-wrap:wrap;">
+                <form method="POST" action="/admin/bell" style="display:inline;">
+                  <input type="hidden" name="source" value="<%= row.bellSource %>">
+                  <% if (row.bellSource === 'poster') { %>
+                  <input type="hidden" name="path" value="<%= row.path %>">
+                  <% } else { %>
+                  <input type="hidden" name="id" value="<%= row.id %>">
+                  <% } %>
+                  <button type="submit" name="dir" value="up" class="btn btn-outline" style="padding:0.25rem 0.45rem;font-size:0.75rem;" aria-label="Move up"<%= canUp ? '' : ' disabled' %>>Up</button>
+                </form>
+                <form method="POST" action="/admin/bell" style="display:inline;">
+                  <input type="hidden" name="source" value="<%= row.bellSource %>">
+                  <% if (row.bellSource === 'poster') { %>
+                  <input type="hidden" name="path" value="<%= row.path %>">
+                  <% } else { %>
+                  <input type="hidden" name="id" value="<%= row.id %>">
+                  <% } %>
+                  <button type="submit" name="dir" value="down" class="btn btn-outline" style="padding:0.25rem 0.45rem;font-size:0.75rem;" aria-label="Move down"<%= canDown ? '' : ' disabled' %>>Down</button>
+                </form>
+                <form method="POST" action="/admin/bell" style="display:inline-flex;gap:0.25rem;align-items:center;">
+                  <input type="hidden" name="source" value="<%= row.bellSource %>">
+                  <% if (row.bellSource === 'poster') { %>
+                  <input type="hidden" name="path" value="<%= row.path %>">
+                  <% } else { %>
+                  <input type="hidden" name="id" value="<%= row.id %>">
+                  <% } %>
+                  <input type="number" name="sort" min="0" max="100000" value="<%= row.sort %>" aria-label="Sort number" style="width:4.5rem;padding:0.2rem 0.35rem;">
+                  <button type="submit" class="btn btn-outline" style="padding:0.25rem 0.45rem;font-size:0.75rem;">Save</button>
+                </form>
+              </div>
+            </td>
+            <td><a href="<%= row.edit %>">Edit</a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>

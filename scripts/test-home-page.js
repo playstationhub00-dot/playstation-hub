@@ -330,7 +330,7 @@ async function main() {
   await okAsync('internal links, headings, and JSON-LD types from the previous homepage are still there', async () => {
     [
       'href="/"', 'href="/browse"', 'href="/buy"', 'href="/ps-plus"', 'href="/ps-plus/rent"', 'href="/requests"',
-      'href="/how-it-works"', 'href="/how-to-sign-in"', 'href="/guides"', 'href="/faq"', 'href="/announcements"',
+      'href="/how-it-works"', 'href="/how-to-sign-in"', 'href="/guides"', 'href="/faq"', 'href="/promos"',
       'href="/guides/trophy-vs-non-trophy-vs-ps4-primary"', 'href="/guides/ps-plus-deluxe-vs-renting"',
       'href="/browse?tab=new"', 'href="/browse?tab=coming-soon"', 'href="/browse?tab=most-rented"',
       'href="/browse?price=low"', 'href="/browse?console=ps4"', 'href="/#how"',

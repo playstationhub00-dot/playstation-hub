@@ -124,7 +124,7 @@ async function main() {
     assert.strictEqual(page.status, 200);
     assert.ok(page.body.includes('id="active-h"'));
     assert.ok(page.body.includes('Every 5th paid rental'));
-    assert.ok(page.body.includes('>Promos</a>'));
+    assert.ok(page.body.includes('Promos &amp; announcements') || page.body.includes('Promos & announcements'));
     const game = await call('GET', '/game/elden-ring', { headers: { Cookie: sid } });
     assert.strictEqual(game.status, 200, game.status + ' ' + game.body.slice(0, 180));
     const rent = game.body.slice(game.body.indexOf('id="rentPanel"'), game.body.indexOf('<!-- /rentPanel -->'));
