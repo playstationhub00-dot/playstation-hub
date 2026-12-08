@@ -88,8 +88,15 @@
   const gcWeekWas = gcWeekPick && gcWeekPick.final < gcWeekPick.base ? gcWeekPick.base : null;
   const gcMonthWas = gcMonthPick && gcMonthPick.final < gcMonthPick.base ? gcMonthPick.base : null;
   const gcSalePct = Math.max.apply(null, [0].concat(gcWeekQuotes.concat(gcMonthQuotes).map(q => q.campaign_pct || 0)));
+  // Browse only. Permanent prices are the Buy panel's prices; rent mode leaves this card as it is.
+  const gcPerm = (typeof browsePrices !== 'undefined' && browsePrices && typeof browsePermOffer === 'function')
+    ? browsePermOffer(game, gcSum, typeof promo !== 'undefined' ? promo : null)
+    : null;
+  const gcPermOn = typeof priceMode !== 'undefined' && priceMode === 'perm';
+  const gcCardHref = (gcPerm && !gcPerm.rentOnly && gcPermOn && gcPerm.buyHref) ? gcPerm.buyHref : seo.rentPath(game.title);
+  const gcPeso = (n) => Number(n).toLocaleString('en-US');
 %>
-<a href="<%= seo.rentPath(game.title) %>" class="game-card gc2-card rcard<%= allUnavail && !gcHeldOut ? ' full gc2-full' : '' %>">
+<a href="<%= gcCardHref %>" class="game-card gc2-card rcard<%= allUnavail && !gcHeldOut ? ' full gc2-full' : '' %><%= gcPerm && gcPerm.rentOnly ? ' pm-rentonly' : '' %>"<% if (gcPerm) { %> data-rent-href="<%= gcPerm.rentHref %>"<% if (gcPerm.buyHref) { %> data-buy-href="<%= gcPerm.buyHref %>"<% } %><% if (gcPerm.nt != null) { %> data-perm-nt="<%= gcPerm.nt %>"<% } %><% if (gcPerm.tr != null) { %> data-perm-tr="<%= gcPerm.tr %>"<% } %><% if (gcPerm.sort != null) { %> data-perm-sort="<%= gcPerm.sort %>"<% } %><% if (gcPerm.save > 0) { %> data-perm-save="<%= gcPerm.save %>"<% } %><% } %>>
   <div class="art gc2-art">
     <% if (game.cover_image) { %>
       <img <%- imgCard(game.cover_image) %> width="480" height="720" alt="<%= game.title %>" class="gc2-cover" loading="lazy" decoding="async" style="object-position: <%= game.cover_focal_x != null ? game.cover_focal_x : 50 %>% <%= game.cover_focal_y != null ? game.cover_focal_y : 50 %>%;">
@@ -110,6 +117,7 @@
       <% if (gcIsNew) { %><div class="gc2-badge gc2-badge-new">Just added</div><% } %>
     </div>
     <% } %>
+    <% if (gcPerm && gcPerm.rentOnly) { %><span class="pm-ro-tag">Rent only</span><% } %>
   </div>
 
   <div class="body gc2-body">
@@ -145,6 +153,18 @@
       <% if (gcDeal) { %>
       <div class="gc2-deal">🔥 <%= gcDeal.pct %>% OFF · <%= gcDeal.days === 30 ? 'Monthly' : 'Weekly' %></div>
       <% } %>
+      <% if (gcPerm && !gcPerm.rentOnly) { %>
+      <div class="pm-perm">
+        <div class="pm-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/></svg><span>Permanent access</span><em>One-time</em></div>
+        <div class="pm-prices">
+          <div class="pm-cell pm-tr"><span class="pm-cell-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H5a3 3 0 0 0 3 3M17 6h2a3 3 0 0 1-3 3"/></svg>Trophy</span><b><%= gcPerm.tr != null ? ('₱' + gcPeso(gcPerm.tr)) : '—' %></b></div>
+          <div class="pm-cell pm-nt"><span class="pm-cell-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 12h4M9 10v4M16.5 11h.01M18.5 13.5h.01"/></svg>Non-Trophy</span><b><%= gcPerm.nt != null ? ('₱' + gcPeso(gcPerm.nt)) : '—' %></b></div>
+        </div>
+        <% if (gcPerm.save > 0) { %><div class="pm-save" title="<%= gcPerm.saveTitle %>"><span>Save <b>₱<%= gcPeso(gcPerm.save) %></b> vs a year of renting</span></div><% } %>
+      </div>
+      <% } else if (gcPerm && gcPerm.rentOnly) { %>
+      <div class="pm-ro-note">No permanent price for this game</div>
+      <% } %>
       <div class="slots gc-slots">
         <% if (hasTrophy) { %><div class="slot slot-tr"><span class="gc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H5a3 3 0 0 0 3 3M17 6h2a3 3 0 0 1-3 3"/></svg></span><span>Trophy</span><span class="gc-st <%= gcTr.cls %>"><i class="gc-dot" aria-hidden="true"></i><%= gcTr.text %></span></div><% } %>
         <div class="slot slot-nt"><span class="gc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 12h4M9 10v4M16.5 11h.01M18.5 13.5h.01"/></svg></span><span>Non-Trophy</span><span class="gc-st <%= gcNt.cls %>"><i class="gc-dot" aria-hidden="true"></i><%= gcNt.text %></span></div>
@@ -155,6 +175,7 @@
         <button type="button" class="basket-add" data-basket-id="<%= basketId %>" data-basket-days="<%= basketDays %>" data-basket-type="<%= basketTypes[0] %>" aria-label="Add <%= game.title %> to basket">Add to basket</button>
         <% } %>
         <span class="rcta <%= allUnavail ? 'line' : 'rent' %> gc-cta"><%= allUnavail ? 'Join the line' : 'Rent now' %></span>
+        <% if (gcPerm && !gcPerm.rentOnly) { %><span class="rcta pm-cta">Buy permanent</span><% } %>
       </div>
     </div>
   </div>

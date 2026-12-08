@@ -1,0 +1,121 @@
+/* Browse: Rent / Permanent price switch. Display only. Rent mode is today's cards. */
+
+body.browse-page.hub .bf-top-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+}
+body.browse-page.hub .bf-top-in > .bf-search { grid-column: 1; grid-row: 1; margin: 0; }
+body.browse-page.hub .bf-top-in > .bf-tabs { grid-column: 1 / -1; }
+.pm-switch {
+  grid-column: 2; grid-row: 1;
+  display: flex; align-items: center; gap: 10px;
+  min-width: 0;
+}
+.pm-switch-l { color: #9a9a9a; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pm-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+  background: #141414; border: 1px solid #2a2a2a; border-radius: 999px; padding: 3px;
+}
+.pm-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 112px; height: 36px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: #cfcfcf; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+  transition: background-color .18s ease, color .18s ease;
+}
+.pm-seg-btn svg { width: 16px; height: 16px; flex: none; }
+.pm-seg-btn:hover { color: #fff; }
+.pm-seg-btn.on,
+html.pm-mode-perm .pm-seg-btn[data-mode="perm"] { background: #F5B800; color: #111; }
+html.pm-mode-perm .pm-seg-btn[data-mode="rent"] { background: transparent; color: #cfcfcf; }
+html.pm-mode-perm .pm-seg-btn[data-mode="rent"]:hover,
+html.pm-mode-perm .pm-seg-btn[data-mode="perm"]:hover { color: #111; }
+html.pm-mode-perm .pm-seg-btn[data-mode="rent"]:hover { color: #fff; }
+.pm-seg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pm-switch-hint { display: none; color: #F5B800; font-size: 12px; font-weight: 700; white-space: nowrap; }
+html.pm-mode-perm .pm-switch-hint { display: inline; }
+
+@media (max-width: 900px) {
+  .pm-switch-hint { display: none !important; }
+}
+@media (max-width: 700px) {
+  body.browse-page.hub .bf-top-in { grid-template-columns: minmax(0, 1fr); }
+  body.browse-page.hub .bf-top-in > .bf-search { grid-column: 1; grid-row: 1; }
+  .pm-switch { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
+  .pm-seg-btn { min-width: 0; height: 34px; padding: 0 10px; }
+  html.pm-mode-perm .pm-switch-hint { display: block !important; grid-column: 1 / -1; text-align: center; font-size: 11px; }
+}
+
+/* Hidden until Permanent mode, including on pages that never show the switch. */
+.pm-perm,
+.pm-ro-note,
+.pm-ro-tag,
+body.hub .rcard .gc-actions .rcta.pm-cta { display: none; }
+
+html.pm-mode-perm .pm-perm { display: flex; flex-direction: column; gap: 6px; margin: 0 10px; }
+html.pm-mode-perm .game-card:not(.pm-rentonly) .gc-split-price,
+html.pm-mode-perm .game-card:not(.pm-rentonly) .gc-sale-flag,
+html.pm-mode-perm .game-card:not(.pm-rentonly) .gc2-deal { display: none; }
+html.pm-mode-perm body.hub .rcard .gc-actions .rcta.pm-cta {
+  display: block; flex: 1 1 auto; width: 100%; margin: 0; text-align: center;
+  background: #F5B800; color: #111; border: 1.5px solid #F5B800; border-radius: 8px;
+  font-size: 13px; font-weight: 800;
+}
+html.pm-mode-perm .game-card:not(.pm-rentonly) .gc-actions .basket-add,
+html.pm-mode-perm .game-card:not(.pm-rentonly) .gc-actions .rcta:not(.pm-cta) { display: none; }
+
+.pm-kicker {
+  display: flex; align-items: center; gap: 5px;
+  color: #F5B800; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px;
+  white-space: nowrap;
+}
+.pm-kicker svg { width: 13px; height: 13px; flex: none; }
+.pm-kicker em {
+  margin-left: auto; font-style: normal; color: #d9c27a;
+  border: 1px solid rgba(245,184,0,.45); border-radius: 999px; padding: 1px 6px; font-size: 8px;
+}
+.pm-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pm-cell {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  border-radius: 8px; padding: 6px 8px;
+  background: #1c1c1c; border: 1px solid rgba(255,255,255,.08);
+}
+.pm-cell-l {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 8px; font-weight: 800; text-transform: uppercase; white-space: nowrap;
+}
+.pm-cell-l svg { width: 11px; height: 11px; flex: none; }
+.pm-cell b { font-size: 16px; font-weight: 800; line-height: 1.1; color: #fff; }
+.pm-tr { border-left: 3px solid #F5B800; background: #2c2412; }
+.pm-tr .pm-cell-l { color: #F5B800; }
+.pm-tr b { color: #F5B800; }
+.pm-nt { border-left: 3px solid #3b82f6; }
+.pm-nt .pm-cell-l { color: #60a5fa; }
+
+.pm-save {
+  display: flex; align-items: center; gap: 5px;
+  color: #8fd9b0; font-size: 10.5px; font-weight: 700; line-height: 1.25;
+  background: rgba(34,197,94,.09); border: 1px solid rgba(34,197,94,.25); border-radius: 8px;
+  padding: 4px 7px;
+}
+.pm-save b { font-weight: 900; color: #b6f0cf; }
+
+html.pm-mode-perm .pm-ro-tag {
+  display: inline-flex; align-items: center;
+  position: absolute; left: 8px; bottom: 8px; z-index: 5;
+  background: rgba(20,20,20,.88); color: #e6e6e6; border: 1px solid #5a5a5a;
+  border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 800;
+}
+html.pm-mode-perm .game-card.pm-rentonly .gc2-cover,
+html.pm-mode-perm .game-card.pm-rentonly .body { filter: grayscale(1); opacity: .5; }
+html.pm-mode-perm .game-card.pm-rentonly { border-style: dashed; border-color: #3a3a3a; }
+html.pm-mode-perm .pm-ro-note {
+  display: block; margin: 0 10px; color: #9a9a9a; font-size: 10.5px; font-weight: 700;
+}
+
+@container gamecard (max-width: 224px) {
+  .pm-kicker em { display: none; }
+}
