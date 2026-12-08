@@ -171,7 +171,8 @@
     <div class="sidebar-group-label">Marketing</div>
     <button class="admin-tab" data-tab="content" data-nav="content" onclick="switchTab('content','content')"><span class="tab-icon">🖼️</span><span class="tab-label">Site content</span></button>
     <button class="admin-tab" data-tab="settings" data-nav="announcements" data-anchor="sec-announcements" onclick="switchTab('settings','announcements')"><span class="tab-icon">📣</span><span class="tab-label">Announcements</span></button>
-    <button class="admin-tab" data-tab="loyalty" data-nav="promos" data-anchor="sec-sale-campaigns" onclick="switchTab('loyalty','promos')"><span class="tab-icon">🏷️</span><span class="tab-label">Promos</span></button>
+    <button class="admin-tab" data-tab="promos" data-nav="promos" onclick="switchTab('promos','promos')"><span class="tab-icon">🏷️</span><span class="tab-label">Promos</span></button>
+    <button class="admin-tab" data-tab="loyalty" data-nav="sales" data-anchor="sec-sale-campaigns" onclick="switchTab('loyalty','sales')"><span class="tab-icon">％</span><span class="tab-label">Sales &amp; codes</span></button>
     <button class="admin-tab" data-tab="posters" data-nav="posters" onclick="switchTab('posters','posters')"><span class="tab-icon">🪧</span><span class="tab-label">Posters</span></button>
     <button class="admin-tab" data-tab="messaging" data-nav="messaging" onclick="switchTab('messaging','messaging')"><span class="tab-icon">💬</span><span class="tab-label">Messaging</span><% if (supportWaiting) { %><span class="nav-badge"><%= supportWaiting %></span><% } %></button>
 
@@ -263,6 +264,9 @@
       <!-- ═══════════════ SITE CONTENT TAB ═══════════════ -->
       <%- include('partials/admin/content') %>
 
+      <!-- ═══════════════ PROMOS HUB ═══════════════ -->
+      <%- include('partials/admin/promo-hub') %>
+
       <!-- ═══════════════ GAMES TAB ═══════════════ -->
       <%- include('partials/admin/games') %>
 
@@ -309,7 +313,7 @@
 <script>
 // ── Tab system ──
 const TAB_KEY = 'adminTab';
-const tabs = ['today','dashboard','orders','returns','customers','loyalty','games','accounts','content','messaging','psplus','posters','settings'];
+const tabs = ['today','dashboard','orders','returns','customers','loyalty','games','accounts','content','messaging','psplus','posters','promos','settings'];
 // Tab ids retired in later phases of the admin reorganisation. A browser that
 // still has one of these in localStorage, or a bookmark carrying one in
 // ?tab=, must land somewhere real instead of a tab that no longer exists.
@@ -520,7 +524,7 @@ function switchTab(name, nav) {
   let initialNav = initial;
   if (initial === 'games' && hash === 'requests') initialNav = 'requests';
   if (initial === 'settings' && hash === 'sec-announcements') initialNav = 'announcements';
-  if (initial === 'loyalty' && (hash === 'sec-promos' || hash === 'sec-sale-campaigns')) initialNav = 'promos';
+  if (initial === 'loyalty' && (hash === 'sec-promos' || hash === 'sec-sale-campaigns')) initialNav = 'sales';
   switchTab(initial, initialNav);
 
   // Scroll AFTER switchTab: every panel is display:none until its tab is the
@@ -645,7 +649,7 @@ function switchTab(name, nav) {
 (function() {
   const overlay = document.getElementById('loadingOverlay');
   const loadingText = document.getElementById('loadingText');
-  const messages = { '/admin/announcement':'📢 Saving announcement...', '/admin/announcements':'📢 Saving announcement...', '/admin/site-settings':'⚙️ Saving settings...', '/admin/themes':'🎨 Saving themes...', '/admin/hero-text':'✏️ Saving hero text...', '/admin/change-password':'🔒 Changing password...', '/admin/psplus/prices':'💰 Saving PS Plus prices...', '/admin/add':'🎮 Adding game...', '/admin/upcoming/add':'🔜 Adding upcoming game...', '/admin/upcoming/psn/refresh':'🔄 Checking PlayStation...', '/admin/upcoming/psn/apply':'⏳ Adding games from PlayStation — this can take a minute...', '/admin/psplus/add':'⭐ Adding PS Plus entry...', '/admin/psplus/popular/add':'🔥 Adding Most Played game...', '/admin/price-categories':'🏷️ Saving category...' };
+  const messages = { '/admin/announcement':'📢 Saving announcement...', '/admin/announcements':'📢 Saving announcement...', '/admin/site-settings':'⚙️ Saving settings...', '/admin/themes':'🎨 Saving themes...', '/admin/change-password':'🔒 Changing password...', '/admin/psplus/prices':'💰 Saving PS Plus prices...', '/admin/add':'🎮 Adding game...', '/admin/upcoming/add':'🔜 Adding upcoming game...', '/admin/upcoming/psn/refresh':'🔄 Checking PlayStation...', '/admin/upcoming/psn/apply':'⏳ Adding games from PlayStation — this can take a minute...', '/admin/psplus/add':'⭐ Adding PS Plus entry...', '/admin/psplus/popular/add':'🔥 Adding Most Played game...', '/admin/price-categories':'🏷️ Saving category...' };
   document.addEventListener('submit', function(e) {
     if (e.target.dataset.noLoading) return;
     const action = e.target.action || '';

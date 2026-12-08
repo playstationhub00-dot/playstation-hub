@@ -16,10 +16,8 @@
 <body class="home2 hub">
 
 <%#
-  The "arcade store" homepage — docs/superpowers/specs/2026-10-10-homepage-arcade-store-design.md.
-  Blocks render top to bottom in this order on every screen size (no CSS
-  re-ordering); each lives in views/partials/home/. What they show is worked
-  out in lib/home-view.js and passed as `home` by server.js GET /.
+  The live homepage is views/partials/hub-home.ejs. lib/home-view.js still
+  prepares the `home` object server.js passes into that template.
 %>
 <%- include('partials/announcement') %>
 <%- include('partials/popup') %>

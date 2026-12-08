@@ -56,17 +56,19 @@
   <div class="ann-bar-slide<%= i === 0 ? ' on' : '' %> ann-aud-<%= slide.audience %> ann-dev-<%= slide.device %>" data-dismiss="<%= slide.dismissKey %>" data-audience="<%= slide.audience %>" data-device="<%= slide.device %>"<% if (slide.bind) { %> data-ann-bind="<%= slide.bind %>"<% } %><% if (slide.promoId) { %> data-promo-id="<%= slide.promoId %>"<% } %><% if (i !== 0) { %> aria-hidden="true"<% } %>>
     <% if (slide.icon) { %><span class="ann-bar-icon" aria-hidden="true"><%= slide.icon %></span><% } %>
     <span class="ann-bar-copy">
-      <% if (slide.kind === 'theme') {
-        const code = slide.code || '';
-        const at = code ? slide.text.indexOf(code) : -1;
+      <%
+        const highlightCode = slide.kind === 'theme'
+          ? (slide.code || '')
+          : ((typeof siteTheme !== 'undefined' && siteTheme && siteTheme.promo && siteTheme.promo.code) || '');
+        const chip = (typeof annChip === 'function') ? annChip(slide.text, highlightCode) : null;
       %>
-      <span class="theme-promo-strip"><% if (at === -1) { %><%= slide.text %><% } else { %><%= slide.text.slice(0, at) %><b><%= code %></b><%= slide.text.slice(at + code.length) %><% } %></span>
+      <% if (slide.kind === 'theme') { %>
+      <span class="theme-promo-strip"><% if (!chip) { %><%= slide.text %><% } else { %><%= chip.before %><b><%= chip.code %></b><%= chip.after %><% } %></span>
       <% } else { %>
         <% if (slide.label) { %><span class="ann-bar-chip"><%= slide.label %></span><% } %>
         <% if (slide.title) { %><strong><%= slide.title %></strong><% } %>
         <% if (slide.title && slide.text) { %> — <% } %>
-        <% const codeAt = slide.text ? slide.text.indexOf('MONTHLY10') : -1; %>
-        <% if (codeAt === -1) { %><%= slide.text %><% } else { %><%= slide.text.slice(0, codeAt) %><span class="ann-bar-chip">MONTHLY10</span><%= slide.text.slice(codeAt + 'MONTHLY10'.length) %><% } %>
+        <% if (!chip) { %><%= slide.text %><% } else { %><%= chip.before %><span class="ann-bar-chip"><%= chip.code %></span><%= chip.after %><% } %>
       <% } %>
     </span>
     <% if (slide.buttonUrl) { %>

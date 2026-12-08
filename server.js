@@ -47,6 +47,7 @@ const brandLogo = require('./lib/brand-logo');
 const themes = require('./lib/themes');
 const announcementsLib = require('./lib/announcements');
 const promoFeed = require('./lib/promo-feed');
+const promoHub = require('./lib/promo-hub');
 const { textCompress } = require('./lib/text-compress');
 const psplusTitleSearch = require('./lib/psplus-title-search');
 const psplusMonthlyCoversStore = require('./lib/psplus-monthly-covers-store');
@@ -279,7 +280,7 @@ db.defaults({
       line1: 'Rent the Latest',
       highlight: 'PS5 & PS4',
       line2: 'Games',
-      subtitle: 'Play more, pay less. Rent top titles starting at ₱99 — choose Weekly or Monthly.',
+      subtitle: '',
       title_size: 55,
       highlight_color: '#F0A500',
       subtitle_color: '#aaaaaa'
@@ -586,6 +587,7 @@ app.locals.assetV = (() => {
   }
 })();
 app.locals.themeCatalog = themes.CATALOG;
+app.locals.annChip = announcementsLib.chipAt;
 
 // Whether online checkout is available, exposed to every view. The footer
 // renders on 18 pages and lists what the shop accepts, so passing this from
@@ -886,6 +888,7 @@ app.use((req, res, next) => {
     res.locals.promoFeed = promoFeed.build({
       heroSlides: annSettings.hero_slides || [],
       announcements: db.get('announcements').value() || [],
+      codes: annSettings.promos || [],
       now: new Date()
     });
     res.locals.promoBadgeFor = (gameId) => promos.badgeFor(ctx.live, gameId);
@@ -1227,15 +1230,6 @@ function ensurePromoStore() {
   if (!s) return;
   if (!Array.isArray(s.promos)) db.set('site_settings.promos', []).write();
   if (!s.promo_next_id) db.set('site_settings.promo_next_id', 1).write();
-  // MONTHLY10 is inserted once. monthly10_seeded stays true after a delete,
-  // so turning the code off or removing it in Admin → Loyalty → Promos sticks.
-  if (!s.monthly10_seeded) {
-    const seeded = vouchers.seedMonthly10(db.get('site_settings.promos').value(), false);
-    db.set('site_settings.promos', seeded.offers).write();
-    db.set('site_settings.monthly10_seeded', true).write();
-    s.promos = seeded.offers;
-    s.monthly10_seeded = true;
-  }
 }
 
 function promoContext() {
@@ -1490,23 +1484,6 @@ function getSiteSettings() {
     db.set('site_settings.loyalty', seeded).write();
     s.loyalty = seeded;
   }
-  if (!s.hero_text) {
-    db.set('site_settings.hero_text', {
-      line1: 'Rent the Latest', highlight: 'PS5 & PS4', line2: 'Games',
-      subtitle: 'Play more, pay less. Rent top titles starting at ₱99 — choose Weekly or Monthly.',
-      title_size: 55, highlight_color: '#F0A500', subtitle_color: '#aaaaaa'
-    }).write();
-    s.hero_text = db.get('site_settings.hero_text').value();
-  }
-  // Weekly/Monthly migration: the hero subtitle is admin-editable, so only rewrite
-  // it if it still exactly matches the old auto-generated default — never
-  // overwrite a subtitle an admin customized.
-  const OLD_HERO_SUBTITLE = 'Play more, pay less. Rent top titles starting at ₱99 — choose 10, 15, or 30 days.';
-  const NEW_HERO_SUBTITLE = 'Play more, pay less. Rent top titles starting at ₱99 — choose Weekly or Monthly.';
-  if (s.hero_text && s.hero_text.subtitle === OLD_HERO_SUBTITLE) {
-    db.set('site_settings.hero_text.subtitle', NEW_HERO_SUBTITLE).write();
-    s.hero_text.subtitle = NEW_HERO_SUBTITLE;
-  }
   if (!s.favicon_path) {
     db.set('site_settings.favicon_path', '/favicon.svg').write();
     s.favicon_path = '/favicon.svg';
@@ -1534,7 +1511,7 @@ function getSiteSettings() {
     s.hero_slides = [];
   }
   if (!s.promo) {
-    db.set('site_settings.promo', { enabled: true, discounts: { 10: 0, 15: 0, 30: 10 }, deposit: 100, late_fee_per_day: 20, buy_promo_enabled: false, buy_promo_pct: 0, media_path: '', media_type: '', ends_at: '', title: 'Rent Longer. Save More.', text: 'Discount applied automatically at checkout — no code needed.' }).write();
+    db.set('site_settings.promo', { enabled: true, discounts: { 10: 0, 15: 0, 30: 10 }, deposit: 100, late_fee_per_day: 20, buy_promo_enabled: false, buy_promo_pct: 0, media_path: '', media_type: '', ends_at: '', title: '', text: '' }).write();
     s.promo = db.get('site_settings.promo').value();
   } else if (!s.promo.discounts) {
     // Migrate legacy single-duration promo (discount_pct + apply_on_days) to the
@@ -1547,8 +1524,9 @@ function getSiteSettings() {
     s.promo.discounts = discounts;
   }
   if (s.promo && s.promo.media_path === undefined) {
-    db.set('site_settings.promo.media_path', '').set('site_settings.promo.media_type', '').set('site_settings.promo.ends_at', '').write();
-    s.promo.media_path = ''; s.promo.media_type = ''; s.promo.ends_at = '';
+    db.set('site_settings.promo.media_path', '').set('site_settings.promo.media_type', '').write();
+    s.promo.media_path = '';
+    s.promo.media_type = '';
   }
   if (!s.popup) {
     db.set('site_settings.popup', { enabled: false, image_path: '', link_url: '/browse', starts_at: '', ends_at: '', version: 1 }).write();
@@ -1566,16 +1544,6 @@ function getSiteSettings() {
     const migratedDiscounts = { ...s.promo.discounts, 7: s.promo.discounts[10] || 0 };
     db.set('site_settings.promo.discounts', migratedDiscounts).write();
     s.promo.discounts = migratedDiscounts;
-  }
-  // Backfill title/text on an already-stored promo object from before these
-  // fields existed, so the homepage doesn't fall back to an empty string.
-  if (s.promo && (s.promo.title === undefined || s.promo.text === undefined)) {
-    const title = s.promo.title !== undefined ? s.promo.title : 'Rent Longer. Save More.';
-    const text = s.promo.text !== undefined ? s.promo.text : 'Discount applied automatically at checkout — no code needed.';
-    db.set('site_settings.promo.title', title).write();
-    db.set('site_settings.promo.text', text).write();
-    s.promo.title = title;
-    s.promo.text = text;
   }
   // Seed message templates on first read, and backfill any individual field
   // added later — an owner who has customised three templates should not lose
@@ -1688,6 +1656,18 @@ function getSiteSettings() {
     ]);
     db.set('site_settings.payment_methods', withBank).write();
     s.payment_methods = withBank;
+  }
+  // QR Ph is a checkout method. Existing installs only had GCash, Maya,
+  // PayPal, and bank, so the admin row is added once, switched off, and
+  // left empty. Checkout still uses PAYMENT_QRPH_* when this row has no QR.
+  if (!(s.payment_methods || []).some(m => m && m.key === 'qrph')) {
+    const qrRow = { key: 'qrph', label: 'QR Ph', account_name: '', account_number: '', qr_image: '', instructions: '', enabled: false };
+    const methods = (s.payment_methods || []).slice();
+    const mayaAt = methods.findIndex(m => m && m.key === 'maya');
+    if (mayaAt >= 0) methods.splice(mayaAt + 1, 0, qrRow);
+    else methods.push(qrRow);
+    db.set('site_settings.payment_methods', methods).write();
+    s.payment_methods = methods;
   }
   // Fee recovery for PayPal orders. Settings rather than constants because
   // PayPal's published rates change, and because the first real payment is the
@@ -3559,7 +3539,7 @@ app.post('/order/create', async (req, res) => {
   let voucherSettle = null;
   if (submittedCode) {
     // Re-validate. The box's quote is not trusted: a stale page, a second
-    // code, or a customer who already used MONTHLY10 must not be charged
+    // code, or a customer who already used a code must not be charged
     // the discounted total.
     const quoted = await resolveVoucherQuote({
       code: submittedCode,
@@ -6652,30 +6632,14 @@ function similarCatalog(game, opts) {
 }
 
 // ── Admin Promo Settings ──────────────────────────────────────────────────────
-app.post('/admin/promo', requireAuth, uploadPromoMedia.single('promo_media'), async (req, res) => {
+app.post('/admin/promo', requireAuth, (req, res) => {
   const { enabled, discount_7, discount_30, deposit, late_fee_per_day,
-          buy_promo_enabled, buy_promo_pct, ends_at, remove_media, title, text } = req.body;
+          buy_promo_enabled, buy_promo_pct } = req.body;
   const discounts = {
     7: Math.min(100, Math.max(0, parseInt(discount_7) || 0)),
     30: Math.min(100, Math.max(0, parseInt(discount_30) || 0))
   };
   const existing = db.get('site_settings.promo').value() || {};
-  let media_path = existing.media_path || '';
-  let media_type = existing.media_type || '';
-  if (remove_media === 'on') {
-    if (media_path) {
-      const fp = path.join(uploadsDir, path.basename(media_path));
-      if (fs.existsSync(fp)) fs.unlinkSync(fp);
-    }
-    media_path = ''; media_type = '';
-  } else if (req.file) {
-    if (existing.media_path) {
-      const oldFp = path.join(uploadsDir, path.basename(existing.media_path));
-      if (fs.existsSync(oldFp)) fs.unlinkSync(oldFp);
-    }
-    media_type = /^video\//.test(req.file.mimetype) ? 'video' : 'image';
-    media_path = await processUploadedImage(req.file);
-  }
   db.set('site_settings.promo', {
     enabled: enabled === 'on',
     discounts,
@@ -6683,16 +6647,18 @@ app.post('/admin/promo', requireAuth, uploadPromoMedia.single('promo_media'), as
     // This db.set replaces the whole promo object, so every field the app reads
     // has to be listed here or it is silently dropped on the next save. An
     // absent field keeps the stored value rather than resetting to 0 — only an
-    // explicit 0 in the form turns the late fee off.
+    // explicit 0 in the form turns the late fee off. Title, text, end date, and
+    // media are no longer on the form; a save keeps whatever is already stored.
     late_fee_per_day: (late_fee_per_day != null && late_fee_per_day !== '')
       ? Math.max(0, parseInt(late_fee_per_day) || 0)
       : (existing.late_fee_per_day != null ? existing.late_fee_per_day : 20),
     buy_promo_enabled: buy_promo_enabled === 'on',
     buy_promo_pct: Math.min(100, Math.max(0, parseInt(buy_promo_pct) || 0)),
-    media_path, media_type,
-    ends_at: (ends_at || '').trim(),
-    title: (title || '').trim() || 'Rent Longer. Save More.',
-    text: (text || '').trim() || 'Discount applied automatically at checkout — no code needed.'
+    media_path: existing.media_path || '',
+    media_type: existing.media_type || '',
+    ends_at: existing.ends_at || '',
+    title: existing.title != null ? existing.title : '',
+    text: existing.text != null ? existing.text : ''
   }).write();
   res.redirect('/admin?msg=promo_saved');
 });
@@ -6703,6 +6669,7 @@ app.post('/admin/promo', requireAuth, uploadPromoMedia.single('promo_media'), as
 app.post('/admin/payment-methods', requireAuth, uploadPromoMedia.fields([
   { name: 'qr_gcash', maxCount: 1 },
   { name: 'qr_maya',  maxCount: 1 },
+  { name: 'qr_qrph', maxCount: 1 },
   { name: 'qr_paypal', maxCount: 1 },
   { name: 'qr_bank', maxCount: 1 }
 ]), async (req, res) => {
@@ -6725,15 +6692,20 @@ app.post('/admin/payment-methods', requireAuth, uploadPromoMedia.fields([
     }
     // A masked field posts empty plus a keep flag until the owner reveals
     // and edits it. Saving the rest of the form must not wipe the number.
-    const accountNumber = mask.isMaskedPaymentKey(m.key)
-      ? mask.resolveKeptSecret(req.body['number_' + m.key], m.account_number, req.body['number_' + m.key + '_keep'])
-      : (req.body['number_' + m.key] || '').trim();
+    const accountNumber = m.key === 'qrph'
+      ? (m.account_number || '')
+      : mask.isMaskedPaymentKey(m.key)
+        ? mask.resolveKeptSecret(req.body['number_' + m.key], m.account_number, req.body['number_' + m.key + '_keep'])
+        : (req.body['number_' + m.key] || '').trim();
     next.push({
       key: m.key,
       label: m.label,
       account_name: (req.body['name_' + m.key] || '').trim(),
       account_number: accountNumber,
       qr_image: qr,
+      instructions: m.key === 'qrph'
+        ? String(req.body.instructions_qrph || '').trim().slice(0, 400)
+        : (m.instructions || ''),
       // A method with no QR and no account number cannot be paid to, so it
       // stays off no matter what the checkbox says.
       enabled: req.body['enabled_' + m.key] === 'on' && !!(qr || accountNumber)
@@ -7604,6 +7576,15 @@ app.get('/admin', requireAuth, async (req, res) => {
     previewGames: saleGames,
     testBanner: !!(promoNow.settings && promoNow.settings.test_data_banner)
   };
+  const hubSettings = promoNow.settings || {};
+  res.locals.promoHubRows = promoHub.build({
+    now: new Date(),
+    heroSlides: hubSettings.hero_slides || [],
+    announcements: getAnnouncements(),
+    codes: hubSettings.promos || [],
+    campaigns: currentCampaigns(),
+    themePromo: res.locals.siteTheme && res.locals.siteTheme.promo
+  }).rows;
   res.locals.testDataBanner = !!(promoNow.settings && promoNow.settings.test_data_banner);
   res.locals.gameDiscountRows = getGames().map(resolveGamePrices).map(g => ({
     id: g.id,
@@ -8389,21 +8370,6 @@ app.post('/admin/backfill-images', requireAuth, async (req, res) => {
   res.json(stats);
 });
 
-// Admin → Content → Homepage banner: up to 5 games shown first in the
-// homepage's "Now playing" banner (lib/home-view.js bannerGames). Fields
-// banner_1..banner_5 hold game ids; blanks, unknown ids and repeats are dropped.
-app.post('/admin/home-banner', requireAuth, (req, res) => {
-  const b = req.body || {};
-  const known = new Set(getGames().map(g => Number(g.id)));
-  const ids = [];
-  for (let i = 1; i <= homeView.BANNER_MAX; i++) {
-    const id = parseInt(b['banner_' + i], 10);
-    if (known.has(id) && !ids.includes(id)) ids.push(id);
-  }
-  db.set('site_settings.home_banner_ids', ids).write();
-  res.redirect('/admin?tab=content&msg=home_banner_saved');
-});
-
 // Admin → Content → Buy page spotlight: up to 5 games or box sets shown first
 // on the Buy storefront (lib/buy-view.js). Fields slide_1..slide_5 hold
 // "game:<id>" / "box:<id>"; blanks, unknown picks and repeats are dropped.
@@ -8412,20 +8378,6 @@ app.post('/admin/buy-spotlight', requireAuth, (req, res) => {
   const picks = buyView.readSpotlightForm(req.body, { games: choices.games.map(g => g.id), boxes: choices.boxes.map(b => b.id) });
   db.set('site_settings.buy_spotlight', picks).write();
   res.redirect('/admin?tab=content&msg=buy_spotlight_saved');
-});
-
-app.post('/admin/hero-text', requireAuth, (req, res) => {
-  const { line1, highlight, line2, subtitle, title_size, highlight_color, subtitle_color } = req.body;
-  db.set('site_settings.hero_text', {
-    line1: line1 || 'Rent the Latest',
-    highlight: highlight || 'PS5 & PS4',
-    line2: line2 || 'Games',
-    subtitle: subtitle || '',
-    title_size: Math.min(120, Math.max(20, parseInt(title_size) || 55)),
-    highlight_color: highlight_color || '#F0A500',
-    subtitle_color: subtitle_color || '#aaaaaa'
-  }).write();
-  res.redirect('/admin?msg=settings_saved');
 });
 
 app.post('/admin/change-password', requireAuth, (req, res) => {

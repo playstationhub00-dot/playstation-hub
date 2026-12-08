@@ -195,7 +195,11 @@ fs.writeFileSync(path.join(dataDir, 'games.json'), JSON.stringify({
     title: 'PlayStation Hub',
     promo: { enabled: false, deposit: 100, late_fee_per_day: 20, buy_promo_enabled: false, buy_promo_pct: 0, discounts: { 7: 0, 30: 0 } },
     payment_methods: [],
-    promos: []
+    promos: [{
+      id: 'monthly10', title: 'MONTHLY10', text: '10% off monthly rentals.',
+      terms: 'Monthly only.', enabled: true, code: 'MONTHLY10', discount_pct: 10,
+      duration_days: 30, once_per_customer: true, exclude_loyalty: true, ends_on: '2099-12-31'
+    }]
   }
 }));
 

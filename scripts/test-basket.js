@@ -8,7 +8,15 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const basket = require('../lib/basket');
-const vouchers = require('../lib/vouchers');
+
+function sampleOffer() {
+  return {
+    id: 'monthly10', title: 'MONTHLY10', text: '10% off monthly rentals.',
+    terms: 'Monthly only.', starts_on: '', ends_on: '2099-12-31', enabled: true,
+    code: 'MONTHLY10', discount_pct: 10, duration_days: 30,
+    once_per_customer: true, exclude_loyalty: true
+  };
+}
 
 const NOW = new Date('2026-11-26T04:00:00Z');
 const games = [
@@ -33,7 +41,7 @@ ok('MONTHLY10 on a mixed basket matches the owner example', () => {
   const priced = basket.priceLines(games, picks, 100);
   const quoted = basket.applyCode(priced, {
     code: 'monthly10',
-    offers: [vouchers.monthly10Offer()],
+    offers: [sampleOffer()],
     now: NOW
   });
   assert.strictEqual(quoted.ok, true);
@@ -53,7 +61,7 @@ ok('MONTHLY10 on a mixed basket matches the owner example', () => {
 
 ok('a bad code is rejected and a second code cannot replace the maths by itself', () => {
   const priced = basket.priceLines(games, picks, 100);
-  const bad = basket.applyCode(priced, { code: 'NOPE', offers: [vouchers.monthly10Offer()], now: NOW });
+  const bad = basket.applyCode(priced, { code: 'NOPE', offers: [sampleOffer()], now: NOW });
   assert.strictEqual(bad.ok, false);
   assert.strictEqual(bad.message, 'Code not found.');
   assert.strictEqual(bad.discount, 0);
@@ -61,7 +69,7 @@ ok('a bad code is rejected and a second code cannot replace the maths by itself'
     { game_id: 2, account_type: 'tr', days: 7 },
     { game_id: 3, account_type: 'nt', days: 7 }
   ], 100);
-  const monthly = basket.applyCode(weeklyOnly, { code: 'MONTHLY10', offers: [vouchers.monthly10Offer()], now: NOW });
+  const monthly = basket.applyCode(weeklyOnly, { code: 'MONTHLY10', offers: [sampleOffer()], now: NOW });
   assert.strictEqual(monthly.ok, false);
   assert.strictEqual(monthly.error, 'monthly_only');
 });
@@ -86,14 +94,14 @@ ok('a buy is permanent with no deposit, and MONTHLY10 skips it', () => {
     [{ game_id: 1, account_type: 'nt', days: 30 }, { game_id: 9, account_type: 'nt', buy: true }],
     100
   );
-  const quoted = basket.applyCode(mixed, { code: 'MONTHLY10', offers: [vouchers.monthly10Offer()], now: NOW });
+  const quoted = basket.applyCode(mixed, { code: 'MONTHLY10', offers: [sampleOffer()], now: NOW });
   assert.strictEqual(quoted.ok, true);
   assert.strictEqual(quoted.subtotal, 3198);
   assert.strictEqual(quoted.discount, 70);
   assert.strictEqual(quoted.deposit, 0);
   assert.strictEqual(quoted.total, 3128);
   assert.strictEqual(quoted.has_buy, true);
-  const refused = basket.applyCode(buy, { code: 'MONTHLY10', offers: [vouchers.monthly10Offer()], now: NOW });
+  const refused = basket.applyCode(buy, { code: 'MONTHLY10', offers: [sampleOffer()], now: NOW });
   assert.strictEqual(refused.ok, false);
 });
 
@@ -107,7 +115,7 @@ ok('the same game is priced once, and a non-trophy line has no deposit', () => {
 
 const PORT = 4719;
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-basket-'));
-const offer = Object.assign({}, vouchers.monthly10Offer(), { ends_on: '2099-12-31' });
+const offer = Object.assign({}, sampleOffer(), { ends_on: '2099-12-31' });
 fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
   admin_password: 'throwaway-basket',
   games: games.map(g => Object.assign({

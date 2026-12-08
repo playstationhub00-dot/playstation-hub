@@ -59,9 +59,6 @@ async function main() {
 
   await okAsync('the tiles customers click use rentPath', async () => {
     assert.ok(read('views/partials/game-card.ejs').includes('<a href="<%= seo.rentPath(game.title) %>"'));
-    const top = read('views/partials/home/top.ejs');
-    assert.ok(top.includes('<a class="hm-slide" href="<%= seo.rentPath(g.title) %>">'));
-    assert.ok(top.includes('<li><a href="<%= seo.rentPath(t.game.title) %>">'));
     assert.ok(read('views/partials/home-search.ejs').includes('<a class="hs-chip" href="<%= seo.rentPath(g.title) %>">'));
   });
 
