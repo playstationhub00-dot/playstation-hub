@@ -1,0 +1,54 @@
+<div class="tab-panel" id="tab-promos">
+<%
+  const hubRows = (typeof promoHubRows !== 'undefined' && promoHubRows) ? promoHubRows : [];
+%>
+  <div class="adm-card" id="sec-promo-hub">
+    <div class="adm-card-head" style="border-left:3px solid #0070d1;">
+      <div class="sa-left">
+        <div class="sa-icon" style="background:rgba(0,112,209,0.15);">🏷️</div>
+        <div>
+          <div class="sa-title">Promos</div>
+          <div class="sa-desc">Every promo in one list. Edit opens the screen that already saves it.</div>
+        </div>
+      </div>
+      <div class="head-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+        <a class="adm-btn adm-btn-sm" href="/admin?tab=content#sec-hero-slider">+ New poster</a>
+        <a class="adm-btn adm-btn-sm" href="/admin?tab=settings#sec-announcements">+ New announcement</a>
+        <a class="adm-btn adm-btn-sm" href="/admin?tab=loyalty#sec-promos">+ New promo code</a>
+        <a class="adm-btn adm-btn-sm" href="/admin?tab=loyalty&amp;campaign=new#sec-sale-campaigns">+ New sale campaign</a>
+      </div>
+    </div>
+    <div class="adm-card-body">
+      <p class="gdt-note">Posters, announcements, promo codes, sale campaigns, and the Themes top strip. Turning something on here is done in its own editor. Prices and discounts are not changed on this page.</p>
+      <div style="overflow-x:auto;">
+        <table class="games-table" id="promoHubTable">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Title</th>
+              <th>Status</th>
+              <th>Dates</th>
+              <th>Where it shows</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (!hubRows.length) { %>
+            <tr><td colspan="6">Nothing to list yet.</td></tr>
+            <% } %>
+            <% hubRows.forEach(function (row) { %>
+            <tr>
+              <td><%= row.source %></td>
+              <td><%= row.title %></td>
+              <td><%= row.status %></td>
+              <td><%= row.dates %></td>
+              <td><%= row.places && row.places.length ? row.places.join(', ') : '—' %></td>
+              <td><a href="<%= row.edit %>">Edit</a></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

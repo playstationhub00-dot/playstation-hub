@@ -533,6 +533,7 @@
     if (m.qr_image) {
       qr = '<div class="ck-qr-card"><button type="button" class="ck-qr-hit" id="ckQrOpen"><img src="' + esc(m.qr_image) + '" alt="' + esc(m.label) + ' QR"></button><button type="button" class="ck-enlarge" id="ckEnlarge">Tap to enlarge</button></div>';
     }
+    if (m.instructions) qr += '<p class="ck-instructions">' + esc(m.instructions) + '</p>';
     $('ckPayDetail').innerHTML = '<div class="ck-pay-amt">₱' + esc(total) + '</div>' +
       '<div class="ck-meta">' + rows + '</div>' + qr;
     if ($('ckHoldNote')) $('ckHoldNote').hidden = !(session && session.hold_expires_at);

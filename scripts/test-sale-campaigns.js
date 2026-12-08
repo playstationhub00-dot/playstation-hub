@@ -327,7 +327,11 @@ ok('a voucher does not replace the sale and does not touch the deposit', () => {
     .reduce((sum, line) => sum + line.price, 0);
   const quoted = vouchers.quote({
     code: 'MONTHLY10',
-    offers: [Object.assign({}, vouchers.monthly10Offer(), { ends_on: '2027-12-31' })],
+    offers: [{
+      id: 'monthly10', title: 'MONTHLY10', text: '10% off monthly rentals.',
+      enabled: true, code: 'MONTHLY10', discount_pct: 10, duration_days: 30,
+      once_per_customer: true, exclude_loyalty: true, ends_on: '2027-12-31'
+    }],
     now: LIVE,
     days: 30,
     base: openMonthly,

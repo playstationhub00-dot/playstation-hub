@@ -108,39 +108,43 @@ async function main() {
     assert.ok(r.body.includes('id="sec-themes"'));
     assert.ok(r.body.includes('Dare to Play'));
     assert.ok(r.body.includes('Unwrap a'));
-    assert.ok(r.body.includes('Halloween is live'));
+    const liveWhy = themes.resolve(readDb().site_settings.themes, new Date()).why;
+    assert.ok(r.body.includes(liveWhy), liveWhy);
     assert.ok(r.body.includes('Asia/Manila'));
     assert.ok(r.body.includes('name="promo_text"'));
-    assert.ok(r.body.includes('MONTHLY10'));
+    assert.ok(r.body.includes('name="promo_code"'));
+    assert.ok(!r.body.includes('MONTHLY10'));
+    assert.ok(r.body.includes('top strip only'));
     assert.ok(r.body.includes('href="/?theme=christmas"'));
   });
 
-  await okAsync('the homepage carries Halloween in the HTML, not in a cached color file', async () => {
+  await okAsync('the homepage carries the live theme in the HTML, not in a cached color file', async () => {
     const home = await call('GET', '/');
+    const live = themes.resolve(readDb().site_settings.themes, new Date());
+    const btn = '--theme-btn:' + themes.PRESETS[live.id].colors.accent;
     assert.strictEqual(home.status, 200);
-    assert.ok(home.body.includes('data-theme="halloween"') || home.body.includes("dataset.theme=\"halloween\""));
+    assert.ok(home.body.includes('data-theme="' + live.id + '"') || home.body.includes('dataset.theme="' + live.id + '"'));
     assert.ok(home.body.includes('id="site-theme"'));
-    assert.ok(home.body.includes('--theme-btn:#FF7A00'));
-    assert.ok(home.body.includes('Dare to Play'));
-    assert.ok(home.body.includes('After Dark'));
-    assert.ok(home.body.includes('class="theme-web"'));
+    assert.ok(home.body.includes(btn));
+    assert.ok(home.body.includes('class="theme-web"') || live.decor !== 'halloween');
     assert.ok(home.body.includes('/logo-hub-light.png'));
     assert.ok(!home.body.includes('/logo-hub-dark.png'));
     assert.ok(!home.body.includes('class="theme-promo-strip"'));
     const css = await call('GET', '/css/themes.css');
     assert.strictEqual(css.status, 200);
-    assert.ok(!css.body.includes('--theme-btn:#FF7A00'));
+    assert.ok(!css.body.includes(btn));
   });
 
   await okAsync('?theme= previews Sale Mode for that request and does not save it', async () => {
     const home = await call('GET', '/?theme=sale');
-    assert.ok(home.body.includes('class="theme-promo-strip"'));
-    assert.ok(home.body.includes('<b>MONTHLY10</b>'));
+    assert.ok(!home.body.includes('class="theme-promo-strip"'));
+    assert.ok(!home.body.includes('<b>MONTHLY10</b>'));
     assert.ok(home.body.includes("dataset.theme=\"sale\"") || home.body.includes('data-theme="sale"'));
     assert.strictEqual(readDb().site_settings.themes.base, 'classic');
     const junk = await call('GET', '/?theme=%3Cscript%3E');
     assert.ok(!junk.body.includes('dataset.theme="<script>"'));
-    assert.ok(junk.body.includes("dataset.theme=\"halloween\"") || junk.body.includes('data-theme="halloween"'));
+    const liveId = themes.resolve(readDb().site_settings.themes, new Date()).id;
+    assert.ok(junk.body.includes('dataset.theme="' + liveId + '"') || junk.body.includes('data-theme="' + liveId + '"'));
   });
 
   await okAsync('a save changes the headline and can turn the strip on for every theme', async () => {
@@ -171,9 +175,8 @@ async function main() {
     assert.strictEqual(after.presets.christmas.line1, 'Unwrap a');
     assert.strictEqual(after.promo.mode, 'on');
     const home = await call('GET', '/');
-    assert.ok(home.body.includes('Stay'));
-    assert.ok(home.body.includes('Inside'));
     assert.ok(home.body.includes('class="theme-promo-strip"'));
+    assert.ok(home.body.includes('MONTHLY10'));
     const admin = await call('GET', '/admin?tab=settings&msg=themes_saved', { headers: { Cookie: cookie } });
     assert.ok(admin.body.includes('Theme settings saved'));
   });

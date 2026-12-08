@@ -56,8 +56,11 @@
         </div>
         <div class="form-group">
           <label>Code to highlight</label>
-          <p class="set-hint">Matched inside the promo text.</p>
+          <p class="set-hint">Matched inside the promo text. Leave it blank and the top bar shows no code chip.</p>
           <input type="text" name="promo_code" maxlength="40" value="<%= th.promo.code %>">
+        </div>
+        <div class="form-group full">
+          <p class="set-hint">This is the top strip only. <a href="/admin?tab=promos">Promos</a> lists every poster, announcement, code, and sale.</p>
         </div>
       </div>
 

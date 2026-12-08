@@ -41,7 +41,8 @@ check('checkout payload carries the amount in centavos and both order references
   assert.strictEqual(a.success_url, 'https://x/ok');
   // QRPh first: it is the one active on this account today, and it is what a
   // GCash or Maya user scans while those wallets await their own approval.
-  assert.deepStrictEqual(a.payment_method_types, ['qrph', 'gcash', 'paymaya', 'card']);
+  assert.deepStrictEqual(a.payment_method_types, ['qrph', 'gcash', 'paymaya']);
+  assert.ok(!a.payment_method_types.includes('card'));
 });
 
 check('a valid plain-scheme signature verifies', () => {

@@ -8,7 +8,15 @@
   const row = (typeof promoRow !== 'undefined' && promoRow) ? promoRow : {};
   const withDates = typeof promoDates !== 'undefined' && promoDates;
   const ownForm = typeof promoForm !== 'undefined' && promoForm;
-  const onPromos = row.show_on_promos !== false;
+  const defaultOn = !(typeof promoDefaultOn !== 'undefined' && promoDefaultOn === false);
+  const termsField = (typeof promoTermsField !== 'undefined' && promoTermsField) ? promoTermsField : 'terms';
+  const termsValue = termsField === 'terms' ? (row.terms || '') : (row[termsField] || '');
+  function promoShown(value) {
+    if (value === undefined || value === null || value === '') return defaultOn;
+    if (Array.isArray(value)) return promoShown(value[value.length - 1]);
+    return !(value === false || value === 0 || value === '0' || value === 'off' || value === 'false');
+  }
+  const onPromos = promoShown(row.show_on_promos);
   const filled = !!(row.slug || row.teaser || row.description || row.claim_steps || row.terms || row.rent_url || row.start_on || row.end_on || row.show_on_promos === false);
   const openFlag = typeof promoOpen !== 'undefined' ? promoOpen : undefined;
   const open = openFlag === true || (openFlag !== false && filled);
@@ -23,7 +31,7 @@
   <div class="form-grid">
     <div class="form-group">
       <label>Show on the Promos page</label>
-      <p class="set-hint">On by default. Turn it off to keep this off /promos. The homepage hero and the announcement bar are unchanged.</p>
+      <p class="set-hint"><%= defaultOn ? 'On by default. Turn it off to keep this off /promos. The homepage hero and the announcement bar are unchanged.' : 'Off until you turn it on, so an existing code stays off the Promos page. Badges and checkout are unchanged.' %></p>
       <input type="hidden" name="show_on_promos" value="0">
       <label class="toggle-switch"><input type="checkbox" name="show_on_promos" value="1" <%= onPromos ? 'checked' : '' %>><span class="toggle-slider"></span></label>
     </div>
@@ -67,7 +75,7 @@
     <div class="form-group full">
       <label>Terms &amp; conditions</label>
       <p class="set-hint">One term per line. Leave blank to hide the box.</p>
-      <textarea name="terms" rows="4" maxlength="2000"><%= row.terms || '' %></textarea>
+      <textarea name="<%= termsField %>" rows="4" maxlength="2000"><%= termsValue %></textarea>
     </div>
     <div class="form-group">
       <label>Rent now link</label>

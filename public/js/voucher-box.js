@@ -243,7 +243,7 @@
       expired: 'That code has ended.',
       used: 'You\'ve already used that code.',
       loyalty: 'That code can\'t be combined with Rewards or the ₱50 comeback discount.',
-      monthly_only: 'MONTHLY10 is for monthly rentals only.',
+      monthly_only: 'That code is for monthly rentals only.',
       unknown: 'Code not found.',
       disabled: 'That code is turned off.'
     };

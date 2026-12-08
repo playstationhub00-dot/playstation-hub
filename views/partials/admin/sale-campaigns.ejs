@@ -202,12 +202,20 @@
           <label>Bundles %</label>
           <input type="number" name="tier_bundle" min="0" max="100" value="<%= scCampaign.percent.tiers.bundle || '' %>" placeholder="10">
         </div>
+        <div class="form-group">
+          <label>Ultimate %</label>
+          <input type="number" name="tier_ultimate" min="0" max="100" value="<%= scCampaign.percent.tiers.ultimate || '' %>" placeholder="">
+        </div>
+        <div class="form-group">
+          <label>PS Plus Deluxe %</label>
+          <input type="number" name="tier_psplus" min="0" max="100" value="<%= scCampaign.percent.tiers.psplus || '' %>" placeholder="">
+        </div>
         <div class="form-group full">
           <label>Account types</label>
           <label class="plain"><input type="checkbox" name="account_nt" <%= scCampaign.percent.account_types.indexOf('nt') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Non-Trophy</span></label>
           <label class="plain"><input type="checkbox" name="account_tr" <%= scCampaign.percent.account_types.indexOf('tr') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Trophy</span></label>
           <label class="plain"><input type="checkbox" name="account_ps4" <%= scCampaign.percent.account_types.indexOf('ps4') !== -1 ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>PS4 Primary</span></label>
-          <p class="gdt-note" style="margin:0.35rem 0 0;">PS4 Primary uses the Trophy sale price of that tier. Ultimate, PS Plus, and coming soon stay at list price. Buy / permanent stays full price.</p>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">PS4 Primary uses the Trophy sale price of that tier. A blank percent is no discount, so Ultimate and PS Plus Deluxe stay at list price until you enter one. Buy / permanent stays full price.</p>
         </div>
         <div class="form-group">
           <label>Applies to</label>

@@ -1,7 +1,7 @@
 // Run: node scripts/test-vouchers.js
 //
-// MONTHLY10 is a promo-code record on the existing promo list. These checks
-// cover the rules checkout re-validates: monthly only, expiry at the end of
+// A sample monthly code, built in the test. Nothing in the app inserts one.
+// These checks cover the rules checkout re-validates: monthly only, expiry at the end of
 // Nov 30 Philippines time, one use per customer, no stacking with a second
 // code or with Rewards / the ₱50 comeback discount, whole-peso rounding, and
 // a deposit that is never discounted.
@@ -12,7 +12,26 @@ const promos = require('../lib/promos');
 let passed = 0;
 function ok(desc, fn) { fn(); passed++; console.log('  ok - ' + desc); }
 
-const offer = vouchers.monthly10Offer();
+function sampleOffer() {
+  return {
+    id: 'monthly10',
+    title: 'MONTHLY10',
+    text: '10% off monthly rentals with code MONTHLY10. One use per customer.',
+    terms: 'Works on monthly rentals only. One code per order.',
+    starts_on: '',
+    ends_on: '2026-11-30',
+    enabled: true,
+    game_id: null,
+    badge: '',
+    featured: false,
+    code: 'MONTHLY10',
+    discount_pct: 10,
+    duration_days: 30,
+    once_per_customer: true,
+    exclude_loyalty: true
+  };
+}
+const offer = sampleOffer();
 const liveDay = new Date('2026-11-03T04:00:00.000Z'); // Nov 3, 12:00 Manila
 const lastMinute = new Date('2026-11-30T15:59:00.000Z'); // Nov 30, 23:59 Manila
 const nextDay = new Date('2026-11-30T16:00:00.000Z'); // Dec 1, 00:00 Manila
@@ -31,32 +50,10 @@ function ask(over) {
 
 console.log('\nseed');
 
-ok('MONTHLY10 is inserted once and not rewritten after that', () => {
-  const first = vouchers.seedMonthly10([], false);
-  assert.strictEqual(first.added, true);
-  assert.strictEqual(first.seeded, true);
-  const row = first.offers[0];
-  assert.strictEqual(row.code, 'MONTHLY10');
-  assert.strictEqual(row.discount_pct, 10);
-  assert.strictEqual(row.duration_days, 30);
-  assert.strictEqual(row.once_per_customer, true);
-  assert.strictEqual(row.exclude_loyalty, true);
-  assert.strictEqual(row.ends_on, '2026-11-30');
-  assert.strictEqual(row.enabled, true);
-  const again = vouchers.seedMonthly10(first.offers, true);
-  assert.strictEqual(again.added, false);
-  assert.strictEqual(again.offers.length, 1);
-});
-
-ok('a deleted code stays deleted, and an edited code is not duplicated', () => {
-  assert.strictEqual(vouchers.seedMonthly10([], true).offers.length, 0);
-  const custom = vouchers.seedMonthly10([{
-    id: 'p9', title: 'Mine', text: 'Edited.', enabled: true, code: 'monthly10', discount_pct: 15
-  }], false);
-  assert.strictEqual(custom.added, false);
-  assert.strictEqual(custom.offers.length, 1);
-  assert.strictEqual(custom.offers[0].title, 'Mine');
-  assert.strictEqual(custom.offers[0].discount_pct, 15);
+ok('a fresh promo list is not given a built-in code', () => {
+  assert.strictEqual(vouchers.seedMonthly10, undefined);
+  assert.strictEqual(vouchers.monthly10Offer, undefined);
+  assert.deepStrictEqual(promos.normalizeList(undefined).map(o => o.code), []);
 });
 
 ok('saving the admin form keeps the code fields', () => {

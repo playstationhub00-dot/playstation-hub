@@ -62,39 +62,27 @@ async function main() {
   }
   assert.ok(up, 'server did not come up within 15s');
 
-  await okAsync('saving needs the admin login', async () => {
-    const r = await call('POST', '/admin/home-banner', { headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html' }, body: form({ banner_1: '1' }) });
-    assert.strictEqual(r.status, 302);
-    assert.strictEqual(r.headers.location, '/admin/login');
-    assert.deepStrictEqual(pinsInDb(), [2]);
-  });
-
   const login = await call('POST', '/admin/login', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form({ password: TEST_PASSWORD }) });
   const cookie = (login.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
-  const post = o => call('POST', '/admin/home-banner', { headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie }, body: form(o) });
 
-  await okAsync('the picker: five slots, every game A–Z, the current pin selected, coverless games marked', async () => {
-    const r = await call('GET', '/admin', { headers: { Cookie: cookie } });
+  await okAsync('the old homepage banner and hero text cards are gone', async () => {
+    const r = await call('GET', '/admin?tab=content', { headers: { Cookie: cookie } });
     assert.strictEqual(r.status, 200);
-    assert.ok(r.body.includes('id="sec-home-banner"') && r.body.includes('href="#sec-home-banner"'));
-    assert.strictEqual((r.body.match(/<select name="banner_\d">/g) || []).length, 5);
-    assert.ok(r.body.includes('<option value="2" selected>Zzyzx Bravo</option>'));
-    assert.ok(r.body.includes('<option value="3">Zzyzx Charlie (no cover art)</option>'));
-    assert.ok(r.body.indexOf('>Zzyzx Alpha<') < r.body.indexOf('>Zzyzx Bravo<'));
+    assert.ok(!r.body.includes('id="sec-home-banner"'));
+    assert.ok(!r.body.includes('id="sec-hero-text"'));
+    assert.ok(!r.body.includes('Home Page Hero Text'));
+    assert.ok(!r.body.includes('action="/admin/home-banner"'));
+    assert.ok(!r.body.includes('from ₱99'));
+    assert.ok(r.body.includes('id="sec-buy-spotlight"'));
+    assert.ok(r.body.includes('Not used by the new homepage'));
+    assert.deepStrictEqual(pinsInDb(), [2]);
   });
-  await okAsync('saves the picked games in order, dropping blanks, unknown games and repeats', async () => {
-    const r = await post({ banner_1: '3', banner_2: '', banner_3: '1', banner_4: '1', banner_5: '99' });
-    assert.strictEqual(r.status, 302);
-    assert.ok(r.headers.location.endsWith('tab=content&msg=home_banner_saved'));
-    assert.deepStrictEqual(pinsInDb(), [3, 1]);
-    await post({});
-    assert.deepStrictEqual(pinsInDb(), [], 'all blank clears the pins');
-  });
-  await okAsync('the toast, and the notes on the hero text and the old hero background', async () => {
-    const r = await call('GET', '/admin?tab=content&msg=home_banner_saved', { headers: { Cookie: cookie } });
-    assert.ok(r.body.includes("home_banner_saved:'✅ Homepage banner saved'") && r.body.includes("home_banner_saved:'content'"));
-    assert.ok(r.body.includes('The homepage tagline: Line 1 + highlighted text + Line 2, on one line'));
-    assert.ok(r.body.includes('Home Page Hero Background <span style="color:#888;font-weight:400;">— not used by the new homepage</span>'));
+  await okAsync('the old banner and hero text save routes are gone', async () => {
+    const banner = await call('POST', '/admin/home-banner', { headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie }, body: form({ banner_1: '1' }) });
+    const hero = await call('POST', '/admin/hero-text', { headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie }, body: form({ line1: 'Changed' }) });
+    assert.strictEqual(banner.status, 404);
+    assert.strictEqual(hero.status, 404);
+    assert.deepStrictEqual(pinsInDb(), [2]);
   });
 
   console.log('\n' + passed + ' assertions passed\n');
