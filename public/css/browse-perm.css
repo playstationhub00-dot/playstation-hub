@@ -13,6 +13,7 @@ body.browse-page.hub .bf-top-in > .bf-tabs { grid-column: 1 / -1; }
   grid-column: 2; grid-row: 1;
   display: flex; align-items: center; gap: 10px;
   min-width: 0;
+  position: relative;
 }
 .pm-switch-l { color: #9a9a9a; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pm-seg {
@@ -35,18 +36,33 @@ html.pm-mode-perm .pm-seg-btn[data-mode="rent"]:hover,
 html.pm-mode-perm .pm-seg-btn[data-mode="perm"]:hover { color: #111; }
 html.pm-mode-perm .pm-seg-btn[data-mode="rent"]:hover { color: #fff; }
 .pm-seg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.pm-switch-hint { display: none; color: #F5B800; font-size: 12px; font-weight: 700; white-space: nowrap; }
-html.pm-mode-perm .pm-switch-hint { display: inline; }
-
-@media (max-width: 900px) {
-  .pm-switch-hint { display: none !important; }
+/* Under the switch, not beside it. Absolute so the line never widens the
+   row or moves the search. visibility (not display) keeps the box in both
+   modes; the sticky bar's padding reserves that line so the bar height,
+   the search, and the switch stay put when toggling, and Sort stays clear. */
+.pm-switch-hint {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  height: 16px;
+  margin: 0;
+  visibility: hidden;
+  color: #F5B800;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
 }
+html.pm-mode-perm .pm-switch-hint { visibility: visible; }
+body.browse-page.hub .bf-top > .bf-top-in { padding-bottom: 28px; }
+
 @media (max-width: 700px) {
   body.browse-page.hub .bf-top-in { grid-template-columns: minmax(0, 1fr); }
   body.browse-page.hub .bf-top-in > .bf-search { grid-column: 1; grid-row: 1; }
   .pm-switch { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
   .pm-seg-btn { min-width: 0; height: 34px; padding: 0 10px; }
-  html.pm-mode-perm .pm-switch-hint { display: block !important; grid-column: 1 / -1; text-align: center; font-size: 11px; }
+  .pm-switch-hint { left: 0; right: 0; text-align: center; font-size: 11px; }
 }
 
 /* Hidden until Permanent mode, including on pages that never show the switch. */
