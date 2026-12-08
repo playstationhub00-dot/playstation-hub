@@ -640,7 +640,8 @@ async function main() {
     assert.ok(body.includes('/uploads/gta-mobile.webp'));
     assert.ok(body.includes('Reserve on Messenger'));
     assert.ok(body.includes('Now open'));
-    assert.ok(body.includes('See all announcements'));
+    assert.ok(body.includes('See all promos'));
+    assert.ok(body.includes('href="/promos"'));
     assert.ok(body.indexOf('Pinned note') < body.indexOf('Later note'));
     assert.ok(body.includes('>NEW<'));
     ['Ended offer', 'Not started', 'Hidden offer', 'This ended'].forEach(t => assert.ok(!body.includes(t), t));
@@ -648,16 +649,13 @@ async function main() {
     assert.ok(body.includes('Rent the Latest'));
   });
 
-  await okAsync('the archive page is public and listed in the sitemap', async () => {
+  await okAsync('the old announcements page redirects to /promos', async () => {
     const page = await call('GET', '/announcements');
-    assert.strictEqual(page.status, 200);
-    assert.ok(page.body.includes('rel="canonical" href="https://www.playstation-hub.com/announcements"'));
-    assert.ok(page.body.includes('<h1>What\'s New</h1>') || page.body.includes('<h1>What&#39;s New</h1>'));
-    assert.ok(page.body.includes('GTA VI reservations are open'));
-    assert.ok(page.body.includes('Pinned note'));
-    assert.ok(!page.body.includes('Ended offer'));
+    assert.strictEqual(page.status, 301);
+    assert.strictEqual(page.headers.location, '/promos');
     const map = await call('GET', '/sitemap.xml');
-    assert.ok(map.body.includes('https://www.playstation-hub.com/announcements'));
+    assert.ok(map.body.includes('https://www.playstation-hub.com/promos'));
+    assert.ok(!map.body.includes('https://www.playstation-hub.com/announcements'));
   });
 
   const login = await call('POST', '/admin/login', {

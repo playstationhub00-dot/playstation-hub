@@ -29,6 +29,9 @@
   </div>
   <div class="adm-card-body">
     <p class="set-lead">
+      The customer bell is listed in <a href="/admin?tab=promos#sec-bell">Promos → What's New bell</a>, in the order shoppers see it. Turn an old entry off there.
+    </p>
+    <p class="set-lead">
       Times are Philippines time. An entry hides itself at the end time. The bar shows the three highest-priority messages.
       The promo code from Themes shares that same bar, so it does not sit on top of it.
       Leave the Loyalty row's title and text blank and it keeps showing whatever is live under Loyalty → Promos.
@@ -42,7 +45,7 @@
       const on = annOn(ann);
       const bound = ann.bind === 'promo-banner';
     %>
-    <div class="ann-card">
+    <div class="ann-card" id="ann-<%= ann.id %>">
       <div class="ann-card-h">
         <strong><%= ann.title || ann.text || (bound ? 'Loyalty promo' : 'Untitled') %></strong>
         <span class="ann-status" style="background:<%= annStatus(ann) === 'Live' ? '#22c55e' : (annStatus(ann) === 'Off' || annStatus(ann) === 'Ended' ? '#555' : '#f0a500') %>;"><%= annStatus(ann) %></span>

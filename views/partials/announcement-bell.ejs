@@ -15,9 +15,10 @@
     </div>
     <div class="ann-bell-list">
       <% bellItems.forEach(function (item) {
-        const bellHref = messenger.rewrite(item.buttonUrl, typeof messengerPage !== 'undefined' ? messengerPage : null) || '/announcements';
+        const bellHref = messenger.rewrite(item.href || item.buttonUrl, typeof messengerPage !== 'undefined' ? messengerPage : null) || '/promos';
+        const bellExternal = /^https?:\/\//i.test(bellHref);
       %>
-      <a class="ann-bell-item ann-aud-<%= item.audience %> ann-dev-<%= item.device %>" href="<%= bellHref %>"<% if (item.external) { %> target="_blank" rel="noopener"<% } %> data-seen="<%= item.dismissKey %>" data-audience="<%= item.audience %>" data-device="<%= item.device %>"<% if (item.bind) { %> data-ann-bind="<%= item.bind %>"<% } %><% if (item.promoId) { %> data-promo-id="<%= item.promoId %>"<% } %>>
+      <a class="ann-bell-item ann-aud-<%= item.audience %> ann-dev-<%= item.device %>" href="<%= bellHref %>"<% if (bellExternal) { %> target="_blank" rel="noopener"<% } %> data-seen="<%= item.dismissKey %>" data-audience="<%= item.audience %>" data-device="<%= item.device %>"<% if (item.bind) { %> data-ann-bind="<%= item.bind %>"<% } %><% if (item.promoId) { %> data-promo-id="<%= item.promoId %>"<% } %>>
         <span class="ann-bell-ico" aria-hidden="true">
           <% if (item.image) { %><img src="<%= item.image %>" alt=""><% } else { %><%= item.icon || '📣' %><% } %>
         </span>
@@ -30,7 +31,7 @@
       <% }) %>
     </div>
     <div class="ann-bell-foot">
-      <a href="/announcements">See all announcements ›</a>
+      <a href="/promos">See all promos &amp; announcements ›</a>
     </div>
   </div>
 </div>

@@ -115,7 +115,7 @@ ok('disabled, not-yet-started, show-on-promos off, and empty rows are left out',
     announcements: [
       ann({ id: 1, title: 'Off', text: 'Disabled', enabled: false, slug: 'off' }),
       ann({ id: 2, title: 'Waiting', text: 'Not yet', slug: 'waiting', starts_at: '2026-12-20T00:00' }),
-      ann({ id: 3, title: 'Secret', text: 'Not on the page', slug: 'secret', show_on_promos: false }),
+      ann({ id: 3, title: 'Secret', text: 'Not on the page', slug: 'secret', show_on_promos: false, place_bar: false, place_bell: false }),
       ann({ id: 4, title: '', text: '', slug: 'blank' }),
       ann({ id: 5, title: 'Shown', text: 'Yes', slug: 'shown' })
     ]
@@ -335,7 +335,7 @@ async function main() {
     assert.ok(page.body.includes('Past promos'));
     assert.ok(page.body.includes('Ended'));
     assert.ok(page.body.includes('href="/promos"'));
-    assert.ok(page.body.includes('>Promos</a>'));
+    assert.ok(page.body.includes('Promos &amp; announcements') || page.body.includes('Promos & announcements'));
     assert.ok(page.body.includes('class="active"') && page.body.includes('href="/promos"'));
     assert.ok(!page.body.includes('Secret off'));
     assert.ok(!page.body.includes('Not on promos'));

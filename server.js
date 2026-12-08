@@ -740,7 +740,7 @@ app.use(session({
 }));
 
 // ── Visitor tracking middleware ───────────────────────────────────────────────
-const PAGE_LABELS = { '/': 'Home', '/browse': 'Browse Games', '/ps-plus': 'PS Plus Deluxe', '/how-it-works': 'How It Works', '/guides': 'Guides', '/guides/trophy-vs-non-trophy-vs-ps4-primary': 'Trophy vs Non-Trophy', '/guides/ps-plus-deluxe-vs-renting': 'PS Plus vs Renting', '/faq': 'FAQ', '/terms': 'Terms of Service', '/privacy': 'Privacy Policy', '/data-deletion': 'Data Deletion', '/promos': 'Promos', '/announcements': 'Announcements' };
+const PAGE_LABELS = { '/': 'Home', '/browse': 'Browse Games', '/ps-plus': 'PS Plus Deluxe', '/how-it-works': 'How It Works', '/guides': 'Guides', '/guides/trophy-vs-non-trophy-vs-ps4-primary': 'Trophy vs Non-Trophy', '/guides/ps-plus-deluxe-vs-renting': 'PS Plus vs Renting', '/faq': 'FAQ', '/terms': 'Terms of Service', '/privacy': 'Privacy Policy', '/data-deletion': 'Data Deletion', '/promos': 'Promos & announcements' };
 
 // Appends a row to a lowdb array and trims it to its newest `cap` rows —
 // lowdb rewrites the whole file per write, so every growing log needs a ceiling.
@@ -878,12 +878,20 @@ app.use((req, res, next) => {
     } catch (e) {
       psplusItems = [];
     }
+    res.locals.promoFeed = promoFeed.build({
+      heroSlides: annSettings.hero_slides || [],
+      announcements: db.get('announcements').value() || [],
+      codes: annSettings.promos || [],
+      now: new Date()
+    });
     res.locals.announcementFeed = announcementsLib.present({
       entries: db.get('announcements').value() || [],
       now: new Date(),
       banner: ctx.banner,
       themePromo: res.locals.siteTheme && res.locals.siteTheme.promo,
       heroSlides: annSettings.hero_slides || [],
+      codes: annSettings.promos || [],
+      promoItems: (res.locals.promoFeed && res.locals.promoFeed.active) || [],
       catalog: {
         games: db.get('games').value() || [],
         upcoming: db.get('upcoming').value() || [],
@@ -893,12 +901,6 @@ app.use((req, res, next) => {
         psplusItems,
         promo: annSettings.promo || null
       }
-    });
-    res.locals.promoFeed = promoFeed.build({
-      heroSlides: annSettings.hero_slides || [],
-      announcements: db.get('announcements').value() || [],
-      codes: annSettings.promos || [],
-      now: new Date()
     });
     res.locals.promoBadgeFor = (gameId) => promos.badgeFor(ctx.live, gameId);
     res.locals.promoCatalogLines = (gameId) => promos.catalogLines(ctx.live, gameId);
@@ -1919,12 +1921,15 @@ app.get('/faq', (req, res) => {
   res.render('faq', { announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings() });
 });
 
-app.get('/announcements', (req, res) => {
-  res.render('announcements', {
-    announcement: getAnnouncement(),
-    announcements: getAnnouncements(),
-    settings: getSiteSettings()
-  });
+app.get(['/announcements', '/announcements/:key'], (req, res) => {
+  const feed = res.locals.promoFeed || {};
+  const key = req.params.key ? String(req.params.key) : '';
+  if (!key) return res.redirect(301, '/promos');
+  const slug = announcementsLib.slugOf(key);
+  if (slug && feed.bySlug && feed.bySlug[slug]) return res.redirect(301, '/promos#' + feed.bySlug[slug].slug);
+  const hit = (feed.popup || []).find(item => item && String(item.sourceId) === key);
+  if (hit && hit.slug) return res.redirect(301, '/promos#' + hit.slug);
+  res.redirect(301, '/promos');
 });
 
 app.get('/promos', (req, res) => {
@@ -7606,6 +7611,13 @@ app.get('/admin', requireAuth, async (req, res) => {
     testBanner: !!(promoNow.settings && promoNow.settings.test_data_banner)
   };
   const hubSettings = promoNow.settings || {};
+  res.locals.bellBoard = announcementsLib.bellBoard({
+    now: new Date(),
+    entries: getAnnouncements(),
+    heroSlides: hubSettings.hero_slides || [],
+    codes: hubSettings.promos || [],
+    banner: promoContext().banner
+  });
   res.locals.promoHubRows = promoHub.build({
     now: new Date(),
     heroSlides: hubSettings.hero_slides || [],
@@ -8125,6 +8137,20 @@ app.post('/admin/announcements/move', requireAuth, (req, res) => {
   const next = announcementsLib.move(db.get('announcements').value(), req.body.id, req.body.dir);
   db.set('announcements', next).write();
   res.redirect('/admin?tab=settings&msg=announcements_saved#sec-announcements');
+});
+
+app.post('/admin/bell', requireAuth, (req, res) => {
+  const settings = getSiteSettings() || {};
+  const result = announcementsLib.applyBell({
+    announcements: db.get('announcements').value() || [],
+    heroSlides: settings.hero_slides || [],
+    codes: settings.promos || []
+  }, req.body, new Date());
+  if (!result.ok) return res.redirect('/admin?tab=promos&msg=bell_invalid#sec-bell');
+  if (result.announcements) db.set('announcements', result.announcements).write();
+  if (result.heroSlides) db.set('site_settings.hero_slides', result.heroSlides).write();
+  if (result.codes) db.set('site_settings.promos', result.codes).write();
+  res.redirect('/admin?tab=promos&msg=bell_saved#sec-bell');
 });
 
 app.post('/admin/add', upload.fields([{ name: 'cover_image', maxCount: 1 }, { name: 'gallery', maxCount: 10 }]), requireAuth, async (req, res) => {
