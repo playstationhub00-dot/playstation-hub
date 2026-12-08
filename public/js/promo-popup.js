@@ -49,6 +49,35 @@
   var panel = lb.querySelector('.lb-panel');
   var idx = 0;
   var lastFocus = null;
+  var fromRow = false;
+
+  function rowButton(id) {
+    var row = id ? document.getElementById(id) : null;
+    if (!row || !row.classList.contains('promo')) return null;
+    return row.querySelector('.promo-sum');
+  }
+
+  function hashId() {
+    try { return decodeURIComponent((location.hash || '').slice(1)); }
+    catch (e) { return (location.hash || '').slice(1); }
+  }
+
+  function syncHash() {
+    if (!fromRow || !history.replaceState) return;
+    var d = DATA[idx];
+    if (!d || !rowButton(d.slug)) return;
+    var next = '#' + d.slug;
+    if (location.hash !== next) history.replaceState(null, '', next);
+    var btn = rowButton(d.slug);
+    if (btn) lastFocus = btn;
+  }
+
+  function clearPromoHash() {
+    if (!history.replaceState) return;
+    var id = hashId();
+    if (!id || !rowButton(id)) return;
+    history.replaceState(null, '', location.pathname + location.search);
+  }
 
   function thumb(d) {
     var box = el('span', 'ann-thumb');
@@ -154,6 +183,7 @@
     actions.appendChild(msg);
     var scroll = lb.querySelector('.lb-scroll');
     if (scroll) scroll.scrollTop = 0;
+    syncHash();
   }
 
   function indexOf(id) {
@@ -165,7 +195,9 @@
     var i = indexOf(id);
     if (i < 0) return;
     idx = i;
-    lastFocus = document.activeElement;
+    var btn = rowButton(DATA[i].slug);
+    fromRow = !!btn;
+    lastFocus = btn || document.activeElement;
     render();
     lb.hidden = false;
     document.body.classList.add('lb-lock');
@@ -176,7 +208,11 @@
     if (lb.hidden) return;
     lb.hidden = true;
     document.body.classList.remove('lb-lock');
-    if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) {} }
+    clearPromoHash();
+    fromRow = false;
+    var back = lastFocus;
+    lastFocus = null;
+    if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) {} }
   }
 
   function step(n) {
@@ -259,14 +295,7 @@
       open(opener.getAttribute('data-popup-promo'));
       return;
     }
-    var rowHit = e.target.closest && e.target.closest('.pp .promo-thumb, .pp .promo-poster');
-    if (!rowHit) return;
-    var row = rowHit.closest('.promo');
-    if (!row || !row.id) return;
-    e.preventDefault();
-    e.stopPropagation();
-    open(row.id);
-  }, true);
+  });
 
   window.PHPromoPopup = { open: open, close: close };
 })();

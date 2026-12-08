@@ -3,7 +3,8 @@
 // The Promos page feed: hero posters and announcements in one list, active
 // versus past by end date, hidden rows left out, slug lookup, and pop-out
 // arrows that stay on active promos. Then a throwaway server checks the page,
-// the deep link id, and that a hero slide still keeps its own link.
+// the slug on the row, that the row does not expand in place, and that a
+// hero slide still keeps its own link. /promos#slug is opened by promos-page.js.
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
@@ -308,12 +309,25 @@ async function main() {
   }
   assert.ok(up, 'server did not come up');
 
-  await okAsync('the promos page lists active and past rows and the slug is the row id', async () => {
+  await okAsync('the promos page lists collapsed rows and the slug opens the pop-out', async () => {
     const page = await call('GET', '/promos');
     assert.strictEqual(page.status, 200);
     assert.ok(page.body.includes('id="holiday-rent"'));
     assert.ok(page.body.includes('id="swaps"'));
     assert.ok(page.body.includes('id="old-voucher"'));
+    assert.ok(page.body.includes('class="promo-sum"'));
+    assert.ok(page.body.includes('class="promo-open"'));
+    assert.ok(page.body.includes('aria-haspopup="dialog"'));
+    assert.ok(!page.body.includes('promo-panel'), 'rows do not expand in place');
+    assert.ok(!page.body.includes('Tap to enlarge'));
+    assert.ok(!page.body.includes('promo-poster'));
+    const pageJs = fs.readFileSync(path.join(__dirname, '../public/js/promos-page.js'), 'utf8');
+    const popupJs = fs.readFileSync(path.join(__dirname, '../public/js/promo-popup.js'), 'utf8');
+    assert.ok(pageJs.includes('PHPromoPopup.open'));
+    assert.ok(pageJs.includes('hashchange'));
+    assert.ok(!pageJs.includes('is-open'));
+    assert.ok(popupJs.includes('clearPromoHash'));
+    assert.ok(popupJs.includes('replaceState'));
     assert.ok(page.body.includes('Hero poster'));
     assert.ok(page.body.includes('Announcement'));
     assert.ok(page.body.includes('Until Jan 3') || page.body.includes('Ends in'));

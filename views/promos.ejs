@@ -13,9 +13,6 @@
   const pageFeed = (typeof promoFeed !== 'undefined' && promoFeed) ? promoFeed : { active: [], past: [] };
   const activePromos = pageFeed.active || [];
   const pastPromos = pageFeed.past || [];
-  const msgHref = 'http://m.me/PlaystationHub00';
-  const msgIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.3 2 2 6.2 2 11.7c0 2.9 1.2 5.4 3.2 7.2V22l3-1.6c1.2.3 2.4.5 3.8.5 5.7 0 10-4.2 10-9.7S17.7 2 12 2zm1 13.1-2.6-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.4 5.8z"/></svg>';
-  const chev = '<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>';
 %>
 
 <main class="pp">
@@ -39,7 +36,7 @@
     <% } else { %>
     <div class="pp-list">
       <% activePromos.forEach(function (item) { %>
-      <%- include('partials/promo-row', { item: item, msgHref: msgHref, msgIcon: msgIcon, chev: chev }) %>
+      <%- include('partials/promo-row', { item: item }) %>
       <% }) %>
     </div>
     <% } %>
@@ -54,7 +51,7 @@
     </div>
     <div class="pp-list">
       <% pastPromos.forEach(function (item) { %>
-      <%- include('partials/promo-row', { item: item, msgHref: msgHref, msgIcon: msgIcon, chev: chev }) %>
+      <%- include('partials/promo-row', { item: item }) %>
       <% }) %>
     </div>
   </section>

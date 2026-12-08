@@ -1,12 +1,13 @@
 <%#
-  One Promos row. Locals: item, msgHref, msgIcon, chev.
+  One collapsed Promos row. The whole row is a button; it opens the pop-out.
+  Local: item.
 %>
 <article class="promo<%= item.past ? ' is-past' : '' %>" id="<%= item.slug %>">
   <h3>
-    <button type="button" class="promo-sum" aria-expanded="false" aria-controls="<%= item.slug %>-panel" id="<%= item.slug %>-btn">
-      <span class="promo-thumb" title="Tap to view poster">
+    <button type="button" class="promo-sum" id="<%= item.slug %>-btn" aria-haspopup="dialog" aria-controls="promoLightbox">
+      <span class="promo-thumb">
         <% if (item.image) { %>
-        <img src="<%= item.image %>" alt="<%= item.title %>">
+        <img src="<%= item.image %>" alt="">
         <% } else { %>
         <span class="ann-thumb"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a3 3 0 0 1 0 6"/><path d="M18.5 7a6 6 0 0 1 0 10"/></svg></span><span class="txt"><small><%= item.thumbSmall %></small><b><%= item.thumbBig %></b></span></span>
         <% } %>
@@ -17,63 +18,7 @@
         <% if (item.teaser) { %><span class="promo-teaser"><%= item.teaser %></span><% } %>
       </span>
       <span class="badge <%= item.badgeCls %>"><%= item.badge %></span>
-      <%- chev %>
+      <span class="promo-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M9 7h8v8"/></svg></span>
     </button>
   </h3>
-  <div class="promo-panel" id="<%= item.slug %>-panel" role="region" aria-labelledby="<%= item.slug %>-btn">
-    <div class="promo-panel-in">
-      <div class="promo-body">
-        <% if (item.image) { %>
-        <figure class="promo-poster" title="Tap to view poster">
-          <img src="<%= item.image %>" alt="<%= item.title %>">
-          <span class="poster-zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Tap to enlarge</span>
-        </figure>
-        <% } %>
-        <% if (item.description || item.steps.length || item.showDates || item.terms.length) { %>
-        <div class="promo-grid<%= (item.description || item.steps.length) && (item.showDates || item.terms.length) ? '' : ' solo' %>">
-          <% if (item.description || item.steps.length) { %>
-          <div>
-            <% if (item.description) { %>
-            <p class="pp-h">About this promo</p>
-            <p class="promo-desc"><%= item.description %></p>
-            <% } %>
-            <% if (item.steps.length) { %>
-            <p class="pp-h">How to claim</p>
-            <ol class="steps">
-              <% item.steps.forEach(function (step) { %><li><span><%= step %></span></li><% }) %>
-            </ol>
-            <% } %>
-          </div>
-          <% } %>
-          <% if (item.showDates || item.terms.length) { %>
-          <aside class="side">
-            <% if (item.showDates) { %>
-            <div class="dates">
-              <div class="date-box"><span>Starts</span><b><%= item.startLabel %></b></div>
-              <div class="date-box"><span>Ends</span><b><%= item.endLabel %></b><% if (item.endNote) { %><small><%= item.endNote %></small><% } %></div>
-            </div>
-            <% } %>
-            <% if (item.terms.length) { %>
-            <div class="terms">
-              <p class="pp-h">Terms &amp; conditions</p>
-              <ul>
-                <% item.terms.forEach(function (term) { %><li><%= term %></li><% }) %>
-              </ul>
-            </div>
-            <% } %>
-          </aside>
-          <% } %>
-        </div>
-        <% } %>
-        <% if (item.past) { %>
-        <div class="ended-note"><span aria-hidden="true">&#9203;</span><span>This promo has ended. Watch this page or our Facebook Page for the next one.</span></div>
-        <% } else { %>
-        <div class="promo-actions">
-          <a class="pp-btn pp-btn-primary" href="<%= item.rentHref || '/browse' %>"<% if (item.rentExternal) { %> target="_blank" rel="noopener"<% } %>>Rent now</a>
-          <a class="pp-btn pp-btn-outline" href="<%= msgHref %>" target="_blank" rel="noopener"><%- msgIcon %>Message us</a>
-        </div>
-        <% } %>
-      </div>
-    </div>
-  </div>
 </article>

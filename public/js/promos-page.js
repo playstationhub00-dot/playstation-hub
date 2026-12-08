@@ -1,43 +1,31 @@
-// Promos list: one row open at a time, and /promos#slug opens that row.
+// Promos list: every row is a button. Enter, Space, or a tap opens the
+// pop-out. /promos#slug opens that promo's pop-out on load.
 (function () {
   var promos = Array.prototype.slice.call(document.querySelectorAll('.pp .promo'));
-  if (!promos.length) return;
+  if (!promos.length || !window.PHPromoPopup) return;
 
-  function setOpen(p, open) {
-    p.classList.toggle('is-open', open);
-    var btn = p.querySelector('.promo-sum');
-    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  function hashId() {
+    try { return decodeURIComponent((location.hash || '').slice(1)); }
+    catch (e) { return (location.hash || '').slice(1); }
   }
 
-  promos.forEach(function (p) {
-    var btn = p.querySelector('.promo-sum');
+  function openFromHash() {
+    var id = hashId();
+    if (!id) return;
+    var row = document.getElementById(id);
+    if (!row || !row.classList.contains('promo')) return;
+    row.scrollIntoView({ block: 'center' });
+    window.PHPromoPopup.open(id);
+  }
+
+  promos.forEach(function (row) {
+    var btn = row.querySelector('.promo-sum');
     if (!btn) return;
     btn.addEventListener('click', function () {
-      var open = !p.classList.contains('is-open');
-      if (open) promos.forEach(function (other) { if (other !== p) setOpen(other, false); });
-      setOpen(p, open);
-      if (history.replaceState) history.replaceState(null, '', open ? '#' + p.id : location.pathname + location.search);
+      window.PHPromoPopup.open(row.id);
     });
   });
 
-  function fromHash(scroll) {
-    var id = '';
-    try { id = decodeURIComponent((location.hash || '').slice(1)); } catch (e) { id = (location.hash || '').slice(1); }
-    if (!id) return false;
-    var target = document.getElementById(id);
-    if (!target || !target.classList.contains('promo')) return false;
-    promos.forEach(function (p) { setOpen(p, p === target); });
-    if (scroll) {
-      setTimeout(function () {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        target.classList.remove('flash');
-        void target.offsetWidth;
-        target.classList.add('flash');
-      }, 60);
-    }
-    return true;
-  }
-
-  fromHash(true);
-  window.addEventListener('hashchange', function () { fromHash(true); });
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
 })();
