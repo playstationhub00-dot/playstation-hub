@@ -1,0 +1,80 @@
+/* Promos page. Scoped under .pp so list styles do not restyle the rest of the site. */
+.pp { --gold: #F5B800; --gold-soft: rgba(245,184,0,.14); width: min(1040px, calc(100% - 48px)); margin: 0 auto; padding: 40px 0 72px; color: #fff; }
+.pp h3 { margin: 0; }
+.pp-head { margin: 0 0 28px; }
+.pp-kicker { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-soft); border: 1px solid rgba(245,184,0,.38); color: var(--gold); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.pp-head h1 { font-size: clamp(30px, 4vw, 44px); font-weight: 900; letter-spacing: -1px; margin: 14px 0 8px; color: #fff; }
+.pp-head p { color: #b5b5b5; margin: 0; font-size: 15px; max-width: 640px; line-height: 1.5; }
+.pp-sec-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; }
+.pp-sec-h h2 { font-size: 20px; margin: 0; font-weight: 800; letter-spacing: -.01em; color: #fff; }
+.pp-count { font-size: 12px; font-weight: 800; color: #bbb; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 999px; padding: 2px 9px; }
+.pp-sec-h .pp-note { margin-left: auto; color: #9a9a9a; font-size: 13px; }
+.pp-list { display: flex; flex-direction: column; gap: 12px; }
+.pp-empty { color: #b5b5b5; margin: 0 0 18px; }
+
+.pp .promo { background: #111; border: 1px solid #242424; border-radius: 16px; overflow: hidden; scroll-margin-top: 84px; }
+.pp .promo-sum { width: 100%; display: grid; grid-template-columns: 168px minmax(0,1fr) auto 28px; align-items: center; gap: 18px; padding: 14px 18px 14px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pp .promo-sum:hover { background: #161616; }
+.pp .promo-sum:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.pp .promo-thumb { display: block; aspect-ratio: 3 / 1; border-radius: 10px; overflow: hidden; background: #0c0c0c; border: 1px solid #2a2a2a; }
+.pp .promo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp .promo-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pp .promo-src { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #8d8d8d; }
+.pp .promo-src .src-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex: none; }
+.pp .promo-src.is-ann .src-dot { background: #6aa9ff; }
+.pp .promo-title { font-size: 18px; font-weight: 800; line-height: 1.25; color: #fff; }
+.pp .promo-teaser { font-size: 14px; color: #a9a9a9; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp .badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 800; letter-spacing: 0; line-height: 1.2; }
+.pp .badge-until { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(245,184,0,.4); }
+.pp .badge-soon { background: rgba(224,36,69,.16); color: #ff7a8c; border: 1px solid rgba(224,36,69,.45); }
+.pp .badge-open { background: rgba(46,204,113,.12); color: #5fd68f; border: 1px solid rgba(46,204,113,.38); }
+.pp .badge-ended { background: #1d1d1d; color: #9a9a9a; border: 1px solid #333; }
+.pp .badge-inline { display: none; }
+.pp .promo-open { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #cfcfcf; background: #1b1b1b; border: 1px solid #2c2c2c; }
+.pp .promo-open svg { width: 14px; height: 14px; }
+.pp .promo-sum:hover .promo-open { color: #111; background: var(--gold); border-color: var(--gold); }
+
+.pp .ann-thumb { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(90% 160% at 0% 50%, #3a2f0c 0%, #17150d 45%, #0c0c0c 100%); color: var(--gold); padding: 0 10px; box-sizing: border-box; }
+.pp .ann-thumb .ico { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(245,184,0,.16); border: 1px solid rgba(245,184,0,.45); }
+.pp .ann-thumb .ico svg { width: 18px; height: 18px; }
+.pp .ann-thumb .txt { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.pp .ann-thumb .txt small { font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #d9c27a; }
+.pp .ann-thumb .txt b { font-size: 15px; font-weight: 900; letter-spacing: .01em; }
+
+.pp-past { margin-top: 44px; }
+.pp-past .pp-sec-h h2 { color: #cfcfcf; }
+.pp .promo.is-past { background: #0d0d0d; border-color: #1d1d1d; }
+.pp .promo.is-past .promo-thumb img, .pp .promo.is-past .ann-thumb { filter: grayscale(1); opacity: .55; }
+.pp .promo.is-past .promo-title { color: #a8a8a8; }
+.pp .promo.is-past .promo-teaser { color: #777; }
+
+@media (max-width: 820px) {
+  .pp { width: calc(100% - 32px); padding: 26px 0 40px; }
+  .pp-head { margin-bottom: 22px; }
+  .pp .promo-sum { grid-template-columns: 108px minmax(0,1fr) 24px; grid-template-areas: "thumb text open" "thumb badge open"; column-gap: 12px; row-gap: 7px; padding: 12px; }
+  .pp .promo-thumb { grid-area: thumb; align-self: center; border-radius: 8px; }
+  .pp .promo-text { grid-area: text; align-self: end; }
+  .pp .promo-sum > .badge { grid-area: badge; justify-self: start; align-self: start; padding: 3px 9px; font-size: 11.5px; }
+  .pp .promo-open { grid-area: open; width: 24px; height: 24px; align-self: center; }
+  .pp .promo-src { font-size: 10px; }
+  .pp .promo-title { font-size: 15.5px; }
+  .pp .promo-teaser { font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pp-sec-h .pp-note { display: none; }
+  .pp .ann-thumb { gap: 14px; }
+  .pp .ann-thumb .ico { width: 46px; height: 46px; }
+  .pp .ann-thumb .ico svg { width: 24px; height: 24px; }
+  .pp .ann-thumb .txt small { font-size: 11px; }
+  .pp .ann-thumb .txt b { font-size: 22px; }
+}
+
+@media (max-width: 640px) {
+  .pp .promo-sum { display: grid; grid-template-columns: minmax(0,1fr) auto 28px; grid-template-areas: "thumb thumb thumb" "text text open"; column-gap: 10px; row-gap: 10px; padding: 10px 12px 14px; }
+  .pp .promo-thumb { grid-area: thumb; flex: none; border-radius: 10px; }
+  .pp .promo-text { grid-area: text; gap: 3px; }
+  .pp .promo-sum > .badge { display: none; }
+  .pp .promo-open { grid-area: open; align-self: start; margin-top: 18px; width: 28px; height: 28px; }
+  .pp .promo-src { display: flex; }
+  .pp .promo-src .badge-inline { display: inline-flex; margin-left: auto; padding: 3px 9px; font-size: 11.5px; }
+  .pp .promo-title { font-size: 16.5px; }
+  .pp .promo-teaser { font-size: 13px; -webkit-line-clamp: 2; }
+}

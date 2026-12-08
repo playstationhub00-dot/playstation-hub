@@ -1,0 +1,8 @@
+<%
+  const popupFeed = (typeof promoFeed !== 'undefined' && promoFeed && promoFeed.popup) ? promoFeed.popup : [];
+%>
+<% if (popupFeed.length) { %>
+<link rel="stylesheet" href="/css/promo-popup.css?v=<%= assetV %>">
+<script type="application/json" id="promoPopupData"><%- JSON.stringify(popupFeed).replace(/</g, '\\u003c') %></script>
+<script src="/js/promo-popup.js?v=<%= assetV %>"></script>
+<% } %>

@@ -21,14 +21,15 @@
   <article class="ann-banner-slide<%= i === 0 ? ' on' : '' %><%= slide.variant ? ' ann-var-' + slide.variant : '' %> ann-aud-<%= slide.audience %> ann-dev-<%= slide.device %>" data-audience="<%= slide.audience %>" data-device="<%= slide.device %>"<% if (slide.sourceKey) { %> data-source="<%= slide.sourceKey %>"<% } %><% if (bannerMany) { %> aria-roledescription="slide" aria-label="<%= (i + 1) + ' of ' + bannerSlides.length + (slideName ? ': ' + slideName : '') %>"<% } %><% if (i !== 0) { %> aria-hidden="true"<% } %>>
     <% if (slide.variant === 'poster') {
       const posterAlt = slide.caption || 'PlayStation Hub promo';
+      const popSlug = (typeof promoFeed !== 'undefined' && promoFeed && promoFeed.byPath) ? (promoFeed.byPath[slide.image] || '') : '';
     %>
     <% if (slide.link) { %>
-    <a class="ann-banner-poster" href="<%= slide.link %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %> style="--ann-poster:url('<%= slide.image %>')">
+    <a class="ann-banner-poster" href="<%= slide.link %>"<% if (popSlug) { %> data-popup-promo="<%= popSlug %>"<% } %><% if (slide.external) { %> target="_blank" rel="noopener"<% } %> style="--ann-poster:url('<%= slide.image %>')">
       <img class="ann-poster-main" src="<%= slide.image %>" alt="<%= posterAlt %>"<% if (slide.width && slide.height) { %> width="<%= slide.width %>" height="<%= slide.height %>"<% } %> decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
       <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
     </a>
     <% } else { %>
-    <div class="ann-banner-poster" style="--ann-poster:url('<%= slide.image %>')">
+    <div class="ann-banner-poster"<% if (popSlug) { %> data-popup-promo="<%= popSlug %>" role="button" tabindex="0"<% } %> style="--ann-poster:url('<%= slide.image %>')">
       <img class="ann-poster-main" src="<%= slide.image %>" alt="<%= posterAlt %>"<% if (slide.width && slide.height) { %> width="<%= slide.width %>" height="<%= slide.height %>"<% } %> decoding="async"<% if (i === 0) { %> fetchpriority="high"<% } else { %> loading="lazy"<% } %>>
       <% if (slide.caption) { %><span class="ann-banner-poster-cap"><%= slide.caption %></span><% } %>
     </div>

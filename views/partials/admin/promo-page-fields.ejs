@@ -1,0 +1,82 @@
+<%#
+  Optional Promos page copy. Dates already exist on an announcement
+  (Where & when); a hero poster has no dates, so those inputs are included
+  when promoDates is set. promoForm wraps a hero slide's own save form.
+  Locals: promoRow, promoDates, promoForm, promoPath, promoIndex, promoOpen.
+%>
+<%
+  const row = (typeof promoRow !== 'undefined' && promoRow) ? promoRow : {};
+  const withDates = typeof promoDates !== 'undefined' && promoDates;
+  const ownForm = typeof promoForm !== 'undefined' && promoForm;
+  const onPromos = row.show_on_promos !== false;
+  const filled = !!(row.slug || row.teaser || row.description || row.claim_steps || row.terms || row.rent_url || row.start_on || row.end_on || row.show_on_promos === false);
+  const openFlag = typeof promoOpen !== 'undefined' ? promoOpen : undefined;
+  const open = openFlag === true || (openFlag !== false && filled);
+%>
+<% if (ownForm) { %>
+<form method="POST" action="/admin/hero-slides/promo" class="hero-promo-edit">
+  <input type="hidden" name="path" value="<%= promoPath || '' %>">
+  <input type="hidden" name="index" value="<%= promoIndex != null ? promoIndex : '' %>">
+<% } %>
+<details class="set-fold"<%= open ? ' open' : '' %>>
+  <summary>Promos page <span>Slug, teaser, how to claim, terms, and the Rent now link</span></summary>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>Show on the Promos page</label>
+      <p class="set-hint">On by default. Turn it off to keep this off /promos. The homepage hero and the announcement bar are unchanged.</p>
+      <input type="hidden" name="show_on_promos" value="0">
+      <label class="toggle-switch"><input type="checkbox" name="show_on_promos" value="1" <%= onPromos ? 'checked' : '' %>><span class="toggle-slider"></span></label>
+    </div>
+    <div class="form-group">
+      <label>Slug</label>
+      <p class="set-hint">Optional. Used for /promos#slug. Blank builds one from the title.</p>
+      <input type="text" name="slug" maxlength="60" value="<%= row.slug || '' %>" placeholder="rent-2-get-1">
+    </div>
+    <div class="form-group full">
+      <label>Teaser</label>
+      <p class="set-hint">One line under the title. Blank uses the announcement text, or the poster caption.</p>
+      <input type="text" name="teaser" maxlength="180" value="<%= row.teaser || '' %>">
+    </div>
+    <% if (withDates) { %>
+    <div class="form-group">
+      <label>Title on the Promos page</label>
+      <p class="set-hint">Blank uses the caption.</p>
+      <input type="text" name="title" maxlength="120" value="<%= row.title || '' %>">
+    </div>
+    <div class="form-group">
+      <label>Starts</label>
+      <p class="set-hint">Philippines time. Optional. Hidden on the Promos page until this day.</p>
+      <input type="date" name="start_on" value="<%= row.start_on || '' %>">
+    </div>
+    <div class="form-group">
+      <label>Ends</label>
+      <p class="set-hint">Philippines time. Optional. After this day it moves to Past promos. Blank means Ongoing.</p>
+      <input type="date" name="end_on" value="<%= row.end_on || '' %>">
+    </div>
+    <% } %>
+    <div class="form-group full">
+      <label>Description</label>
+      <p class="set-hint">About this promo. Leave blank to hide that section.</p>
+      <textarea name="description" rows="4" maxlength="2000"><%= row.description || '' %></textarea>
+    </div>
+    <div class="form-group full">
+      <label>How to claim</label>
+      <p class="set-hint">One step per line. Leave blank to hide the list.</p>
+      <textarea name="claim_steps" rows="4" maxlength="2000"><%= row.claim_steps || '' %></textarea>
+    </div>
+    <div class="form-group full">
+      <label>Terms &amp; conditions</label>
+      <p class="set-hint">One term per line. Leave blank to hide the box.</p>
+      <textarea name="terms" rows="4" maxlength="2000"><%= row.terms || '' %></textarea>
+    </div>
+    <div class="form-group">
+      <label>Rent now link</label>
+      <p class="set-hint">Blank uses /browse. Past promos do not show the button.</p>
+      <input type="text" name="rent_url" maxlength="300" value="<%= row.rent_url || '' %>" placeholder="/browse">
+    </div>
+  </div>
+</details>
+<% if (ownForm) { %>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Save promos page</button></div>
+</form>
+<% } %>
