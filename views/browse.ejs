@@ -1,11 +1,24 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en"<%- priceMode === 'perm' ? ' class="pm-mode-perm"' : '' %>>
 <head>
   <%- include('partials/head', { page: 'browse' }) %>
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/browse-filters.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/css/browse-perm.css?v=<%= assetV %>">
+  <script>
+  (function () {
+    var forced = <%- JSON.stringify(priceMode || '') %>;
+    var mode = forced === 'perm' || forced === 'rent' ? forced : '';
+    if (!mode) {
+      try { mode = localStorage.getItem('pshub_browse_price_mode') === 'perm' ? 'perm' : 'rent'; }
+      catch (e) { mode = 'rent'; }
+    }
+    if (mode === 'perm') document.documentElement.classList.add('pm-mode-perm');
+    window.__pshubPriceMode = mode;
+  })();
+  </script>
 </head>
-<body class="browse-page hub rent-page">
+<body class="browse-page hub rent-page<%= priceMode === 'perm' ? ' pm-mode-perm' : '' %>">
 
 <%- include('partials/announcement') %>
 <%- include('partials/nav', { active: 'browse' }) %>
@@ -28,9 +41,18 @@
   <div class="bf-top-in">
     <form class="bf-search" id="bfSearchForm" method="get" action="/browse" role="search">
       <% if (view.tab !== 'all') { %><input type="hidden" name="tab" value="<%= view.tab %>"><% } %>
+      <% if (priceMode === 'perm' || priceMode === 'rent') { %><input type="hidden" name="prices" value="<%= priceMode === 'perm' ? 'permanent' : 'rent' %>"><% } %>
       <input type="search" id="bfSearch" name="search" value="<%= state.search %>" placeholder="Search games" aria-label="Search games" autocomplete="off" enterkeyhint="search">
       <button type="button" class="bf-search-x" id="bfSearchX"<%= state.search ? '' : ' hidden' %> aria-label="Clear search">✕</button>
     </form>
+    <div class="pm-switch" id="pmSwitch">
+      <span class="pm-switch-l" id="pmSwitchL">Show prices for</span>
+      <div class="pm-seg" role="radiogroup" aria-labelledby="pmSwitchL">
+        <button type="button" class="pm-seg-btn<%= priceMode === 'perm' ? '' : ' on' %>" data-mode="rent" role="radio" aria-checked="<%= priceMode === 'perm' ? 'false' : 'true' %>">Rent</button>
+        <button type="button" class="pm-seg-btn<%= priceMode === 'perm' ? ' on' : '' %>" data-mode="perm" role="radio" aria-checked="<%= priceMode === 'perm' ? 'true' : 'false' %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/></svg><span>Permanent</span></button>
+      </div>
+      <span class="pm-switch-hint" id="pmHint">One-time price · yours forever</span>
+    </div>
     <nav class="bf-tabs" id="bfTabs" aria-label="Collections">
       <% view.tabs.forEach(t => { %><a class="bf-tab<%= t.on ? ' on' : '' %>" data-tab="<%= t.key %>" href="<%= t.href %>"<%- t.on ? ' aria-current="page"' : '' %>><%= t.label %> <span class="bf-tab-n"><%= t.count %></span></a><% }) %>
     </nav>
@@ -53,6 +75,7 @@
       <% if (view.tab !== 'all') { %><input type="hidden" name="tab" value="<%= view.tab %>"><% } %>
       <% if (view.sort !== view.sorts[0].key) { %><input type="hidden" name="sort" value="<%= view.sort %>"><% } %>
       <% if (state.search) { %><input type="hidden" name="search" value="<%= state.search %>"><% } %>
+      <% if (priceMode === 'perm' || priceMode === 'rent') { %><input type="hidden" name="prices" value="<%= priceMode === 'perm' ? 'permanent' : 'rent' %>"><% } %>
       <% view.groups.forEach(gr => { if (gr.key === 'price') return; %>
       <section class="bf-sec" data-group="<%= gr.key %>">
         <div class="bf-sec-head">
@@ -117,7 +140,7 @@
   </div>
 
   <div class="games-grid rentals-grid" id="bfGrid"<%= view.kind === 'games' && !emptyCopy.deluxe ? '' : ' hidden' %>>
-    <% gridFacts.forEach(f => { %><div class="bf-item" data-id="<%= f.id %>"<%= leadGames.includes(f.id) ? '' : ' hidden' %>><% if (f.rank && f.rank <= 10) { %><span class="bf-rank bf-rk-<%= f.rank %>"<%= view.ranked ? '' : ' hidden' %>>#<%= f.rank %></span><% } %><%- include('partials/game-card', { game: gamesById[f.id] }) %></div><% }) %>
+    <% gridFacts.forEach(f => { %><div class="bf-item" data-id="<%= f.id %>"<%= leadGames.includes(f.id) ? '' : ' hidden' %>><% if (f.rank && f.rank <= 10) { %><span class="bf-rank bf-rk-<%= f.rank %>"<%= view.ranked ? '' : ' hidden' %>>#<%= f.rank %></span><% } %><%- include('partials/game-card', { game: gamesById[f.id], browsePrices: true }) %></div><% }) %>
     <a class="bf-ask" id="bfAsk" href="/requests">
       <span class="bf-ask-plus" aria-hidden="true">+</span>
       <span class="bf-ask-title">Can’t find your game?</span>

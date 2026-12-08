@@ -30,7 +30,8 @@
   ];
   var SORTS = {
     discount: 'Biggest discount', 'most-rented': 'Most rented', newest: 'Newest first', 'price-asc': 'Lowest price',
-    'price-desc': 'Price: high to low', az: 'A–Z', release: 'Release date', avail: 'Available first'
+    'price-desc': 'Price: high to low', az: 'A–Z', release: 'Release date', avail: 'Available first',
+    'perm-asc': 'Permanent price: low to high', 'perm-desc': 'Permanent price: high to low'
   };
   var GAME_SORTS = ['newest', 'price-asc', 'most-rented', 'avail'];
   var DEFAULT_SORT = { 'most-rented': 'most-rented', 'new': 'newest', 'coming-soon': 'release', deals: 'discount', psplus: 'az' };
@@ -87,16 +88,21 @@
   function kindOf(tab) { return tab === 'coming-soon' ? 'soon' : tab === 'psplus' ? 'psplus' : 'games'; }
 
   // The Sort menu's choices for a tab; the tab's default first.
-  function sortsFor(tab) {
-    if (tab === 'coming-soon') return ['release', 'az'];
-    if (tab === 'psplus') return ['az'];
-    if (tab === 'deals') return ['discount'].concat(GAME_SORTS);
-    if (tab === 'new') return ['newest'].concat(GAME_SORTS.filter(function (k) { return k !== 'newest'; }));
-    return GAME_SORTS;
+  function sortsFor(tab, priceMode) {
+    var list;
+    if (tab === 'coming-soon') list = ['release', 'az'];
+    else if (tab === 'psplus') list = ['az'];
+    else if (tab === 'deals') list = ['discount'].concat(GAME_SORTS);
+    else if (tab === 'new') list = ['newest'].concat(GAME_SORTS.filter(function (k) { return k !== 'newest'; }));
+    else list = GAME_SORTS.slice();
+    // Permanent-price orders exist only while Browse is showing permanent prices.
+    // Coming soon and PS Plus Deluxe have no permanent price to sort.
+    if (priceMode === 'perm' && tab !== 'coming-soon' && tab !== 'psplus') list = list.concat(['perm-asc', 'perm-desc']);
+    return list;
   }
   function defaultSort(tab) { return DEFAULT_SORT[tab] || 'newest'; }
   // The order in use: the address's choice when the tab offers it, else the tab's default.
-  function sortOf(s) { return sortsFor(s.tab).indexOf(s.sort) >= 0 ? s.sort : defaultSort(s.tab); }
+  function sortOf(s) { return sortsFor(s.tab, s.priceMode).indexOf(s.sort) >= 0 ? s.sort : defaultSort(s.tab); }
 
   var STOCKS = [['open', 'Available'], ['last', 'Last slot'], ['full', 'Full']];
   var BANDS = [
@@ -110,12 +116,14 @@
   }
 
   function clone(s) {
-    return {
+    var n = {
       tab: s.tab, sort: s.sort, search: s.search,
       tiers: s.tiers.slice(), bands: (s.bands || []).slice(), consoles: s.consoles.slice(), genres: s.genres.slice(), prices: s.prices.slice(),
       stocks: (s.stocks || []).slice(), accounts: (s.accounts || []).slice(),
       wmin: s.wmin == null ? null : s.wmin, wmax: s.wmax == null ? null : s.wmax
     };
+    if (s.priceMode === 'perm' || s.priceMode === 'rent') n.priceMode = s.priceMode;
+    return n;
   }
 
   // URL query (Express req.query or Object.fromEntries(URLSearchParams)) → state.
@@ -135,6 +143,9 @@
     else if (first(q.psplus) === '1') s.tab = 'psplus';
     var sort = first(q.sort);
     s.sort = SORTS[sort] ? sort : '';
+    var prices = first(q.prices);
+    if (prices === 'permanent' || prices === 'perm') s.priceMode = 'perm';
+    else if (prices === 'rent') s.priceMode = 'rent';
     var search = first(q.search);
     s.search = String(search == null ? '' : search).trim();
     s.tiers = list(q.tier).filter(function (t) { return /^\d+$/.test(t); });
@@ -217,6 +228,8 @@
     if (s.bands && s.bands.length) parts.push('band=' + s.bands.join(','));
     if (s.wmin != null) parts.push('wmin=' + s.wmin);
     if (s.wmax != null) parts.push('wmax=' + s.wmax);
+    if (s.priceMode === 'perm') parts.push('prices=permanent');
+    else if (s.priceMode === 'rent') parts.push('prices=rent');
     return parts.join('&');
   }
 
@@ -589,6 +602,10 @@
     newest: function (a, b) { return cmp(a.released, b.released, -1); },
     'price-asc': function (a, b) { return cmp(a.from, b.from, 1); },
     'price-desc': function (a, b) { return cmp(a.from, b.from, -1); },
+    // Cheaper permanent price. A game with none (rent only) is null and stays last
+    // in either direction — cmp already sends a missing value to the end.
+    'perm-asc': function (a, b) { return cmp(a.perm, b.perm, 1); },
+    'perm-desc': function (a, b) { return cmp(a.perm, b.perm, -1); },
     avail: function (a, b) { return cmp(a.avail ? 0 : 1, b.avail ? 0 : 1, 1); },
     discount: function (a, b) { return (b.deal || 0) - (a.deal || 0); },
     release: function (a, b) { return a.order - b.order; },
@@ -671,7 +688,7 @@
       label: tabLabel(s.tab),
       kind: kind,
       sort: sort,
-      sorts: sortsFor(s.tab).map(function (k) { return { key: k, label: SORTS[k], on: k === sort }; }),
+      sorts: sortsFor(s.tab, s.priceMode).map(function (k) { return { key: k, label: SORTS[k], on: k === sort }; }),
       tabs: TABS.filter(function (t) { return tabVisible(data, t[0]); }).map(function (t) {
         var other = withTab(s, t[0]);
         return { key: t[0], label: t[1], count: matches(data, other, ctx, newIds).length, on: t[0] === s.tab, href: href(other) };

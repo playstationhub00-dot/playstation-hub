@@ -144,6 +144,26 @@ ok('#1–#10 badges only on Most rented in Most rented order', () => {
   assert.strictEqual(v({ tab: 'most-rented', sort: 'price-asc' }).ranked, false);
   assert.strictEqual(v({}).ranked, false);
 });
+ok('permanent price sort is offered only in permanent mode, and rent-only games stay last', () => {
+  const priced = games.map(f => Object.assign({}, f));
+  priced[0].perm = 3000; // Elden
+  priced[1].perm = 1500; // Tekken
+  priced[3].perm = 1500; // GTA, same price as Tekken so the title breaks the tie
+  const d = { games: priced, soon, psplus };
+  const view = q => C.view(d, C.cleanState(C.parseState(q), ctx, d), ctx);
+  assert.deepStrictEqual(view({}).sorts.map(o => o.key), ['newest', 'price-asc', 'most-rented', 'avail']);
+  assert.deepStrictEqual(view({ sort: 'perm-asc' }).ids, view({}).ids, 'rent mode drops a permanent sort');
+  const asc = view({ prices: 'permanent', sort: 'perm-asc' });
+  assert.deepStrictEqual(asc.sorts.map(o => o.key), ['newest', 'price-asc', 'most-rented', 'avail', 'perm-asc', 'perm-desc']);
+  assert.strictEqual(asc.sorts.find(o => o.key === 'perm-asc').label, 'Permanent price: low to high');
+  assert.strictEqual(asc.sorts.find(o => o.key === 'perm-desc').label, 'Permanent price: high to low');
+  assert.deepStrictEqual(asc.ids, [4, 2, 1, 6, 7, 3, 5], 'cheaper first; games with no permanent price last');
+  assert.deepStrictEqual(view({ prices: 'permanent', sort: 'perm-desc' }).ids, [1, 4, 2, 6, 7, 3, 5]);
+  assert.deepStrictEqual(view({ prices: 'permanent', tab: 'coming-soon' }).sorts.map(o => o.key), ['release', 'az']);
+  assert.deepStrictEqual(view({ prices: 'rent', sort: 'perm-asc' }).sorts.map(o => o.key), ['newest', 'price-asc', 'most-rented', 'avail']);
+  assert.strictEqual(C.href(C.parseState({ prices: 'permanent', sort: 'perm-asc' })), '/browse?sort=perm-asc&prices=permanent');
+  assert.strictEqual(C.toQuery(C.parseState({ prices: 'rent' })), 'prices=rent');
+});
 
 console.log('\nSearch and filters');
 ok('search ignores case, punctuation and accents, and cod means Call of Duty', () => {

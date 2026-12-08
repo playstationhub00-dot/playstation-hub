@@ -151,6 +151,33 @@
       renderPanel();
       draft = null;
     }
+    syncPriceMode();
+  }
+  // Permanent mode is a display switch on top of the catalog. The core hides
+  // its two sort options unless state.priceMode is 'perm', and orders by the
+  // cheaper permanent price (facts.perm), with rent-only games last.
+  function syncPriceMode() {
+    var perm = state.priceMode === 'perm';
+    document.documentElement.classList.toggle('pm-mode-perm', perm);
+    document.body.classList.toggle('pm-mode-perm', perm);
+    each(document, '.pm-seg-btn', function (b) {
+      var on = b.getAttribute('data-mode') === (perm ? 'perm' : 'rent');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    each(document, '#bfGrid a.game-card', function (a) {
+      var rent = a.getAttribute('data-rent-href');
+      var buy = a.getAttribute('data-buy-href');
+      if (!rent && !buy) return;
+      a.setAttribute('href', perm && buy ? buy : (rent || a.getAttribute('href')));
+    });
+  }
+  function setPriceMode(mode) {
+    var next = copy(state);
+    next.priceMode = mode === 'perm' ? 'perm' : 'rent';
+    if (next.priceMode !== 'perm' && (next.sort === 'perm-asc' || next.sort === 'perm-desc')) next.sort = '';
+    try { localStorage.setItem('pshub_browse_price_mode', next.priceMode); } catch (e) {}
+    go(next);
   }
   function go(next) {
     state = next;
@@ -196,6 +223,21 @@
     search.blur();
   });
   $('bfSort').addEventListener('change', function () { go(C.withSort(state, $('bfSort').value)); });
+  var seg = document.querySelector('.pm-seg');
+  if (seg) {
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('.pm-seg-btn');
+      if (!b) return;
+      setPriceMode(b.getAttribute('data-mode'));
+    });
+    seg.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      setPriceMode(state.priceMode === 'perm' ? 'rent' : 'perm');
+      var on = seg.querySelector('.pm-seg-btn.on');
+      if (on) on.focus();
+    });
+  }
   $('bfReset').addEventListener('click', function (e) {
     e.preventDefault();
     search.value = '';
@@ -500,6 +542,9 @@
     if (typeof openReserveModal === 'function') openReserveModal(reserve.getAttribute('data-reserve') || '');
   });
 
+  // A saved Permanent choice, when the address did not say otherwise. The head
+  // script already painted that mode; this keeps the sort menu in step.
+  if (!state.priceMode && window.__pshubPriceMode === 'perm') state.priceMode = 'perm';
   // Old links to the Coming soon slider (/browse#comingSoon) open its tab.
   if (location.hash === '#comingSoon') {
     if (C.tabVisible(data, 'coming-soon')) state = C.withTab(state, 'coming-soon');

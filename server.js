@@ -72,6 +72,7 @@ const extensions = require('./lib/extensions');
 const refunds = require('./lib/refunds');
 const rentAudit = require('./lib/rent-audit');
 const buyPricing = require('./lib/buy-pricing');
+const browsePerm = require('./lib/browse-perm');
 const buyView = require('./lib/buy-view');
 const buyCatalogCore = require('./public/js/buy-catalog-core');
 const reservations = require('./lib/reservations');
@@ -485,6 +486,7 @@ app.locals.holdsLib = holdsLib;
 // the same predicate the order route enforces
 app.locals.buyTypeSellable = buyTypeSellable;
 app.locals.buyOption = buyOption;
+app.locals.browsePermOffer = (game, summary, promo) => browsePerm.offer(game, summary, promo, getPriceCategories());
 // Expose promo discount lookup so game cards can show the final discounted price, not just the badge
 app.locals.getPromoDiscountPct = (promo, days) => getPromoDiscountPct(promo, days);
 // A specific game's rent discount (its own % if set, else the site promo) — see
@@ -3053,6 +3055,9 @@ function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso, holdMap) {
   const finals = [[g.nt_price_7d, 7], [g.nt_price_30d, 30], ...(a.hasTrophy ? [[g.tr_price_7d, 7], [g.tr_price_30d, 30]] : [])]
     .filter(([base]) => base > 0)
     .map(([base, d]) => gameDiscount.applyPct(base, gameDiscount.discountPct(g, d, promo)));
+  // Cheaper permanent price, for the permanent-mode sort. Null when the game
+  // has none, so those cards stay at the end of that sort.
+  const permOffer = browsePerm.offer(g, accountSummaryMap[g.id] || null, promo, getPriceCategories());
   return {
     id: g.id,
     title: g.title,
@@ -3093,7 +3098,8 @@ function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso, holdMap) {
     pinned: !!g.pinned,
     pinnedAt: g.pinned && g.pinnedAt ? g.pinnedAt : null,
     released: g.release_date && g.release_date !== 'TBA' && g.release_date <= todayIso ? g.release_date : null,
-    deal: (gameDiscount.specialDeal(g, promo) || {}).pct || 0
+    deal: (gameDiscount.specialDeal(g, promo) || {}).pct || 0,
+    perm: permOffer.sort
   };
 }
 
@@ -3355,7 +3361,8 @@ app.get('/browse', asyncRoute(async (req, res) => {
     catalogHtml: view.catalog.length ? browseCore.catalogSectionHtml(view.catalog, psplusNt, browseCore.CATALOG_PREVIEW) : '',
     browseData: { games: facts, soon, psplus: ps.items, ctx, state, psplusFrom: ps.from, psplusNt },
     announcement: getAnnouncement(), announcements: getAnnouncements(),
-    settings: browseSettings, promo, accountSummaryMap, slotHoldMap: holdMap
+    settings: browseSettings, promo, accountSummaryMap, slotHoldMap: holdMap,
+    priceMode: state.priceMode === 'perm' ? 'perm' : (state.priceMode === 'rent' ? 'rent' : '')
   });
 }));
 
