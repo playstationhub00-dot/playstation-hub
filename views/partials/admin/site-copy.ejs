@@ -1,0 +1,124 @@
+<%
+  const scSettings = typeof settings !== 'undefined' ? settings : {};
+  const scCopy = scSettings.copy || {};
+  const scHomeSaved = scCopy.home || {};
+  const scFaqSaved = scCopy.faq || {};
+  const scSeoSaved = scCopy.seo || {};
+  const scDeposit = (scSettings.promo && scSettings.promo.deposit) || 100;
+  const scLate = (scSettings.promo && scSettings.promo.late_fee_per_day != null) ? scSettings.promo.late_fee_per_day : 20;
+  const scLive = siteCopy.home(scSettings, { deposit: scDeposit, late: scLate });
+  const scFaqOpts = {
+    deposit: scDeposit,
+    lateFee: scLate,
+    paymentSentence: paymentNote(scSettings),
+    email: siteCopy.email(scSettings),
+    messengerHref: messenger.href(scSettings),
+    facebookHref: messenger.facebookHref(scSettings)
+  };
+  const scFaqItems = faqPages.faqItems(scFaqOpts).concat(faqPages.homeItems({ deposit: scDeposit, lateFee: scLate }));
+  const scSeoBare = Object.assign({}, scSettings, { copy: Object.assign({}, scCopy, { seo: {} }) });
+  const homeFields = [
+    ['tagline', 'Tagline', 2],
+    ['new_intro', 'New releases intro', 2],
+    ['popular_intro', 'Popular games intro', 1],
+    ['soon_intro', 'Coming soon intro', 2],
+    ['how_heading', 'How renting works heading', 1],
+    ['how_lede', 'How renting works intro', 2],
+    ['how_1_title', 'Step 1 title', 1],
+    ['how_1_body', 'Step 1 text', 2],
+    ['how_2_title', 'Step 2 title', 1],
+    ['how_2_body', 'Step 2 text', 2],
+    ['how_3_title', 'Step 3 title', 1],
+    ['how_3_body', 'Step 3 text', 2],
+    ['accounts_heading', 'Account types heading', 1],
+    ['accounts_lede', 'Account types intro', 2],
+    ['nt_lines', 'Non-Trophy card (one line per point)', 4],
+    ['nt_fine', 'Non-Trophy note', 1],
+    ['tr_lines', 'Trophy card (one line per point). {deposit} and {late} stay the live amounts', 4],
+    ['tr_fine', 'Trophy note', 1],
+    ['ps4_lines', 'PS4 Primary card (one line per point)', 4],
+    ['ps4_fine', 'PS4 Primary note', 1],
+    ['reviews_heading', 'Reviews heading', 1],
+    ['reviews_lede', 'Reviews intro', 2],
+    ['reviews_link', 'Facebook reviews link text', 1]
+  ];
+  function scHomeValue(key) {
+    if (key === 'how_2_body') return scLive.how_2_body;
+    return scHomeSaved[key] || siteCopy.HOME[key] || '';
+  }
+%>
+<div class="adm-card" id="sec-site-copy">
+  <div class="adm-card-head" style="border-left:3px solid #38bdf8;">
+    <div class="sa-left">
+      <div class="sa-icon" style="background:rgba(56,189,248,0.15);">✏️</div>
+      <div>
+        <div class="sa-title">Site text</div>
+        <div class="sa-desc">Hours, contact, Messenger, homepage, FAQ, and Google titles. Blank saves the wording the site already uses.</div>
+      </div>
+    </div>
+  </div>
+  <div class="adm-card-body">
+    <form method="POST" action="/admin/site-copy">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Business hours</label>
+          <input type="text" name="hours" value="<%= scCopy.hours || siteCopy.HOURS %>">
+        </div>
+        <div class="form-group">
+          <label>Contact email</label>
+          <input type="email" name="email" value="<%= scCopy.email || siteCopy.EMAIL %>">
+        </div>
+        <div class="form-group">
+          <label>Messenger handle</label>
+          <p class="set-hint">Same Facebook page handle as Settings → Payments. Every m.me link uses it. Blank falls back to PlaystationHub00.</p>
+          <input type="text" name="fb_page_username" value="<%= scSettings.fb_page_username || 'PlaystationHub00' %>" placeholder="PlaystationHub00">
+        </div>
+        <div class="form-group full"><label class="set-kicker">Homepage</label></div>
+        <% homeFields.forEach(function (row) { %>
+        <div class="form-group <%= row[2] > 1 ? 'full' : '' %>">
+          <label><%= row[1] %></label>
+          <% if (row[2] > 1) { %>
+          <textarea name="home_<%= row[0] %>" rows="<%= row[2] %>"><%= scHomeValue(row[0]) %></textarea>
+          <% } else { %>
+          <input type="text" name="home_<%= row[0] %>" value="<%= scHomeValue(row[0]) %>">
+          <% } %>
+        </div>
+        <% }) %>
+      </div>
+      <details style="margin-top:1rem;">
+        <summary style="cursor:pointer;font-weight:700;color:#fff;">FAQ answers</summary>
+        <p class="set-hint">Each box is the answer customers see. Clearing it and saving puts the original answer back. Deposit and late-fee numbers in the original answers still follow Pricing.</p>
+        <% scFaqItems.forEach(function (item) { if (!item.id) return; %>
+        <div class="form-group full" style="margin-top:0.75rem;">
+          <label><%= item.q %></label>
+          <textarea name="faq_<%= item.id %>" rows="3"><%= (scFaqSaved[item.id] || item.text) %></textarea>
+        </div>
+        <% }) %>
+      </details>
+      <details style="margin-top:1rem;" id="sec-seo">
+        <summary style="cursor:pointer;font-weight:700;color:#fff;">SEO titles and descriptions</summary>
+        <p class="set-hint">Google title and description for each page. Leave a box as it is and it keeps following the payment methods that are switched on. Card is never added.</p>
+        <% siteCopy.SEO_PAGES.forEach(function (row) {
+          const key = row[0];
+          const page = key === 'home'
+            ? seo.homePage({ settings: scSeoBare, payment_methods: scSettings.payment_methods })
+            : seo.staticPage(key, { settings: scSeoBare, payment_methods: scSettings.payment_methods });
+          const titleVal = scSeoSaved[key + '_title'] || page.title;
+          const descVal = scSeoSaved[key + '_description'] || page.description;
+        %>
+        <div class="form-group full" style="margin-top:0.75rem;">
+          <label><%= row[1] %> title</label>
+          <input type="text" name="seo_<%= key %>_title" value="<%= titleVal %>">
+        </div>
+        <div class="form-group full">
+          <label><%= row[1] %> description</label>
+          <textarea name="seo_<%= key %>_description" rows="2"><%= descVal %></textarea>
+        </div>
+        <% }) %>
+      </details>
+      <div class="form-actions" style="margin-top:1rem;">
+        <button type="submit" class="btn btn-primary">Save site text</button>
+      </div>
+    </form>
+  </div>
+</div>

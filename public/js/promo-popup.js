@@ -7,7 +7,7 @@
   try { DATA = node ? JSON.parse(node.textContent || '[]') : []; } catch (e) { DATA = []; }
   if (!DATA.length) return;
 
-  var MSG = 'http://m.me/PlaystationHub00';
+  var MSG = (typeof window !== 'undefined' && window.PSH_MESSENGER) || 'http://m.me/PlaystationHub00';
   var activeCount = DATA.filter(function (d) { return !d.past; }).length;
 
   function el(tag, cls, text) {
@@ -194,6 +194,7 @@
   function open(id) {
     var i = indexOf(id);
     if (i < 0) return;
+    try { document.dispatchEvent(new CustomEvent('psh-poster-open')); } catch (e) {}
     idx = i;
     var btn = rowButton(DATA[i].slug);
     fromRow = !!btn;

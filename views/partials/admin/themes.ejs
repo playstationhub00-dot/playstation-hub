@@ -88,31 +88,6 @@
             <p class="set-hint">Philippines time. Optional. This minute is not included.</p>
             <input type="datetime-local" name="<%= p.id %>_end" value="<%= row.end || '' %>">
           </div>
-          <div class="form-group">
-            <label>Headline, before the highlight</label>
-            <input type="text" name="<%= p.id %>_line1" maxlength="80" value="<%= row.line1 || '' %>" placeholder="<%= p.id === 'classic' ? 'Blank keeps Hero Text' : '' %>">
-          </div>
-          <div class="form-group">
-            <label>Highlighted words</label>
-            <input type="text" name="<%= p.id %>_highlight" maxlength="80" value="<%= row.highlight || '' %>">
-          </div>
-          <div class="form-group">
-            <label>Headline, after the highlight</label>
-            <input type="text" name="<%= p.id %>_line2" maxlength="80" value="<%= row.line2 || '' %>">
-          </div>
-          <div class="form-group">
-            <label>Hero image</label>
-            <p class="set-hint">First slide on the homepage banner.</p>
-            <% if (row.hero_image) { %>
-            <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem;">
-              <img src="<%= row.hero_image %>" alt="" style="height:42px;width:74px;object-fit:cover;border-radius:6px;">
-              <label style="display:flex;align-items:center;gap:0.35rem;color:#e74c3c;font-size:0.82rem;">
-                <input type="checkbox" name="<%= p.id %>_hero_clear"> Remove
-              </label>
-            </div>
-            <% } %>
-            <input type="file" name="hero_<%= p.id %>" accept="image/*">
-          </div>
         </div>
       </div>
       <% }) %>
@@ -120,7 +95,7 @@
       <div class="form-actions" style="margin-top:1rem;">
         <button type="submit" class="btn btn-primary">Save themes</button>
       </div>
-      <p style="color:#777;font-size:0.78rem;margin:0.75rem 0 0;line-height:1.45;">Leave a theme’s headline blank to keep the Hero Text from Site content (Hub Classic does this). Times are Asia/Manila. The end minute is not included. If two schedules overlap, the one that started later is shown. The logo follows the background: light wordmark on these dark presets, and never the dark wordmark on brand yellow.</p>
+      <p style="color:#777;font-size:0.78rem;margin:0.75rem 0 0;line-height:1.45;">Times are Asia/Manila. The end minute is not included. If two schedules overlap, the one that started later is shown. Colours, decorations, and this schedule are what visitors see. The logo follows the background: light wordmark on these dark presets, and never the dark wordmark on brand yellow.</p>
     </form>
   </div>
 </div>

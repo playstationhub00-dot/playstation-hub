@@ -30,7 +30,11 @@
           <div style="padding:1rem;border-top:1px solid #1a2a1a;">
             <form method="POST" action="/admin/price-categories/edit/<%= cat.id %>" enctype="multipart/form-data" data-confirm-title="Save <%= cat.name %>?" data-confirm-body="<%= catSaveBody %>" data-confirm-ok="Save prices" data-confirm-cancel="Cancel">
               <div class="form-grid">
-                <div class="form-group full"><label>Category Name</label><input type="text" name="name" value="<%= cat.name %>" required></div>
+                <div class="form-group full"><label>Category Name</label>
+                  <p class="set-hint">The pill word on game cards comes from words in this name (New Games, Deluxe, Special, Regular, Ultimate, or PS Plus). If the name does not match one of those, the weekly and monthly prices pick the word. Renaming the category can change the pill. A Pill word below replaces that. Leave it blank to keep this behaviour.</p>
+                  <input type="text" name="name" value="<%= cat.name %>" required></div>
+                <div class="form-group"><label>Pill word <span style="color:#666;font-weight:400;">— optional</span></label>
+                  <input type="text" name="pill_word" value="<%= cat.pill_word || '' %>" maxlength="24" placeholder="Blank keeps the name or the price pair"></div>
                 <div class="form-group"><label>Pill Colour <span style="color:#666;font-weight:400;">— tier label on game cards</span></label>
                   <select name="pill_color">
                     <option value=""<%= cat.pill_color ? '' : ' selected' %>>Automatic (from the name)</option>
@@ -44,24 +48,6 @@
                 <div class="form-group"><label>Weekly</label><input type="number" name="tr_price_7d" value="<%= cat.tr_price_7d %>" min="1"></div>
                 <div class="form-group"><label>Monthly</label><input type="number" name="tr_price_30d" value="<%= cat.tr_price_30d %>" min="1"></div>
 
-                <div class="form-group full" style="margin-bottom:0;"><label style="color:#7dd3fc;">🎨 Homepage Card Design</label></div>
-                <div class="form-group full">
-                  <label>Card Picture</label>
-                  <% if (cat.image) { %>
-                  <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;">
-                    <img src="<%= cat.image %>" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #222;">
-                    <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.78rem;color:#ef4444;font-weight:600;">
-                      <input type="checkbox" name="remove_image"> Remove current picture
-                    </label>
-                  </div>
-                  <% } %>
-                  <input type="file" name="image" accept="image/*">
-                </div>
-                <div class="form-group"><label>Picture Width (%) <span style="color:#666;font-weight:400;">— how far it reaches across the card</span></label><input type="number" name="image_width" value="<%= cat.image_width != null ? cat.image_width : 52 %>" min="20" max="90"></div>
-                <div class="form-group"><label>Picture Opacity (%)</label><input type="number" name="image_opacity" value="<%= cat.image_opacity != null ? cat.image_opacity : 100 %>" min="0" max="100"></div>
-                <div class="form-group"><label>Accent Color <span style="color:#666;font-weight:400;">— price text</span></label><input type="color" name="bg_color" value="<%= cat.bg_color || '#F0A500' %>" style="height:38px;padding:0.2rem;"></div>
-                <div class="form-group"><label>Title Font Color</label><input type="color" name="title_color" value="<%= cat.title_color || '#ffffff' %>" style="height:38px;padding:0.2rem;"></div>
-                <div class="form-group"><label>Title Font Size (px)</label><input type="number" name="title_size" value="<%= cat.title_size != null ? cat.title_size : 18 %>" min="10" max="40"></div>
               </div>
               <div class="form-actions" style="margin-top:0.75rem;">
                 <button type="submit" class="btn btn-primary" style="background:#166534;">Save Category</button>
@@ -83,7 +69,11 @@
         <div style="padding:1rem;border-top:1px dashed #1a3a1a;">
           <form method="POST" action="/admin/price-categories/add" enctype="multipart/form-data">
             <div class="form-grid">
-              <div class="form-group full"><label>Category Name *</label><input type="text" name="name" placeholder="e.g. New Games, Classic, Special" required></div>
+              <div class="form-group full"><label>Category Name *</label>
+                <p class="set-hint">The pill word on game cards comes from words in this name, or from the weekly and monthly prices when the name does not match. Leave Pill word blank to keep that.</p>
+                <input type="text" name="name" placeholder="e.g. New Games, Classic, Special" required></div>
+              <div class="form-group"><label>Pill word <span style="color:#666;font-weight:400;">— optional</span></label>
+                <input type="text" name="pill_word" value="" maxlength="24" placeholder="Blank keeps the name or the price pair"></div>
                 <div class="form-group"><label>Pill Colour <span style="color:#666;font-weight:400;">— tier label on game cards</span></label>
                   <select name="pill_color">
                     <option value=""<%= '' ? '' : ' selected' %>>Automatic (from the name)</option>
@@ -97,13 +87,6 @@
               <div class="form-group"><label>Weekly</label><input type="number" name="tr_price_7d" value="199" min="1"></div>
               <div class="form-group"><label>Monthly</label><input type="number" name="tr_price_30d" value="399" min="1"></div>
 
-              <div class="form-group full" style="margin-bottom:0;"><label style="color:#7dd3fc;">🎨 Homepage Card Design</label></div>
-              <div class="form-group full"><label>Card Picture</label><input type="file" name="image" accept="image/*"></div>
-              <div class="form-group"><label>Picture Width (%) <span style="color:#666;font-weight:400;">— how far it reaches across the card</span></label><input type="number" name="image_width" value="52" min="20" max="90"></div>
-              <div class="form-group"><label>Picture Opacity (%)</label><input type="number" name="image_opacity" value="100" min="0" max="100"></div>
-              <div class="form-group"><label>Accent Color <span style="color:#666;font-weight:400;">— price text</span></label><input type="color" name="bg_color" value="#F0A500" style="height:38px;padding:0.2rem;"></div>
-              <div class="form-group"><label>Title Font Color</label><input type="color" name="title_color" value="#ffffff" style="height:38px;padding:0.2rem;"></div>
-              <div class="form-group"><label>Title Font Size (px)</label><input type="number" name="title_size" value="18" min="10" max="40"></div>
             </div>
             <div class="form-actions" style="margin-top:0.75rem;">
               <button type="submit" class="btn btn-primary" style="background:#166534;">Create Category</button>

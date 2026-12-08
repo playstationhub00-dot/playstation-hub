@@ -1,12 +1,19 @@
-// Counts taps on any Messenger link (m.me/PlaystationHub00) so the admin
-// dashboard can show "Messaged us". Loaded by partials/nav.ejs on every public
+// Counts taps on the shop Messenger link so the admin dashboard can show
+// "Messaged us". The handle is window.PSH_MESSENGER (Settings), with
+// PlaystationHub00 as the fallback. Loaded by partials/nav.ejs on every public
 // page. Never delays or blocks the link: it only fires a small beacon.
 //
 // A link may say where it sits with data-track-source="nav|fab|footer|game|
 // search|search-empty"; anything else is recorded as "other". The server works
 // out the game from the page path, so game pages need no extra attributes.
 (function () {
-  var MESSENGER = /m\.me\/PlaystationHub00/i;
+  function shopMessenger(href) {
+    var base = (typeof window !== 'undefined' && window.PSH_MESSENGER) || 'http://m.me/PlaystationHub00';
+    var handle = String(base).replace(/^https?:\/\/m\.me\//i, '').split(/[?#]/)[0];
+    if (!handle) handle = 'PlaystationHub00';
+    var escaped = handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('m\\.me/' + escaped + '(?:[/?#]|$)', 'i').test(String(href || ''));
+  }
 
   function send(payload) {
     var body = JSON.stringify(payload);
@@ -20,7 +27,7 @@
 
   function onTap(e) {
     var a = e && e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a || !MESSENGER.test(a.getAttribute('href') || '')) return;
+    if (!a || !shopMessenger(a.getAttribute('href') || '')) return;
     send({ page: location.pathname, source: a.getAttribute('data-track-source') || 'other' });
     try { if (typeof fbq === 'function') fbq('track', 'Contact'); } catch (err) {}
     try { if (typeof gtag === 'function') gtag('event', 'message_click'); } catch (err) {}

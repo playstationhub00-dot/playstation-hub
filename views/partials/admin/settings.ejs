@@ -26,7 +26,7 @@
           <div class="sa-icon" style="background:rgba(240,165,0,0.15);">⚙️</div>
           <div>
             <div class="sa-title">Site Settings</div>
-            <div class="sa-desc">Website title, logo, favicon & hero background</div>
+            <div class="sa-desc">Website title, logo, favicon, hours and contact email</div>
           </div>
         </div>
       </div>
@@ -55,80 +55,26 @@
             <input type="file" name="favicon" accept="image/*,.svg,.ico" style="padding:0.5rem;">
           </div>
 
-          <!-- Hero background: kept so a save still posts the stored file.
-               Collapsed because the new homepage does not read it. -->
-          <div class="form-group full" style="margin-top:0.5rem;">
-            <details class="set-legacy" id="heroLegacy">
-              <summary>Legacy — home page hero background</summary>
-              <p class="set-hint">Not used by the new homepage. The file stays saved. Open this only if you are cleaning up an old background.</p>
-            <div style="display:flex;gap:0.75rem;margin:0.65rem 0 1rem;flex-wrap:wrap;" id="heroBgOptions">
-              <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;background:#1a1a1a;border:1px solid <%= (settings.hero_bg.type==='default') ? 'var(--ps-blue)' : '#333' %>;border-radius:10px;padding:0.6rem 1rem;font-size:0.875rem;font-weight:600;">
-                <input type="radio" name="hero_bg_type" value="default" <%= settings.hero_bg.type==='default' ? 'checked' : '' %> onchange="heroTypeChange(this)"> Default Gradient
-              </label>
-              <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;background:#1a1a1a;border:1px solid <%= (settings.hero_bg.type==='image') ? 'var(--ps-blue)' : '#333' %>;border-radius:10px;padding:0.6rem 1rem;font-size:0.875rem;font-weight:600;">
-                <input type="radio" name="hero_bg_type" value="image" <%= settings.hero_bg.type==='image' ? 'checked' : '' %> onchange="heroTypeChange(this)"> 🖼 Image
-              </label>
-              <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;background:#1a1a1a;border:1px solid <%= (settings.hero_bg.type==='video') ? 'var(--ps-blue)' : '#333' %>;border-radius:10px;padding:0.6rem 1rem;font-size:0.875rem;font-weight:600;">
-                <input type="radio" name="hero_bg_type" value="video" <%= settings.hero_bg.type==='video' ? 'checked' : '' %> onchange="heroTypeChange(this)"> 🎬 Video Loop
-              </label>
-            </div>
-            <div id="heroBgUpload" style="display:<%= settings.hero_bg.type!=='default' ? 'block' : 'none' %>;">
-              <% if (settings.hero_bg.path) { %>
-              <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.75rem;">
-                <% if (settings.hero_bg.type==='video') { %>
-                  <video src="<%= settings.hero_bg.path %>" style="height:60px;border-radius:6px;" muted></video>
-                <% } else { %>
-                  <img src="<%= settings.hero_bg.path %>" style="height:60px;border-radius:6px;object-fit:cover;width:100px;">
-                <% } %>
-                <span style="color:#555;font-size:0.8rem;">Current background</span>
-              </div>
-              <% } %>
-              <label style="color:#aaa;font-size:0.82rem;display:block;margin-bottom:0.4rem;">Upload new file <span style="color:#555;">(blank = keep current)</span></label>
-              <input type="file" name="hero_bg_file" accept="image/*,video/mp4,video/webm" style="padding:0.5rem;">
-              <div style="margin-top:0.5rem;font-size:0.78rem;color:#555;">Supported: JPG, PNG, WEBP for image · MP4, WEBM for video loop</div>
-              <div style="margin-top:1.25rem;">
-                <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-                  <span style="color:#aaa;font-size:0.82rem;font-weight:600;">🌑 Background Darkness (overlay)</span>
-                  <span id="overlayVal" style="color:var(--ps-blue);font-weight:700;font-size:0.9rem;"><%= settings.hero_bg.overlay || 50 %>%</span>
-                </label>
-                <input type="range" name="hero_bg_overlay" id="overlaySlider" min="0" max="100" value="<%= settings.hero_bg.overlay || 50 %>"
-                  oninput="document.getElementById('overlayVal').textContent=this.value+'%'"
-                  style="width:100%;accent-color:var(--ps-blue);cursor:pointer;height:6px;">
-                <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#555;margin-top:0.3rem;">
-                  <span>0% — fully visible</span><span>100% — fully dark</span>
-                </div>
-              </div>
-            </div>
-            </details>
+          <div class="form-group">
+            <label>Business hours</label>
+            <p class="set-hint">Shown in the footer. Leave this blank to keep 8AM–2AM PH time.</p>
+            <input type="text" name="hours" value="<%= (settings.copy && settings.copy.hours) || '' %>" placeholder="8AM–2AM PH time">
           </div>
-
-          <!-- Section Spacing -->
-          <div class="form-group full" style="margin-top:0.5rem;">
-            <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <span>📏 Homepage Section Spacing <span style="color:#555;font-size:0.75rem;font-weight:400;">(gap between homepage sections)</span></span>
-              <span id="sectionGapVal" style="color:var(--ps-blue);font-weight:700;font-size:0.9rem;"><%= settings.section_gap || 4 %>rem</span>
-            </label>
-            <input type="range" name="section_gap" id="sectionGapSlider" min="1.5" max="7" step="0.25" value="<%= settings.section_gap || 4 %>"
-              oninput="document.getElementById('sectionGapVal').textContent=this.value+'rem'"
-              style="width:100%;accent-color:var(--ps-blue);cursor:pointer;height:6px;">
-            <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#555;margin-top:0.3rem;">
-              <span>1.5rem — tight</span><span>7rem — airy</span>
-            </div>
+          <div class="form-group">
+            <label>Contact email</label>
+            <p class="set-hint">Privacy, Terms, Data deletion, and the FAQ. Leave this blank to keep playstationhub00@gmail.com.</p>
+            <input type="email" name="email" value="<%= (settings.copy && settings.copy.email) || '' %>" placeholder="playstationhub00@gmail.com">
           </div>
+          <div class="form-group full">
+            <p class="set-hint">Messenger links use the Facebook page handle under Payments. Homepage text, FAQ answers, and Google titles are on <a href="/admin?tab=content#sec-site-copy">Site content</a>.</p>
+          </div>
+          <%# Hero background and section spacing used to be edited here. Nothing on the site reads them. The saved files stay on the settings document. %>
         </div>
         <div class="form-actions" style="margin-top:0.75rem;">
           <button type="submit" class="btn btn-primary" style="background:var(--ps-blue);">Save Settings</button>
         </div>
       </form>
 
-      <script>
-      function heroTypeChange(el) {
-        document.getElementById('heroBgUpload').style.display = el.value === 'default' ? 'none' : 'block';
-        document.querySelectorAll('#heroBgOptions label').forEach(l => {
-          l.style.borderColor = l.querySelector('input').checked ? 'var(--ps-blue)' : '#333';
-        });
-      }
-      </script>
     </div><!-- /site-settings inner -->
       </div><!-- /accordion-body -->
     </div><!-- /accordion site-settings -->
@@ -147,21 +93,6 @@
       </form>
     </div>
 
-    <div class="adm-card" id="sec-loyalty">
-      <div class="adm-card-head" style="border-left:3px solid #f0a500;">
-        <div class="sa-left">
-          <div class="sa-icon" style="background:rgba(240,165,0,0.15);">🎁</div>
-          <div>
-            <div class="sa-title">Loyalty offers</div>
-            <div class="sa-desc">Punch card and rebook discount</div>
-          </div>
-        </div>
-      </div>
-      <div class="adm-card-body">
-        <p class="set-lead">Punch card and rebook discount are edited on the Loyalty page. Settings used to repeat that same form. It posts to the same place, so this is only a link.</p>
-        <a class="adm-btn" href="/admin?tab=loyalty">Open Loyalty</a>
-      </div>
-    </div>
       </div><!-- /set-panel site -->
 
       <div class="set-panel" data-set-panel="pricing" hidden>
@@ -173,8 +104,8 @@
 
     <!-- PROMO SETTINGS -->
     <%
-      const adminPromo = settings.promo || { enabled: true, discounts: { 10: 0, 15: 0, 30: 10 }, deposit: 100 };
-      const adminDiscounts = adminPromo.discounts || { 10: 0, 15: 0, 30: 0 };
+      const adminPromo = settings.promo || { enabled: true, discounts: { 7: 0, 30: 10 }, deposit: 100 };
+      const adminDiscounts = adminPromo.discounts || { 7: 0, 30: 0 };
     %>
     <div class="adm-card" id="sec-promo">
       <div class="adm-card-head" style="border-left:3px solid #22c55e;">

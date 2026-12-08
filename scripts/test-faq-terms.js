@@ -21,7 +21,12 @@ const locals = {
     title: 'PlayStation Hub',
     favicon_path: '/favicon.svg',
     logo_path: '/logo.svg',
-    payment_methods: [{ key: 'gcash', label: 'GCash', enabled: true }]
+    payment_methods: [
+      { key: 'gcash', label: 'GCash', enabled: true },
+      { key: 'maya', label: 'Maya', enabled: true },
+      { key: 'paypal', label: 'PayPal', enabled: true },
+      { key: 'bank', label: 'Bank transfer', enabled: true }
+    ]
   },
   assetV: 'test',
   announcements: [],
@@ -74,8 +79,10 @@ ok('both pages render and the footer links them, with the contact email beside M
   });
   assert.ok(footer.includes('href="/faq"'));
   assert.ok(footer.includes('href="/terms"'));
-  assert.ok(footer.includes('mailto:playstationhub00@gmail.com'));
   assert.ok(faq.includes('mailto:playstationhub00@gmail.com'));
+  assert.ok(render('privacy.ejs').includes('mailto:playstationhub00@gmail.com'));
+  assert.ok(render('terms.ejs').includes('mailto:playstationhub00@gmail.com'));
+  assert.ok(render('data-deletion.ejs').includes('mailto:playstationhub00@gmail.com'));
   assert.ok(!faq.includes('10% off'), 'faq must not claim 10% off unless a monthly promo is live');
   assert.ok(faq.includes('Unlimited FREE game changes while your rental is active (2-day cooldown between swaps, subject to slot availability).'));
   assert.ok(faq.includes('same price tier'));

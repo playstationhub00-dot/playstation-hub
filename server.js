@@ -81,6 +81,8 @@ const requestBoard = require('./lib/request-board');
 const titleFixes = require('./lib/title-fixes');
 const genreMigration = require('./lib/genre-migration');
 const paymentCopy = require('./lib/payment-copy');
+const messenger = require('./lib/messenger');
+const siteCopy = require('./lib/site-copy');
 const { normalizeCustomerPayments, priceDeltaPayment } = require('./lib/payments');
 const templates = require('./lib/templates');
 const signinStepsLib = require('./lib/signin-steps');
@@ -577,6 +579,8 @@ app.locals.paymentNote = (settings, gateway) => paymentCopy.paymentNote({
   payViaGateway: gateway != null ? !!gateway : !!process.env.PAYMONGO_SECRET_KEY,
   payment_methods: settings && settings.payment_methods
 });
+app.locals.messenger = messenger;
+app.locals.siteCopy = siteCopy;
 
 app.locals.receiptFromOrder = require('./public/js/receipt').fromOrder;
 app.locals.assetV = (() => {
@@ -611,6 +615,9 @@ app.use((req, res, next) => {
   }
   res.locals.themeSettings = stored;
   res.locals.siteTheme = themes.resolve(stored, new Date(), preview);
+  res.locals.messengerPage = { fb_page_username: messenger.pageHandle(settings) };
+  res.locals.messengerHref = messenger.href(settings);
+  res.locals.facebookHref = messenger.facebookHref(settings);
   next();
 });
 
@@ -976,7 +983,20 @@ function newPsplusId() {
   db.set('nextPsplusId', id + 1).write();
   return id;
 }
-function getPsplusPrices() { return db.get('psplus_prices').value(); }
+function getPsplusPrices() {
+  const stored = db.get('psplus_prices').value() || {};
+  const settings = db.get('site_settings').value() || {};
+  // Off unless the owner turns it on, so the prices already saved stay the ones charged.
+  if (settings.psplus_use_new_games !== true) return stored;
+  const cat = (db.get('price_categories').value() || []).find(c => /new games/i.test(String(c && c.name || '')));
+  if (!cat) return stored;
+  return {
+    nt_price_7d: cat.nt_price_7d,
+    nt_price_30d: cat.nt_price_30d,
+    tr_price_7d: cat.tr_price_7d,
+    tr_price_30d: cat.tr_price_30d
+  };
+}
 function getPsplusSlots() { return db.get('psplus_slots').value() || { nt_slots: 0, tr_slots: 0, ps4_slots: 0 }; }
 function getSigninSteps() {
   const all = db.get('signin_steps').value() || [];
@@ -1511,7 +1531,7 @@ function getSiteSettings() {
     s.hero_slides = [];
   }
   if (!s.promo) {
-    db.set('site_settings.promo', { enabled: true, discounts: { 10: 0, 15: 0, 30: 10 }, deposit: 100, late_fee_per_day: 20, buy_promo_enabled: false, buy_promo_pct: 0, media_path: '', media_type: '', ends_at: '', title: '', text: '' }).write();
+    db.set('site_settings.promo', { enabled: true, discounts: { 7: 0, 30: 10 }, deposit: 100, late_fee_per_day: 20, buy_promo_enabled: false, buy_promo_pct: 0, media_path: '', media_type: '', ends_at: '', title: '', text: '' }).write();
     s.promo = db.get('site_settings.promo').value();
   } else if (!s.promo.discounts) {
     // Migrate legacy single-duration promo (discount_pct + apply_on_days) to the
@@ -2495,19 +2515,21 @@ app.post('/admin/psplus/monthly-covers/fetch', requireAuth, asyncRoute(async (re
 }));
 
 app.post('/admin/psplus/prices', requireAuth, (req, res) => {
-  const { nt_price_7d, nt_price_30d, tr_price_7d, tr_price_30d, nt_slots, tr_slots, ps4_slots } = req.body;
-  db.set('psplus_slots', {
-    nt_slots: parseInt(nt_slots) || 0,
-    tr_slots: parseInt(tr_slots) || 0,
-    ps4_slots: parseInt(ps4_slots) || 0
-  }).write();
-  db.set('psplus_prices', {
-    nt_price_7d: parseInt(nt_price_7d) || 349,
-    nt_price_30d: parseInt(nt_price_30d) || 599,
-    tr_price_7d: parseInt(tr_price_7d) || 399,
-    tr_price_30d: parseInt(tr_price_30d) || 699
-  }).write();
-  res.redirect('/admin?msg=psplus_prices');
+  const useNew = req.body.use_new_games === 'on';
+  db.set('site_settings.psplus_use_new_games', useNew).write();
+  // The toggle defaults off. Turning it on does not rewrite the saved prices,
+  // so switching it back off restores the amounts already stored.
+  if (!useNew) {
+    const { nt_price_7d, nt_price_30d, tr_price_7d, tr_price_30d } = req.body;
+    const prev = db.get('psplus_prices').value() || {};
+    db.set('psplus_prices', Object.assign({}, prev, {
+      nt_price_7d: parseInt(nt_price_7d) || prev.nt_price_7d || 349,
+      nt_price_30d: parseInt(nt_price_30d) || prev.nt_price_30d || 599,
+      tr_price_7d: parseInt(tr_price_7d) || prev.tr_price_7d || 399,
+      tr_price_30d: parseInt(tr_price_30d) || prev.tr_price_30d || 699
+    })).write();
+  }
+  res.redirect('/admin?tab=psplus&msg=psplus_prices');
 });
 
 // Adjust trophy_slots on a game by delta (+1 or -1), and sync trophy_account flag
@@ -4508,7 +4530,7 @@ app.post('/api/checkout/:ref/messenger', asyncRoute(async (req, res) => {
     ].filter(Boolean).join('\n');
   res.json({
     ref: order.ref,
-    href: 'http://m.me/PlaystationHub00?text=' + encodeURIComponent(text)
+    href: messenger.href(getSiteSettings(), { text: text })
   });
 }));
 
@@ -8219,6 +8241,7 @@ app.post('/admin/edit/:id', upload.fields([{ name: 'cover_image', maxCount: 1 },
 
   const useCategory = price_mode === 'category' && price_category_id;
   const cat = useCategory ? getPriceCategory(price_category_id) : null;
+  const seatsLinked = getAccounts().some(a => a && (a.game_ids || []).some(id => parseInt(id, 10) === parseInt(existing.id, 10)));
   db.get('games').find({ id: parseInt(req.params.id) }).assign({
     title: title.trim(), platform, cover_image,
     cover_focal_x: cover_focal_x_final, cover_focal_y: cover_focal_y_final,
@@ -8235,11 +8258,12 @@ app.post('/admin/edit/:id', upload.fields([{ name: 'cover_image', maxCount: 1 },
     description: description || '',
     link_label: (link_label || '').trim(),
     link_url: (link_url || '').trim(),
-    non_trophy_slots: parseInt(non_trophy_slots) || 0,
-    trophy_slots: parseInt(trophy_slots) || 0,
+    // Linked accounts are the seat count. Manual fields are kept only when none are linked.
+    non_trophy_slots: seatsLinked ? (existing.non_trophy_slots || 0) : (parseInt(non_trophy_slots) || 0),
+    trophy_slots: seatsLinked ? (existing.trophy_slots || 0) : (parseInt(trophy_slots) || 0),
     // Every game has both Trophy and Non-Trophy accounts.
     trophy_account: true,
-    ps4_primary_slots: parseInt(ps4_primary_slots) || 0,
+    ps4_primary_slots: seatsLinked ? (existing.ps4_primary_slots || 0) : (parseInt(ps4_primary_slots) || 0),
     buy_nt_price: parseInt(buy_nt_price) || 0,
     buy_tr_price: parseInt(buy_tr_price) || 0,
     cost: parseInt(cost) || 0,
@@ -8390,12 +8414,11 @@ app.post('/admin/change-password', requireAuth, (req, res) => {
   res.redirect('/admin?msg=password_changed');
 });
 
-app.post('/admin/site-settings', requireAuth, upload.fields([{ name: 'logo', maxCount: 1 }, { name: 'hero_bg_file', maxCount: 1 }, { name: 'favicon', maxCount: 1 }]), (req, res) => {
-  const { title, hero_bg_type } = req.body;
+app.post('/admin/site-settings', requireAuth, upload.fields([{ name: 'logo', maxCount: 1 }, { name: 'favicon', maxCount: 1 }]), (req, res) => {
+  const { title } = req.body;
   const existing = getSiteSettings();
   let logo_path = existing.logo_path;
   let favicon_path = existing.favicon_path || '/favicon.svg';
-  let hero_bg = existing.hero_bg || { type: 'default', path: '' };
 
   // Handle favicon upload
   const faviconFile = req.files && req.files['favicon'] && req.files['favicon'][0];
@@ -8421,31 +8444,64 @@ app.post('/admin/site-settings', requireAuth, upload.fields([{ name: 'logo', max
     logo_path = '/uploads/' + destName;
   }
 
-  // Handle hero background
-  const heroBgFile = req.files && req.files['hero_bg_file'] && req.files['hero_bg_file'][0];
-  if (hero_bg_type === 'default') {
-    hero_bg = { type: 'default', path: '' };
-  } else if (heroBgFile) {
-    const ext = path.extname(heroBgFile.originalname) || '.jpg';
-    const isVideo = /\.(mp4|webm|ogg)$/i.test(ext);
-    const destName = (isVideo ? 'hero-bg-video' : 'hero-bg-image') + ext;
-    const dest = path.join(uploadsDir, destName);
-    fs.renameSync(heroBgFile.path, dest);
-    hero_bg = { type: isVideo ? 'video' : 'image', path: '/uploads/' + destName };
-  } else {
-    // No new file uploaded — just update type, keep existing path
-    hero_bg = { type: hero_bg_type || existing.hero_bg.type, path: existing.hero_bg.path };
-  }
-  hero_bg.overlay = Math.min(100, Math.max(0, parseInt(req.body.hero_bg_overlay) || 50));
-  const section_gap = Math.min(7, Math.max(1.5, parseFloat(req.body.section_gap) || 4));
-
-  // Preserve hero_text — only update the fields this form controls
+  // Hero background and section spacing are no longer edited. The stored
+  // values stay on the document and are not deleted.
   db.set('site_settings.title', (title || 'PlayStation Hub').trim().replace(/Playstation Hub/g, 'PlayStation Hub')).write();
   db.set('site_settings.logo_path', logo_path).write();
   db.set('site_settings.favicon_path', favicon_path).write();
-  db.set('site_settings.hero_bg', hero_bg).write();
-  db.set('site_settings.section_gap', section_gap).write();
-  res.redirect('/admin?msg=settings_saved');
+  if (req.body.hours !== undefined || req.body.email !== undefined) {
+    const prev = (existing.copy && typeof existing.copy === 'object') ? existing.copy : {};
+    const patch = siteCopy.readForm(req.body);
+    db.set('site_settings.copy', Object.assign({}, prev, { hours: patch.hours, email: patch.email })).write();
+  }
+  res.redirect('/admin?tab=settings&section=site&msg=settings_saved');
+});
+
+// Homepage text, FAQ answers, and SEO titles. Empty fields are stored blank
+// and the page falls back to today's wording. This does not touch prices.
+app.post('/admin/site-copy', requireAuth, (req, res) => {
+  const settings = getSiteSettings();
+  const faqPages = require('./lib/faq-pages');
+  const faqOpts = {
+    deposit: (settings.promo && settings.promo.deposit) || 100,
+    lateFee: (settings.promo && settings.promo.late_fee_per_day) || 20,
+    paymentSentence: paymentCopy.paymentNote({ payment_methods: settings.payment_methods }),
+    email: siteCopy.email(settings),
+    messengerHref: messenger.href(settings),
+    facebookHref: messenger.facebookHref(settings)
+  };
+  const faqDefaults = {};
+  faqPages.faqItems(faqOpts).concat(faqPages.homeItems(faqOpts)).forEach(item => {
+    if (item && item.id) faqDefaults[item.id] = item.text;
+  });
+  const seoBare = Object.assign({}, settings, { copy: Object.assign({}, settings.copy, { seo: {} }) });
+  const seoDefaults = {};
+  siteCopy.SEO_PAGES.forEach(([key]) => {
+    const page = key === 'home'
+      ? seo.homePage({ settings: seoBare, payment_methods: settings.payment_methods })
+      : seo.staticPage(key, { settings: seoBare, payment_methods: settings.payment_methods });
+    seoDefaults[key] = { title: page.title, description: page.description };
+  });
+  const prev = (settings.copy && typeof settings.copy === 'object') ? settings.copy : {};
+  const next = siteCopy.readForm(req.body, seoDefaults, faqDefaults);
+  const bareHome = Object.assign({}, settings, {
+    copy: Object.assign({}, prev, { home: Object.assign({}, prev.home, { how_2_body: '' }) })
+  });
+  const generatedStep = siteCopy.home(bareHome, { deposit: faqOpts.deposit, late: faqOpts.lateFee }).how_2_body;
+  if (next.home.how_2_body === generatedStep || next.home.how_2_body === siteCopy.HOME.how_2_body) next.home.how_2_body = '';
+  db.set('site_settings.copy', {
+    hours: next.hours,
+    email: next.email,
+    home: next.home,
+    faq: next.faq,
+    seo: next.seo,
+    // Keep any other copy keys a later edit might have stored.
+    extra: prev.extra
+  }).write();
+  if (req.body.fb_page_username !== undefined) {
+    db.set('site_settings.fb_page_username', messenger.pageHandle(req.body.fb_page_username)).write();
+  }
+  res.redirect('/admin?tab=content&msg=site_copy_saved#sec-site-copy');
 });
 
 app.post('/admin/themes', requireAuth, upload.fields(themes.IDS.map(id => ({ name: 'hero_' + id, maxCount: 1 }))), async (req, res) => {
@@ -9811,6 +9867,7 @@ app.post('/admin/price-categories/add', requireAuth, upload.single('image'), asy
     title_size: Math.min(40, Math.max(10, parseInt(title_size) || 18)),
     // Tier pill (lib/tier-style.js): null colour = picked from the name.
     pill_color: tierStyle.cleanColor(pill_color),
+    pill_word: tierStyle.cleanPillWord(req.body.pill_word),
     description: tierStyle.cleanDescription(description),
   }).write();
   res.redirect('/admin?msg=cat_added');
@@ -9833,11 +9890,12 @@ app.post('/admin/price-categories/edit/:id', requireAuth, upload.single('image')
     image_width: Math.min(90, Math.max(20, parseInt(image_width) || cat.image_width || 52)),
     image_height: Math.min(150, Math.max(10, parseInt(image_height) || cat.image_height || 90)),
     image_opacity: Math.min(100, Math.max(0, !isNaN(parseInt(image_opacity)) ? parseInt(image_opacity) : (cat.image_opacity != null ? cat.image_opacity : 100))),
-    image_blend: image_blend === 'on',
+    image_blend: image_blend === undefined ? !!cat.image_blend : image_blend === 'on',
     bg_color: /^#[0-9a-fA-F]{6}$/.test(bg_color) ? bg_color : (cat.bg_color || '#F0A500'),
     title_color: /^#[0-9a-fA-F]{6}$/.test(title_color) ? title_color : (cat.title_color || '#ffffff'),
     title_size: Math.min(40, Math.max(10, parseInt(title_size) || cat.title_size || 18)),
     pill_color: pill_color === '' ? null : (tierStyle.cleanColor(pill_color) || cat.pill_color || null),
+    pill_word: tierStyle.cleanPillWord(req.body.pill_word),
     description: description !== undefined ? tierStyle.cleanDescription(description) : (cat.description || ''),
   }).write();
   res.redirect('/admin?msg=cat_updated');
@@ -9956,7 +10014,7 @@ function supportFactsNow(loyaltyNote) {
     promo: settings.promo || {},
     paymentMethods: settings.payment_methods || [],
     siteUrl: customerSiteUrl(process.env.SITE_URL) || SITE_URL,
-    pageUsername: settings.fb_page_username || 'PlaystationHub00',
+    pageUsername: messenger.pageHandle(settings),
     psplusPrices: getPsplusPrices(),
     psplusSlots: getPsplusSlots(),
     offers: promos.publicFacts(ctx.live),
@@ -10402,13 +10460,8 @@ app.post('/admin/settings/alerts', requireAuth, (req, res) => {
   res.redirect('/admin?tab=orders&msg=alerts_saved');
 });
 
-// Records the old Holiday theme dropdown (site_settings.theme). Visitors do
-// not read this key anymore — the schedule in site_settings.themes does — so
-// a save here cannot wipe a headline or a date. An unknown value stores ''.
-app.post('/admin/settings/theme', requireAuth, (req, res) => {
-  db.set('site_settings.theme', siteTheme.normalizeTheme(req.body.theme)).write();
-  res.redirect('/admin?tab=settings&msg=theme_saved');
-});
+// The old Holiday theme dropdown route is gone. site_settings.theme is left
+// as stored. Visitors follow site_settings.themes, not that key.
 
 app.post('/admin/settings/payment-reminders', requireAuth, (req, res) => {
   const hours = Math.round(Number(req.body.hold_hours));

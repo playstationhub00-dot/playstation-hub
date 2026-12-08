@@ -29,7 +29,7 @@
       <h2><%= item.title || item.text %></h2>
       <% if (item.title && item.text) { %><p><%= item.text %></p><% } %>
       <% if (item.buttonUrl) { %>
-      <p><a href="<%= item.buttonUrl %>"<% if (item.external) { %> target="_blank" rel="noopener"<% } %>><%= item.buttonLabel || 'Learn more' %></a></p>
+      <p><a href="<%= messenger.rewrite(item.buttonUrl, typeof messengerPage !== 'undefined' ? messengerPage : null) %>"<% if (item.external) { %> target="_blank" rel="noopener"<% } %>><%= item.buttonLabel || 'Learn more' %></a></p>
       <% } %>
     </div>
   </article>

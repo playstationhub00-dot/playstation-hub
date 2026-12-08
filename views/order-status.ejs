@@ -328,7 +328,7 @@
   <% if (payViaGateway) { %>
   <div class="ord-step ord-step-gateway">
     <div class="ord-step-label">Pay ₱<%= totalDue %> now</div>
-    <p class="ord-help">GCash, Maya or card — you'll be taken to a secure checkout page and brought right back here once it's done.</p>
+    <p class="ord-help">QR Ph, GCash, Maya or PayPal — you'll be taken to a secure checkout page and brought right back here once it's done.</p>
     <form method="POST" action="/order/<%= order.ref %>/pay">
       <input type="hidden" name="k" value="<%= order.url_key %>">
       <button type="submit" class="ord-btn-primary">💳 Pay now — ₱<%= totalDue %></button>

@@ -208,7 +208,8 @@ function updateLinks() {
     'Total (paid in full): ' + priceStr
   );
   const el = document.getElementById('reserveLinkSlot');
-  if (el) el.href = 'http://m.me/PlaystationHub00?text=' + msg;
+  var msgBase = (typeof window !== 'undefined' && window.PSH_MESSENGER) || 'http://m.me/PlaystationHub00';
+  if (el) el.href = msgBase + '?text=' + msg;
 
   const queueMsg = encodeURIComponent(
     'Hi! I want to JOIN THE WAITLIST for:\n' +
@@ -218,7 +219,7 @@ function updateLinks() {
     'Total: ' + priceStr
   );
   const ql = document.getElementById('queueLink');
-  if (ql) ql.href = 'http://m.me/PlaystationHub00?text=' + queueMsg;
+  if (ql) ql.href = msgBase + '?text=' + queueMsg;
 }
 
 

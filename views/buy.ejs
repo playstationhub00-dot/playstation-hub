@@ -88,7 +88,7 @@
     <div class="buy-placeholder-card">
       <div class="buy-placeholder-title">📦 Build your own</div>
       <p class="buy-placeholder-text">Pick any 3 or more games and save. We put them on one account for you.</p>
-      <a href="http://m.me/PlaystationHub00?text=Hi!%20I%20want%20to%20build%20my%20own%20bundle." target="_blank" rel="noopener" class="buy-placeholder-cta">Start building</a>
+      <a href="<%= messenger.withQuery(typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00', 'text=Hi!%20I%20want%20to%20build%20my%20own%20bundle.') %>" target="_blank" rel="noopener" class="buy-placeholder-cta">Start building</a>
     </div>
     <div class="buy-placeholder-card buy-placeholder-amber">
       <div class="buy-placeholder-title">🛒 Don't see it?</div>

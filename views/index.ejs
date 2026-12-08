@@ -4,6 +4,7 @@
     deposit: (typeof promo !== 'undefined' && promo && promo.deposit) || 0,
     lateFee: hrLate
   });
+  if (typeof siteCopy !== 'undefined') faqItems = siteCopy.applyFaq(faqItems, typeof settings !== 'undefined' ? settings : null);
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -20,6 +21,7 @@
   prepares the `home` object server.js passes into that template.
 %>
 <%- include('partials/announcement') %>
+<script src="/js/popup-guard.js?v=<%= assetV %>"></script>
 <%- include('partials/popup') %>
 <%- include('partials/nav', { active: 'home' }) %>
 <%- include('partials/hub-home') %>
@@ -42,7 +44,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn btn-outline" onclick="closeReserveModal()" style="flex:1;">Cancel</button>
-      <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener"
+      <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener"
         class="btn" style="flex:1;text-align:center;background:linear-gradient(135deg,#4a0080,#7b2ff7);color:#fff;font-weight:700;border-radius:50px;padding:0.75rem 1.75rem;text-decoration:none;"
         onclick="closeReserveModal()">📘 Message Us</a>
     </div>
@@ -53,7 +55,7 @@
 
 <script>
 // Promo config from server
-const _rentPromo = { enabled: <%- promo.enabled ? 'true' : 'false' %>, discounts: { 10: <%= (promo.discounts && promo.discounts[10]) || 0 %>, 15: <%= (promo.discounts && promo.discounts[15]) || 0 %>, 30: <%= (promo.discounts && promo.discounts[30]) || 0 %> } };
+const _rentPromo = { enabled: <%- promo.enabled ? 'true' : 'false' %>, discounts: { 7: <%= (promo.discounts && promo.discounts[7]) || 0 %>, 30: <%= (promo.discounts && promo.discounts[30]) || 0 %> } };
 const _buyPromo  = { enabled: <%- promo.buy_promo_enabled ? 'true' : 'false' %>, pct: <%= promo.buy_promo_pct || 0 %> };
 </script>
 <script src="/js/index-4.js?v=<%= assetV %>"></script>

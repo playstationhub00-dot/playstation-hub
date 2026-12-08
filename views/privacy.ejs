@@ -59,7 +59,8 @@
 
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
     <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 0.45rem;">Contact</h2>
-    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">Email <a href="mailto:playstationhub00@gmail.com" style="color:var(--ps-blue);">playstationhub00@gmail.com</a>, <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" style="color:var(--ps-blue);">Messenger</a>, or the <a href="https://facebook.com/PlaystationHub00" target="_blank" rel="noopener" style="color:var(--ps-blue);">Facebook Page</a>. That email address is the one published on this site.</p>
+    <% const pvEmail = typeof siteCopy !== 'undefined' ? siteCopy.email(typeof settings !== 'undefined' ? settings : null) : 'playstationhub00@gmail.com'; const pvFb = typeof facebookHref !== 'undefined' ? facebookHref : 'https://facebook.com/PlaystationHub00'; %>
+    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">Email <a href="mailto:<%= pvEmail %>" style="color:var(--ps-blue);"><%= pvEmail %></a>, <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" style="color:var(--ps-blue);">Messenger</a>, or the <a href="<%= pvFb %>" target="_blank" rel="noopener" style="color:var(--ps-blue);">Facebook Page</a>. That email address is the one published on this site.</p>
   </section>
 </div>
 
