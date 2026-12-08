@@ -46,6 +46,7 @@ const imageVariants = require('./lib/image-variants');
 const brandLogo = require('./lib/brand-logo');
 const themes = require('./lib/themes');
 const announcementsLib = require('./lib/announcements');
+const promoFeed = require('./lib/promo-feed');
 const { textCompress } = require('./lib/text-compress');
 const psplusTitleSearch = require('./lib/psplus-title-search');
 const psplusMonthlyCoversStore = require('./lib/psplus-monthly-covers-store');
@@ -881,6 +882,11 @@ app.use((req, res, next) => {
         psplusItems,
         promo: annSettings.promo || null
       }
+    });
+    res.locals.promoFeed = promoFeed.build({
+      heroSlides: annSettings.hero_slides || [],
+      announcements: db.get('announcements').value() || [],
+      now: new Date()
     });
     res.locals.promoBadgeFor = (gameId) => promos.badgeFor(ctx.live, gameId);
     res.locals.promoCatalogLines = (gameId) => promos.catalogLines(ctx.live, gameId);
@@ -1920,13 +1926,11 @@ app.get('/announcements', (req, res) => {
 });
 
 app.get('/promos', (req, res) => {
-  const ctx = promoContext();
   if (req.sessionId) recordPromoEvent({ kind: 'page', promo_id: '', session_id: req.sessionId });
   res.render('promos', {
     announcement: getAnnouncement(),
     announcements: getAnnouncements(),
-    settings: getSiteSettings(),
-    offers: ctx.live
+    settings: getSiteSettings()
   });
 });
 
@@ -8516,7 +8520,14 @@ app.post('/admin/hero-slides/upload', requireAuth, upload.single('slide_image'),
   const destPath = path.join(uploadsDir, destName);
   fs.renameSync(req.file.path, destPath);
   const slides = db.get('site_settings.hero_slides').value() || [];
-  slides.push({ path: '/uploads/' + destName, caption: (req.body.caption || '').trim(), link: (req.body.link || '').trim() });
+  const details = promoFeed.posterFields(req.body);
+  if (!details.ok) {
+    try { fs.unlinkSync(destPath); } catch (e) {}
+    return res.redirect('/admin?tab=content&msg=hero_promo_invalid#sec-hero-slider');
+  }
+  const slide = { path: '/uploads/' + destName, caption: (req.body.caption || '').trim(), link: (req.body.link || '').trim() };
+  delete details.ok;
+  slides.push(Object.assign(slide, details));
   db.set('site_settings.hero_slides', slides).write();
   res.redirect('/admin?msg=slide_added');
 });
@@ -8553,6 +8564,16 @@ app.post('/admin/hero-slides/reorder', requireAuth, (req, res) => {
   db.set('site_settings.hero_slides', result.slides).write();
   if (json) return res.json({ ok: true });
   res.redirect('/admin?tab=content&msg=hero_order_saved');
+});
+
+// Promos page copy on an existing hero poster. Caption, link, image, and
+// order stay as they are.
+app.post('/admin/hero-slides/promo', requireAuth, (req, res) => {
+  const slides = db.get('site_settings.hero_slides').value() || [];
+  const result = promoFeed.updateHero(slides, req.body);
+  if (!result.ok) return res.redirect('/admin?tab=content&msg=hero_promo_invalid#sec-hero-slider');
+  db.set('site_settings.hero_slides', result.slides).write();
+  res.redirect('/admin?tab=content&msg=hero_promo_saved#sec-hero-slider');
 });
 
 // Customer CRUD

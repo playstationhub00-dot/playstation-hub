@@ -54,12 +54,12 @@
     </div>
     <div class="form-group">
       <label>Starts</label>
-      <p class="set-hint">Philippines time. Optional. Hidden until this moment.</p>
+      <p class="set-hint">Philippines time. Optional. Hidden until this moment. The Promos page uses this same start.</p>
       <input type="datetime-local" name="starts_at" value="<%= row.starts_at || '' %>">
     </div>
     <div class="form-group">
       <label>Ends</label>
-      <p class="set-hint">Philippines time. Optional. Hidden at this moment.</p>
+      <p class="set-hint">Philippines time. Optional. Hidden at this moment. On the Promos page, a passed end date moves the row to Past promos. Blank means Ongoing.</p>
       <input type="datetime-local" name="ends_at" value="<%= row.ends_at || '' %>">
     </div>
     <div class="form-group">
@@ -154,3 +154,5 @@
     </div>
   </div>
 </details>
+
+<%- include('promo-page-fields', { promoRow: row, promoDates: false, promoOpen: isNew ? true : undefined }) %>

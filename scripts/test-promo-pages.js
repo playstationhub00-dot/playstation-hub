@@ -116,14 +116,15 @@ async function main() {
   const sid = cookieOf(home);
   assert.ok(sid.includes('ph_sid'), sid);
 
-  await okAsync('the loyalty offers are the banner, the promos page, checkout, and the FAQ', async () => {
+  await okAsync('the loyalty offers are the banner, checkout, and the FAQ; /promos lists announcements', async () => {
     assert.strictEqual(home.status, 200);
     assert.ok(home.body.includes('data-ann-bind="promo-banner"'));
     assert.ok(home.body.includes('Free 7-day rental'));
     const page = await call('GET', '/promos', { headers: { Cookie: sid } });
     assert.strictEqual(page.status, 200);
+    assert.ok(page.body.includes('id="active-h"'));
     assert.ok(page.body.includes('Every 5th paid rental'));
-    assert.ok(page.body.includes('Paid rentals only'));
+    assert.ok(page.body.includes('>Promos</a>'));
     const game = await call('GET', '/game/elden-ring', { headers: { Cookie: sid } });
     assert.strictEqual(game.status, 200, game.status + ' ' + game.body.slice(0, 180));
     const rent = game.body.slice(game.body.indexOf('id="rentPanel"'), game.body.indexOf('<!-- /rentPanel -->'));
@@ -191,7 +192,8 @@ async function main() {
     assert.ok(!game.body.includes('gd-promo-note'));
     assert.ok(!game.body.includes('usd-badge-promo'));
     const page = await call('GET', '/promos');
-    assert.ok(page.body.includes('<h2>MONTHLY10</h2>'));
+    assert.ok(page.body.includes('MONTHLY10'), 'the seeded announcement stays on the promos feed');
+    assert.ok(page.body.includes('id="active-h"'));
     assert.ok(!page.body.includes('<h2>Free 7-day rental</h2>'));
     assert.ok(!page.body.includes('no promos running right now'));
   });
@@ -227,10 +229,10 @@ async function main() {
     assert.ok(!site.body.includes('Secret off'));
     assert.ok(!site.body.includes('Expired terms'));
     const page = await call('GET', '/promos');
-    assert.ok(page.body.includes('One rental per customer'));
-    assert.ok(page.body.includes('Elden Ring'));
+    assert.ok(page.body.includes('id="active-h"'), 'the promos page is the poster and announcement feed');
     assert.ok(!page.body.includes('Ghost sale'));
     assert.ok(!page.body.includes('Secret off'));
+    assert.ok(!page.body.includes('One rental per customer'), 'a Loyalty promo is not a Promos page row');
     const game = await call('GET', '/game/elden-ring');
     assert.ok(game.body.includes('usd-badge-promo'));
     assert.ok(game.body.includes('>Promo<'));

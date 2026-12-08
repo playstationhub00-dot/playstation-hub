@@ -24,7 +24,7 @@
       </div>
       <div class="adm-card-body">
     <div style="border-color:rgba(240,165,0,0.5);background:linear-gradient(135deg,#0d0d00,#1a1a0a);">
-      <p style="color:#888;font-size:0.85rem;margin:0 0 1.25rem;">These posters replace the built-in game slides and show first, in this order. Announcements play after them. Drag the handle, or use the arrows. Remove every poster and the built-in game slides show again.</p>
+      <p style="color:#888;font-size:0.85rem;margin:0 0 1.25rem;">These posters replace the built-in game slides and show first, in this order. Announcements play after them. Drag the handle, or use the arrows. Remove every poster and the built-in game slides show again. Open Promos page under a slide to add the teaser, dates, how to claim, and terms for /promos.</p>
 
       <!-- Current slides -->
       <% if (settings.hero_slides && settings.hero_slides.length > 0) { %>
@@ -39,16 +39,18 @@
         .hero-order-up, .hero-order-down { width:44px; height:44px; border-radius:8px; border:1px solid #333; background:#111; color:#fff; font-size:1.05rem; cursor:pointer; }
         .hero-order-up:disabled, .hero-order-down:disabled { opacity:0.35; cursor:default; }
         .hero-order-row form { margin:0; }
-        .hero-order-row form button { background:#c0392b; border:none; color:#fff; border-radius:8px; padding:0.45rem 0.7rem; cursor:pointer; font-size:0.78rem; min-height:44px; }
+        .hero-order-row form[action="/admin/hero-slides/delete"] button { background:#c0392b; border:none; color:#fff; border-radius:8px; padding:0.45rem 0.7rem; cursor:pointer; font-size:0.78rem; min-height:44px; }
         .hero-order-note { margin:0 0 1rem; min-height:1.2em; color:#6fe39a; font-size:0.8rem; font-weight:700; }
         .hero-order-note[hidden] { display:none; }
+        .hero-order-row .hero-promo-edit { grid-column: 1 / -1; margin: 0.35rem 0 0; }
         @media (max-width: 640px) {
           .hero-order-row { grid-template-columns:36px 24px 72px minmax(0,1fr); }
           .hero-order-row img { width:72px; height:48px; }
           .hero-order-up { grid-column:1; }
           .hero-order-down { grid-column:2; }
-          .hero-order-row form { grid-column:3 / -1; }
-          .hero-order-row form button { width:100%; }
+          .hero-order-row form[action="/admin/hero-slides/delete"] { grid-column:3 / -1; }
+          .hero-order-row form[action="/admin/hero-slides/delete"] button { width:100%; }
+          .hero-order-row .hero-promo-edit { grid-column: 1 / -1; }
         }
       </style>
       <div class="hero-order-list" id="heroSlideRows">
@@ -65,6 +67,7 @@
             <input type="hidden" name="path" value="<%= sl.path %>">
             <button type="submit">🗑 Delete</button>
           </form>
+          <%- include('promo-page-fields', { promoRow: sl, promoDates: true, promoForm: true, promoPath: sl.path, promoIndex: i }) %>
         </div>
         <% }) %>
       </div>
@@ -171,6 +174,7 @@
         <input type="file" name="slide_image" accept="image/*" required style="padding:0.5rem;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;">
         <input type="text" name="caption" placeholder="Caption (optional — shown at bottom of slide)" style="padding:0.6rem 0.9rem;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;font-size:0.875rem;">
         <input type="text" name="link" placeholder="Link when tapped (optional, e.g. /browse)" style="padding:0.6rem 0.9rem;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;font-size:0.875rem;">
+        <%- include('promo-page-fields', { promoRow: {}, promoDates: true, promoOpen: false }) %>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary" style="background:var(--ps-blue);">Upload Slide</button>
         </div>
