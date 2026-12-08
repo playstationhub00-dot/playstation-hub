@@ -5,14 +5,18 @@
   var seoApi = seo;
   var pageKey = (typeof page !== 'undefined') ? page : '';
   var base = {};
+  var seoSettings = (typeof settings !== 'undefined') ? settings : null;
+  var seoMethods = seoSettings && seoSettings.payment_methods;
   if (pageKey === 'home') {
     base = seoApi.homePage({
       games: (typeof games !== 'undefined' ? games : []),
       promo: (typeof promo !== 'undefined' ? promo : null),
-      faqItems: (typeof faqItems !== 'undefined' ? faqItems : [])
+      faqItems: (typeof faqItems !== 'undefined' ? faqItems : []),
+      settings: seoSettings,
+      payment_methods: seoMethods
     });
   } else if (pageKey) {
-    base = seoApi.staticPage(pageKey);
+    base = seoApi.staticPage(pageKey, { settings: seoSettings, payment_methods: seoMethods });
   }
   var pageTitle = (typeof title !== 'undefined' && title) ? title : (base.title || ((typeof settings !== 'undefined' && settings && settings.title) || 'PlayStation Hub'));
   var pageDesc = (typeof description !== 'undefined') ? description : (base.description || '');
@@ -34,7 +38,12 @@
   var ogImage = seoApi.absoluteUrl(img);
   var ogType = (typeof type !== 'undefined' && type) ? type : (base.type || 'website');
   var blocks = [];
-  if (!noindexPage) blocks = blocks.concat(seoApi.siteGraph());
+  if (!noindexPage) blocks = blocks.concat(seoApi.siteGraph({
+    email: (typeof siteCopy !== 'undefined') ? siteCopy.email(seoSettings) : undefined,
+    facebook: (typeof facebookHref !== 'undefined') ? facebookHref : undefined,
+    messenger: (typeof messenger !== 'undefined') ? messenger.href(typeof messengerPage !== 'undefined' ? messengerPage : seoSettings, { https: true }) : undefined,
+    payment_methods: seoMethods
+  }));
   if (base.jsonLd && base.jsonLd.length) blocks = blocks.concat(base.jsonLd);
   if (typeof jsonLd !== 'undefined' && jsonLd && jsonLd.length) blocks = blocks.concat(jsonLd);
   var fav = (typeof settings !== 'undefined' && settings && settings.favicon_path) || '/favicon.svg';
@@ -91,3 +100,4 @@
 <% blocks.forEach(function (block) { %>
 <script type="application/ld+json"><%- seoApi.jsonLdScript(block) %></script>
 <% }); %>
+<script>window.PSH_MESSENGER=<%- JSON.stringify(typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00') %>;</script>

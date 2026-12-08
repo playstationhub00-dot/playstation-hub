@@ -169,18 +169,14 @@ function selectors(css) {
       assert.ok(!r.body.includes('/css/theme-halloween.css'));
       assert.ok(!r.body.includes('id="site-theme"'));
     });
-    await ok('the old save route still records the pick and does not clear the schedule', async () => {
+    await ok('the old holiday save route is gone and does not change the stored pick', async () => {
       const login = await call('POST', '/admin/login', { headers: FORM, body: form({ password: TEST_PASSWORD }) });
       const cookie = (login.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
       const r = await call('POST', '/admin/settings/theme', { headers: Object.assign({ Cookie: cookie }, FORM), body: form({ theme: 'christmas' }) });
-      assert.strictEqual(r.status, 302);
-      assert.strictEqual(ledger().site_settings.theme, 'christmas');
+      assert.ok(r.status === 404 || r.status === 400);
+      assert.strictEqual(ledger().site_settings.theme, 'halloween');
       assert.strictEqual(ledger().site_settings.themes.presets.halloween.line1, 'Dare to Play');
       assert.strictEqual(ledger().site_settings.themes.presets.halloween.end, '2026-11-01T00:00');
-      const home = await call('GET', '/');
-      assert.ok(home.body.includes('Dare to Play'));
-      assert.ok(home.body.includes('#FF7A00'));
-      assert.ok(!home.body.includes('/css/theme-christmas.css'));
     });
 
     console.log('\n' + passed + ' assertions passed\n');

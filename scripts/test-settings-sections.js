@@ -86,18 +86,17 @@ ok('the settings page has one tab per group and keeps every save route', () => {
   assert.ok(settings.includes('id="sec-game-discounts"'));
 });
 
-ok('the old hero background is labelled legacy and still posts', () => {
-  assert.ok(settings.includes('class="set-legacy"'));
-  assert.ok(/Legacy/.test(settings));
-  assert.ok(settings.includes('name="hero_bg_type"'));
-  assert.ok(settings.includes('name="hero_bg_file"'));
-  assert.ok(settings.includes('name="hero_bg_overlay"'));
-  assert.ok(settings.includes('name="section_gap"'));
+ok('hero background and section spacing are no longer on the site form', () => {
+  assert.ok(!settings.includes('name="hero_bg_type"'));
+  assert.ok(!settings.includes('name="hero_bg_file"'));
+  assert.ok(!settings.includes('name="hero_bg_overlay"'));
+  assert.ok(!settings.includes('name="section_gap"'));
+  assert.ok(settings.includes('name="hours"'));
+  assert.ok(settings.includes('name="email"'));
 });
 
-ok('loyalty in settings is a link, and the Loyalty page still has the form', () => {
-  assert.ok(settings.includes('href="/admin?tab=loyalty"'));
-  assert.ok(!settings.includes('loyalty-settings'));
+ok('loyalty offers are edited on the Loyalty page, not repeated in Settings', () => {
+  assert.ok(!settings.includes('id="sec-loyalty"'));
   assert.ok(!settings.includes('action="/admin/loyalty/settings"'));
 });
 
@@ -217,8 +216,9 @@ async function main() {
   });
   assert.ok(page.body.includes('Sample announcement'));
   assert.ok(page.body.includes('Where &amp; when') || page.body.includes('Where & when'));
-  assert.ok(page.body.includes('id="heroLegacy"'));
-  assert.ok(page.body.includes('href="/admin?tab=loyalty"'));
+  assert.ok(!page.body.includes('id="heroLegacy"'));
+  assert.ok(page.body.includes('name="hours"'));
+  assert.ok(page.body.includes('name="fb_page_username"'));
   console.log('  ok - rendered settings masks bank transfer and keeps the tabs');
   passed++;
 

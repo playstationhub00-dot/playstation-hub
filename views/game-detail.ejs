@@ -321,7 +321,7 @@
              line" card below is the main action then, with its own small
              Messenger link (public/js/game-detail.js updateReserveLinks). -->
         <div id="ctaMsgWrap"<%= allUnavail ? ' hidden' : '' %>>
-        <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" class="gd-msg-primary" id="ctaMsgPrimary" data-track-source="game">
+        <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" class="gd-msg-primary" id="ctaMsgPrimary" data-track-source="game">
           <span class="gd-msg-main" id="ctaMsgMain"><%= allUnavail ? '💬 Ask us about this game' : 'Rent now' %></span>
           <span class="gd-msg-sub" id="ctaMsgSub"><%= allUnavail ? "We'll tell you when it frees up — or suggest a similar one" : 'Opens Messenger · we reply fastest there' %></span>
         </a>
@@ -403,7 +403,7 @@
         </div>
         <% } %>
         <% if (!allUnavail) { %>
-        <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" class="gd-ask" id="ctaMsgAsk" data-track-source="game">or message us on Facebook instead</a>
+        <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" class="gd-ask" id="ctaMsgAsk" data-track-source="game">or message us on Facebook instead</a>
         <% } %>
         <%- include('partials/bp-trust') %>
 
@@ -539,7 +539,7 @@
         <% } %>
 
         <!-- Secondary: Messenger, always one tap away -->
-        <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" class="gd-cta-link" style="display:block;text-align:center;margin-top:0.5rem;">or message us on Facebook instead</a>
+        <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" class="gd-cta-link" style="display:block;text-align:center;margin-top:0.5rem;">or message us on Facebook instead</a>
 
       </div><!-- /buyPanel -->
       <% } %>

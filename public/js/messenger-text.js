@@ -17,8 +17,10 @@
     return lines.join('\n');
   }
 
-  function messengerHref(text) {
-    return 'http://m.me/PlaystationHub00?text=' + encodeURIComponent(text);
+  function messengerHref(text, base) {
+    var root = base || ((typeof window !== 'undefined' && window.PSH_MESSENGER) || 'http://m.me/PlaystationHub00');
+    if (!text) return root;
+    return root + '?text=' + encodeURIComponent(text);
   }
 
   var api = { buildMessage: buildMessage, messengerHref: messengerHref };

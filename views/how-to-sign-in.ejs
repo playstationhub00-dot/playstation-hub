@@ -16,7 +16,7 @@
     <%- include('partials/signin-guide', { signinSteps, idPrefix: 'pub' }) %>
   </div>
 
-  <a class="ord-btn-primary" style="display:block;text-align:center;margin-top:1rem;" target="_blank" rel="noopener" href="http://m.me/PlaystationHub00">Message us on Facebook</a>
+  <a class="ord-btn-primary" style="display:block;text-align:center;margin-top:1rem;" target="_blank" rel="noopener" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>">Message us on Facebook</a>
 </div>
 
 <%- include('partials/footer') %>

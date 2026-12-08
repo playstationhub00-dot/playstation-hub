@@ -208,12 +208,12 @@ async function main() {
       'home-hero-gta6', 'home-hero-cod-mw4', 'home-hero-psplus', 'home-hero-try3h'
     ]);
     assert.ok(!hero.includes('ann-var-poster'));
-    const gtaAt = hero.indexOf('GTA VI is coming');
+    const gtaAt = hero.indexOf('GTA VI is out');
     assert.ok(gtaAt > 0 && hero.indexOf('<article') === hero.lastIndexOf('<article', gtaAt), 'GTA slide is first');
     const gta = hero.slice(hero.lastIndexOf('<article', gtaAt), hero.indexOf('</article>', gtaAt));
     assert.ok(!gta.includes('₱'), 'no price on the reservation card');
-    assert.ok(gta.includes('Reserve on Messenger') && gta.includes('Browse new games'));
-    assert.ok(hero.indexOf('GTA VI is coming') < hero.indexOf('Call of Duty'));
+    assert.ok(gta.includes('available to rent') && gta.includes('Browse new games'));
+    assert.ok(hero.indexOf('GTA VI is out') < hero.indexOf('Call of Duty'));
     assert.ok(hero.includes('Hundreds of games') && hero.includes('From ₱159 / week'));
     assert.ok(hero.includes('Play free for') && hero.includes('Message us'));
     assert.strictEqual((hero.match(/class="ann-dot/g) || []).length, 4);

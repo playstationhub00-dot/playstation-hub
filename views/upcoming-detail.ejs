@@ -264,7 +264,7 @@
             <button type="button" id="ctaReserveBtn" class="gd-order-btn" onclick="checkoutOpen('rent')">Reserve now</button>
             <div class="gd-order-sub" id="ctaReserveSub" style="display:none;">Pay in full · <%- include('partials/pay-note').trim() %> · nothing more due on release</div>
           </form>
-          <a id="reserveLinkSlot" href="http://m.me/PlaystationHub00" target="_blank" rel="noopener"
+          <a id="reserveLinkSlot" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener"
              onclick="return handleReserveClick(event,'reserve')" class="gd-cta-link">or message us on Facebook instead</a>
           <%- include('partials/bp-trust') %>
           <% if (order_error === 'full') { %>
@@ -366,7 +366,7 @@
           <div class="gd-order-error">⚠️ Please pick an account type and enter your Facebook name, before continuing.</div>
           <% } %>
 
-          <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" class="gd-cta-link" style="display:block;text-align:center;margin-top:0.5rem;">or message us on Facebook instead</a>
+          <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" class="gd-cta-link" style="display:block;text-align:center;margin-top:0.5rem;">or message us on Facebook instead</a>
 
         </div><!-- /udBuyPanel -->
         <% } %>

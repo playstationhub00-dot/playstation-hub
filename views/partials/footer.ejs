@@ -75,9 +75,9 @@ document.addEventListener('submit', function (e) {
   <div class="wrap footer-grid">
     <div>
       <div class="foot-title">Support hours</div>
-      <div class="hours">8AM–2AM PH time</div>
+      <div class="hours"><%= (typeof siteCopy !== 'undefined' ? siteCopy.hours(typeof settings !== 'undefined' ? settings : null) : '8AM\u20132AM PH time') %></div>
       <p>We reply fastest on Messenger. Facebook Page and email are also available.</p>
-      <a class="nav-cta" href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" data-track-source="footer" style="margin-top:12px;display:inline-flex">Message Us on Messenger</a>
+      <a class="nav-cta" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" data-track-source="footer" style="margin-top:12px;display:inline-flex">Message Us on Messenger</a>
     </div>
     <div>
       <div class="foot-title">Payments</div>

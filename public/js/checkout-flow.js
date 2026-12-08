@@ -9,6 +9,13 @@
   var payTick = null;
   var file = null;
 
+  function msgUrl(extra) {
+    var base = window.PSH_MESSENGER || 'http://m.me/PlaystationHub00';
+    if (!extra) return base;
+    var q = String(extra);
+    if (q.charAt(0) === '?') q = q.slice(1);
+    return base + '?' + q;
+  }
   function $(id) { return document.getElementById(id); }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
   function err(msg) { var el = $('ckErr'); if (!el) return; el.hidden = !msg; el.textContent = msg || ''; }
@@ -272,7 +279,7 @@
     $('ckDone').hidden = false;
     var msg = href
       ? '<a class="ck-go ck-line-msg" href="' + esc(href) + '" target="_blank" rel="noopener">Message us on Messenger</a>'
-      : '<a class="ck-go ck-line-msg" href="http://m.me/PlaystationHub00?text=' + encodeURIComponent('Hi! I joined the line. Ref ' + ((info && info.ref) || '')) + '" target="_blank" rel="noopener">Message us on Messenger</a>';
+      : '<a class="ck-go ck-line-msg" href="' + msgUrl('text=') + '' + encodeURIComponent('Hi! I joined the line. Ref ' + ((info && info.ref) || '')) + '" target="_blank" rel="noopener">Message us on Messenger</a>';
     $('ckDone').innerHTML = '<div class="ck-line-ok">✓</div><h3>You\'re in line! #' + pos + '</h3>' +
       '<div class="ck-line-ref">' + esc((info && info.ref) || '') + '</div>' +
       '<p class="ck-line-next">What happens next</p><ul class="ck-line-steps">' +
@@ -284,7 +291,7 @@
   function lineMessengerInstead() {
     var s = selection();
     var text = 'Hi! I want to join the line for ' + (root.dataset.title || 'a game') + ' (' + typeNameOf(s.type) + ', ' + (Number(s.days) === 7 ? 'Weekly' : 'Monthly') + ').';
-    window.open('http://m.me/PlaystationHub00?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    window.open('' + msgUrl('text=') + '' + encodeURIComponent(text), '_blank', 'noopener');
   }
 
   function beginPriority(next) {
@@ -612,12 +619,12 @@
         closeLight();
         hidePaySteps();
         if (session.line) {
-          lineSuccess({ position: session.line.position, ref: session.ref }, 'http://m.me/PlaystationHub00?text=' + encodeURIComponent('Hi! I sent the priority fee. Ref ' + session.ref));
+          lineSuccess({ position: session.line.position, ref: session.ref }, '' + msgUrl('text=') + '' + encodeURIComponent('Hi! I sent the priority fee. Ref ' + session.ref));
           return;
         }
         show('ckPayBox', false); show('ckHold', false); show('ckNameWrap', false);
         $('ckDone').hidden = false;
-        $('ckDone').innerHTML = '<h3>Payment submitted</h3><p>We will confirm on Messenger. Your ref is <b>' + session.ref + '</b>.</p><a class="ck-go" href="http://m.me/PlaystationHub00" target="_blank" rel="noopener">Open Messenger</a>';
+        $('ckDone').innerHTML = '<h3>Payment submitted</h3><p>We will confirm on Messenger. Your ref is <b>' + session.ref + '</b>.</p><a class="ck-go" href="' + msgUrl() + '" target="_blank" rel="noopener">Open Messenger</a>';
       }).catch(function () { err('Could not submit.'); });
   };
 
@@ -659,7 +666,7 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok) { err(res.j.error || 'Could not join the line.'); return; }
-        var href = 'http://m.me/PlaystationHub00?text=' + encodeURIComponent('Hi! I joined the line.\nLine ref: ' + res.j.ref + '\nFacebook name: ' + name);
+        var href = '' + msgUrl('text=') + '' + encodeURIComponent('Hi! I joined the line.\nLine ref: ' + res.j.ref + '\nFacebook name: ' + name);
         lineSuccess({ position: res.j.line && res.j.line.position, ref: res.j.ref }, href);
       }).catch(function () { err('Could not join the line.'); });
   };
@@ -848,9 +855,9 @@
       body: JSON.stringify({ k: session.k, fb_name: name })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        window.open((res.ok && res.j && res.j.href) || 'http://m.me/PlaystationHub00', '_blank', 'noopener');
+        window.open((res.ok && res.j && res.j.href) || msgUrl(), '_blank', 'noopener');
       })
-      .catch(function () { window.open('http://m.me/PlaystationHub00', '_blank', 'noopener'); });
+      .catch(function () { window.open(msgUrl(), '_blank', 'noopener'); });
   }
 
   window.checkoutShowPay = function (data) {

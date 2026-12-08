@@ -1,6 +1,7 @@
   <div class="tab-panel" id="tab-content">
 
     <div class="adm-jump">
+      <a href="#sec-site-copy">Site text</a>
       <a href="#sec-hero-slider">Hero slider</a>
       <a href="#sec-signin-guide">Sign-in guide</a>
       <a href="#sec-popup">Popup</a>
@@ -8,6 +9,8 @@
       <a href="#sec-reviews">Reviews</a>
       <a href="#sec-ask-reviews">Ask for reviews</a>
     </div>
+
+    <%- include('site-copy') %>
 
     <!-- HERO SLIDES MANAGER -->
     <div class="adm-card" id="sec-hero-slider">
@@ -303,8 +306,8 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(236,72,153,0.15);">🪧</div>
           <div>
-            <div class="sa-title">Homepage Popup</div>
-            <div class="sa-desc">Pop-out promo image shown once per visit on the homepage</div>
+            <div class="sa-title">Welcome pop-up (once per visit)</div>
+            <div class="sa-desc">The older homepage pop-up. It is not the poster pop-out.</div>
           </div>
         </div>
       </div>
@@ -315,7 +318,7 @@
           <div class="form-group full">
             <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
               <input type="checkbox" name="enabled" <%= adminPopup.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#ec4899;">
-              <span>Enable Homepage Popup</span>
+              <span>Enable welcome pop-up</span>
             </label>
           </div>
           <div class="form-group full" style="margin-bottom:0;">
@@ -347,6 +350,7 @@
           </div>
           <div class="form-group full" style="margin-bottom:0;">
             <div style="font-size:0.78rem;color:#666;background:#0d0d0d;border:1px dashed #2a2a2a;border-radius:8px;padding:0.75rem;line-height:1.6;">
+              This is the welcome pop-up: one image, once per visit. The poster pop-out is the full promo that opens from a homepage poster or the Promos page. If that poster pop-out is open, this welcome pop-up waits and stays closed for that visit, so the two never show at the same time.
               Customers who close it see it again next visit. Those who tap <b style="color:#999;">Don't show this again today</b> won't see it until tomorrow — but uploading a new image resets everyone so your next promo always lands.
             </div>
           </div>

@@ -26,7 +26,7 @@ const GAME = {
 function render(file, locals) {
   const f = path.join(ROOT, 'views', file);
   return ejs.render(fs.readFileSync(f, 'utf8'), Object.assign({
-    settings: SETTINGS, priceCategories: [], accounts: [{ id: 1, label: 'Account A', game_ids: [7] }], msg: null, assetV: '1', seo
+    settings: SETTINGS, priceCategories: [], accounts: [{ id: 1, label: 'Account A', game_ids: [] }], msg: null, assetV: '1', seo
   }, locals), { filename: f });
 }
 const EDIT = render('edit.ejs', { game: GAME });
@@ -72,6 +72,24 @@ ok('Edit keeps the focal-point fields and fills in the saved values', () => {
 
 ok('Add starts Trophy at 1 and allows 0', () => {
   assert.ok(ADD.includes('name="trophy_slots" value="1" min="0"'));
+});
+
+ok('a linked account shows read-only seat numbers and does not post the manual fields', () => {
+  const linked = render('edit.ejs', {
+    game: GAME,
+    accounts: [{ id: 1, label: 'Account A', game_ids: [7], slots: {
+      non_trophy: { enabled: true, status: 'open' },
+      trophy: { enabled: true, status: 'open' },
+      ps4_primary: { enabled: false, status: 'open' }
+    } }]
+  });
+  assert.ok(linked.includes('Accounts &amp; slots'));
+  assert.ok(linked.includes('data-seat="trophy"'));
+  assert.ok(linked.includes('readonly'));
+  assert.ok(!linked.includes('name="trophy_slots"'));
+  assert.ok(!linked.includes('name="non_trophy_slots"'));
+  assert.ok(!linked.includes('name="ps4_primary_slots"'));
+  assert.ok(section(EDIT, '🎮 Slots').includes('name="trophy_slots"'), 'a game with no linked account still has the manual fields');
 });
 
 console.log('\nsections');

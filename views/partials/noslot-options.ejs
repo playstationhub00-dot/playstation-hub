@@ -29,7 +29,7 @@
     <input type="text" name="fb_name" id="resFbName<%= suffix %>" class="gd-order-name" placeholder="Your Facebook name" autocomplete="off">
     <button type="submit" class="gd-noslot-submit" id="noslotSubmit<%= suffix %>">Join the line</button>
   </form>
-  <a id="lineAsk<%= suffix %>" class="gd-line-ask" href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" data-track-source="game">💬 Have a question? <u>Message us</u></a>
+  <a id="lineAsk<%= suffix %>" class="gd-line-ask" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" data-track-source="game">💬 Have a question? <u>Message us</u></a>
   <div id="<%= resValMsgId %>" style="display:none;text-align:center;margin-top:0.5rem;font-size:0.82rem;color:#ef4444;font-weight:600;"></div>
 </div>
 <% } else { %>
@@ -58,7 +58,7 @@
       Reserve Now — ₱100 →
     </button>
   </form>
-  <a id="reserveLink<%= suffix %>" href="http://m.me/PlaystationHub00" target="_blank" rel="noopener" onclick="return handleReserveClick(event, 'reserve', '<%= resValMsgId %>')" class="gd-noslot-msgr">
+  <a id="reserveLink<%= suffix %>" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" onclick="return handleReserveClick(event, 'reserve', '<%= resValMsgId %>')" class="gd-noslot-msgr">
     or message us on Facebook instead
   </a>
   <div id="<%= resValMsgId %>" style="display:none;text-align:center;margin-top:0.5rem;font-size:0.82rem;color:#ef4444;font-weight:600;"></div>

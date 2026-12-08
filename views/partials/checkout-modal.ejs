@@ -68,7 +68,7 @@
       <div class="ck-order-box" id="ckGameLines"></div>
       <button type="button" class="ck-go" id="ckUploadBtn">Upload payment screenshot</button>
       <input id="ckPayFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
-      <a class="ck-ghost" id="ckMsgInstead" target="_blank" rel="noopener" href="http://m.me/PlaystationHub00">Message us on Messenger instead</a>
+      <a class="ck-ghost" id="ckMsgInstead" target="_blank" rel="noopener" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>">Message us on Messenger instead</a>
       <div class="ck-slot" id="ckPayHold" hidden>Slot held for you · <b id="ckPayClock">00:00:00</b></div>
       <p class="ck-miss">Closed it by mistake? Your order stays at <a id="ckTrack" href="">Track order <span id="ckTrackRef"></span></a></p>
     </div>
@@ -81,7 +81,7 @@
       </div>
       <div class="ck-order-box ck-next" id="ckNext"></div>
       <button type="button" class="ck-go" id="ckReceipt">⬇ Download receipt</button>
-      <a class="ck-ghost" id="ckDoneMsg" target="_blank" rel="noopener" href="http://m.me/PlaystationHub00">Message us on Messenger</a>
+      <a class="ck-ghost" id="ckDoneMsg" target="_blank" rel="noopener" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>">Message us on Messenger</a>
       <a class="ck-ghost" id="ckTrackBtn" href="">Track my order</a>
       <button type="button" class="ck-ghost" id="ckKeep">Keep browsing</button>
     </div>

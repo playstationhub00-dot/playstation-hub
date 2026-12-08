@@ -38,7 +38,7 @@
   <h2 class="ppc-heading" id="ppcHeading">🎮 All <%= catalog.counts.all %> games <small>· A–Z</small></h2>
   <div class="ppc-grid" id="ppcGrid"></div>
   <div id="ppcSentinel" aria-hidden="true"></div>
-  <p class="ppc-empty" id="ppcEmpty" hidden>No games match that. Try another name, or <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener">ask us</a>.</p>
+  <p class="ppc-empty" id="ppcEmpty" hidden>No games match that. Try another name, or <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener">ask us</a>.</p>
 <% } %>
 </section>
 

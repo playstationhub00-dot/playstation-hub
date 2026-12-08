@@ -62,9 +62,40 @@
       </div>
     </details>
 
-    <details class="afg-sec" open>
-      <summary class="afg-head"><span class="afg-text"><span class="afg-title">🎮 Slots</span><span class="afg-desc">How many accounts you have for each type</span></span><span class="afg-arrow">▼</span></summary>
+    <%
+      const seatAccounts = (typeof accounts !== 'undefined' && accounts) ? accounts : [];
+      const seatLinked = seatAccounts.some(a => a && (a.game_ids || []).map(String).indexOf(String(game.id)) !== -1);
+      function seatTotal(key) {
+        let n = 0;
+        seatAccounts.forEach(a => {
+          if (!a || (a.game_ids || []).map(String).indexOf(String(game.id)) === -1) return;
+          const slot = a.slots && a.slots[key];
+          if (slot && slot.enabled) n += 1;
+        });
+        return n;
+      }
+    %>
+    <details class="afg-sec" open id="gf-slots">
+      <summary class="afg-head"><span class="afg-text"><span class="afg-title">🎮 Slots</span><span class="afg-desc"><%= seatLinked ? 'Taken from the linked account' : 'Used only when no account is linked' %></span></span><span class="afg-arrow">▼</span></summary>
       <div class="afg-body">
+        <% if (seatLinked) { %>
+        <p class="set-hint">These numbers come from the linked account and are not saved from this form. <a href="/admin?tab=accounts">Accounts &amp; slots</a></p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>🎮 Non-Trophy seats</label>
+            <input type="text" readonly value="<%= seatTotal('non_trophy') %>" data-seat="non_trophy">
+          </div>
+          <div class="form-group">
+            <label>🏆 Trophy seats</label>
+            <input type="text" readonly value="<%= seatTotal('trophy') %>" data-seat="trophy">
+          </div>
+          <div class="form-group" id="gf_ps4" style="<%= showPs4 ? '' : 'display:none;' %>">
+            <label>🕹️ PS4 Primary seats</label>
+            <input type="text" readonly value="<%= seatTotal('ps4_primary') %>" data-seat="ps4_primary">
+          </div>
+        </div>
+        <% } else { %>
+        <p class="set-hint">Manual counts. They are used only when no account is linked to this game.</p>
         <div class="form-grid">
           <div class="form-group">
             <label>🎮 Non-Trophy Slots</label>
@@ -79,6 +110,7 @@
             <input type="number" name="ps4_primary_slots" value="<%= game.ps4_primary_slots || 0 %>" min="0">
           </div>
         </div>
+        <% } %>
       </div>
     </details>
 

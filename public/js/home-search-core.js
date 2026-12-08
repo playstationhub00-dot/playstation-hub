@@ -49,7 +49,8 @@
 
   function requestHref(q) { return '/requests?title=' + encodeURIComponent(String(q || '').trim()); }
   function messengerHref(q) {
-    return 'http://m.me/PlaystationHub00?text=' + encodeURIComponent('Hi! Do you have ' + String(q || '').trim() + '? 🎮');
+    var root = (typeof window !== 'undefined' && window.PSH_MESSENGER) || 'http://m.me/PlaystationHub00';
+    return root + '?text=' + encodeURIComponent('Hi! Do you have ' + String(q || '').trim() + '? 🎮');
   }
 
   // True while the box still holds the query a pending missed-search beacon was scheduled for.

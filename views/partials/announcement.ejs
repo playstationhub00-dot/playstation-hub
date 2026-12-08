@@ -72,7 +72,7 @@
       <% } %>
     </span>
     <% if (slide.buttonUrl) { %>
-    <a class="ann-bar-more" href="<%= slide.buttonUrl %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>><%= slide.buttonLabel || 'Learn more' %></a>
+    <a class="ann-bar-more" href="<%= messenger.rewrite(slide.buttonUrl, typeof messengerPage !== 'undefined' ? messengerPage : null) %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>><%= slide.buttonLabel || 'Learn more' %></a>
     <% } %>
   </div>
   <% }) %>

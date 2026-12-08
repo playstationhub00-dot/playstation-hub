@@ -49,8 +49,35 @@
   } catch (e) {}
   if (dismissed) return;
 
-  // Let the homepage paint before interrupting it.
+  const SKIP = 'pshWelcomeSkipPoster';
+  function posterOpen() {
+    var lb = document.getElementById('promoLightbox');
+    return !!(lb && !lb.hidden);
+  }
+  function skippedForVisit() {
+    try { return sessionStorage.getItem(SKIP) === '1'; } catch (e) { return false; }
+  }
+  function markSkipped() {
+    try { sessionStorage.setItem(SKIP, '1'); } catch (e) {}
+  }
+  document.addEventListener('psh-poster-open', function () {
+    markSkipped();
+    if (overlay.classList.contains('active')) closeSitePopup('session');
+  });
+
+  // Let the homepage paint before interrupting it. If the poster pop-out
+  // is open, or it already opened this visit, this one stays closed.
   setTimeout(function() {
+    var guard = window.PSHPopupGuard;
+    var allow = guard ? guard.welcomeMayOpen({
+      dismissed: false,
+      posterOpen: posterOpen(),
+      skippedForVisit: skippedForVisit()
+    }) : (!posterOpen() && !skippedForVisit());
+    if (!allow) {
+      if (posterOpen() || skippedForVisit()) markSkipped();
+      return;
+    }
     overlay.classList.add('active');
     document.body.style.overflow = 'hidden';
   }, 1000);

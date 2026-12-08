@@ -71,7 +71,7 @@
       <% if (slide.text) { %><p class="ann-banner-text"><%= slide.text %></p><% } %>
       <div class="ann-banner-actions">
         <% if (slide.buttonUrl) { %>
-        <a class="ann-banner-cta" href="<%= slide.buttonUrl %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>><%= slide.buttonLabel || 'Learn more' %> →</a>
+        <a class="ann-banner-cta" href="<%= messenger.rewrite(slide.buttonUrl, typeof messengerPage !== 'undefined' ? messengerPage : null) %>"<% if (slide.external) { %> target="_blank" rel="noopener"<% } %>><%= slide.buttonLabel || 'Learn more' %> →</a>
         <% } %>
         <% if (slide.button2Url) { %>
         <a class="ann-banner-cta ann-banner-cta-ghost" href="<%= slide.button2Url %>"<% if (slide.button2External) { %> target="_blank" rel="noopener"<% } %>><%= slide.button2Label || 'Learn more' %></a>

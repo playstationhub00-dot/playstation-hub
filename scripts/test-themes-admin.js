@@ -102,12 +102,14 @@ async function main() {
     body: form(o)
   });
 
-  await okAsync('the settings tab shows which theme is live and the seeded headlines', async () => {
+  await okAsync('the settings tab shows which theme is live, and the old headline fields are not on the form', async () => {
     const r = await call('GET', '/admin?tab=settings', { headers: { Cookie: cookie } });
     assert.strictEqual(r.status, 200);
     assert.ok(r.body.includes('id="sec-themes"'));
-    assert.ok(r.body.includes('Dare to Play'));
-    assert.ok(r.body.includes('Unwrap a'));
+    assert.ok(!r.body.includes('name="halloween_line1"'));
+    assert.ok(!r.body.includes('name="hero_halloween"'));
+    assert.strictEqual(readDb().site_settings.themes.presets.halloween.line1, 'Dare to Play');
+    assert.strictEqual(readDb().site_settings.themes.presets.christmas.line1, 'Unwrap a');
     const liveWhy = themes.resolve(readDb().site_settings.themes, new Date()).why;
     assert.ok(r.body.includes(liveWhy), liveWhy);
     assert.ok(r.body.includes('Asia/Manila'));

@@ -277,7 +277,7 @@
       <!-- Actions -->
       <div style="display:flex;gap:0.75rem;">
         <button onclick="closePsplusModal()" class="btn btn-outline" style="flex:1;">Cancel</button>
-        <a href="http://m.me/PlaystationHub00" target="_blank" rel="noopener"
+        <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener"
           class="btn" style="flex:1;text-align:center;background:#FFD700;color:#000;font-weight:800;border-radius:50px;padding:0.75rem 1.5rem;text-decoration:none;">📘 Message Us</a>
       </div>
     </div>

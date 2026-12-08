@@ -19,16 +19,19 @@
   const hhQuotes = (reviews || []).filter(function (r) { return r && String(r.text || '').trim(); });
   const hhNew = (home && home.newGames && home.newGames.length) ? home.newGames.slice(0, 6) : hhGames.slice(0, 6);
   const hhMonthly = home && home.powerUp && home.powerUp.days === 30 ? home.powerUp.pct : 0;
+  const hc = siteCopy.home(typeof settings !== 'undefined' ? settings : null, { deposit: hhDeposit, late: hhLate });
+  const hhHasCode = ((typeof livePromos !== 'undefined' && livePromos) ? livePromos : []).some(function (o) { return o && String(o.code || '').trim(); });
+  const hhFacebook = typeof facebookHref !== 'undefined' ? facebookHref : 'https://facebook.com/PlaystationHub00';
 %>
 <%- include('announcement-banner') %>
 <div class="wrap home-search-band" id="find">
-  <h1 class="hm-tagline hm-sr">Rent the latest PS5 &amp; PS4 games. Sign in by QR — no password.</h1>
+  <h1 class="hm-tagline hm-sr"><%= hc.tagline %></h1>
   <div class="search">
     <%- include('home-search', { featured: typeof featured !== 'undefined' ? featured : [], compact: true }) %>
   </div>
 </div>
 <% if (hhMonthly) { %>
-<div class="promo-bar">Monthly rentals are <b><%= hhMonthly %>% off</b> while this promo is on. One use per customer. The code is on the game page.</div>
+<div class="promo-bar">Monthly rentals are <b><%= hhMonthly %>% off</b> while this promo is on. One use per customer.<% if (hhHasCode) { %> The code is on the game page.<% } %></div>
 <% } %>
 
 <section class="section" id="newReleasesSection">
@@ -36,7 +39,7 @@
     <div class="row-head">
       <div>
         <h2>New releases</h2>
-        <p class="lede">Each card shows that game’s weekly and monthly price, plus Trophy and Non-Trophy status.</p>
+        <p class="lede"><%= hc.new_intro %></p>
       </div>
       <a href="/browse?tab=new">View all ›</a>
     </div>
@@ -55,7 +58,7 @@
     <div class="row-head">
       <div>
         <h2>Popular games</h2>
-        <p class="lede">Most rented by players</p>
+        <p class="lede"><%= hc.popular_intro %></p>
       </div>
       <a href="/browse?tab=most-rented">View all ›</a>
     </div>
@@ -97,7 +100,7 @@
     <div class="row-head">
       <div>
         <h2>Coming soon</h2>
-        <p class="lede">Reserve now and we’ll hold your spot in line on Messenger.</p>
+        <p class="lede"><%= hc.soon_intro %></p>
       </div>
       <a href="/browse?tab=coming-soon">View all ›</a>
     </div>
@@ -138,53 +141,44 @@
 
 <section class="section" id="how" style="padding-top:0">
   <div class="wrap">
-    <h2>How renting works</h2>
-    <p class="lede">Ready in minutes. You never share a password.</p>
+    <h2><%= hc.how_heading %></h2>
+    <p class="lede"><%= hc.how_lede %></p>
     <div class="steps">
-      <div class="step"><div class="num">01</div><h3>Pick a game</h3><p>Choose from the PS5 and PS4 library. Weekly or monthly — longer rentals cost less per day. Prices depend on the game.</p></div>
-      <div class="step"><div class="num">02</div><h3>Pay your way</h3><p>GCash or Maya for local customers, PayPal for international customers. Bank transfer is also available.</p></div>
-      <div class="step"><div class="num">03</div><h3>Sign in by QR</h3><p>Scan a QR code from your own screen and send it on Messenger. Our account signs in. Your password never leaves your hands.</p></div>
+      <div class="step"><div class="num">01</div><h3><%= hc.how_1_title %></h3><p><%= hc.how_1_body %></p></div>
+      <div class="step"><div class="num">02</div><h3><%= hc.how_2_title %></h3><p><%= hc.how_2_body %></p></div>
+      <div class="step"><div class="num">03</div><h3><%= hc.how_3_title %></h3><p><%= hc.how_3_body %></p></div>
     </div>
   </div>
 </section>
 
 <section class="section" id="players" style="padding-top:0">
   <div class="wrap">
-    <h2>Choose your account type</h2>
-    <p class="lede">Not sure which one fits? Here’s the simple comparison. Exact weekly and monthly prices are on each game’s page.</p>
+    <h2><%= hc.accounts_heading %></h2>
+    <p class="lede"><%= hc.accounts_lede %></p>
     <div class="accounts">
       <div class="account">
         <div class="tier">NON-TROPHY</div>
         <div class="price"><% if (hhNt) { %>From ₱<%= hhNt %> <% } %><span>/ week</span></div>
         <ul>
-          <li>Play on our account</li>
-          <li>Free 3-hour try before you pay</li>
-          <li>No deposit, no late fee</li>
-          <li>Trophies do not go to your profile</li>
+          <% hc.nt_lines.forEach(function (line) { %><li><%= line %></li><% }) %>
         </ul>
-        <p class="fine">Exact weekly and monthly prices depend on the game.</p>
+        <p class="fine"><%= hc.nt_fine %></p>
       </div>
       <div class="account">
         <div class="tier">TROPHY</div>
         <div class="price"><% if (hhTr) { %>From ₱<%= hhTr %> <% } %><span>/ week</span></div>
         <ul>
-          <li>Play on your own PSN profile</li>
-          <li>Trophies and saves stay yours</li>
-          <li>₱<%= hhDeposit %> refundable deposit</li>
-          <li>₱<%= hhLate %> per late day, from the deposit</li>
+          <% hc.tr_lines.forEach(function (line) { %><li><%= line %></li><% }) %>
         </ul>
-        <p class="fine">Exact weekly and monthly prices depend on the game.</p>
+        <p class="fine"><%= hc.tr_fine %></p>
       </div>
       <div class="account">
         <div class="tier regular">PS4 PRIMARY</div>
         <div class="price"><% if (hhTr) { %>From ₱<%= hhTr %> <% } %><span>/ week</span></div>
         <ul>
-          <li>Same starting weekly price as Trophy</li>
-          <li>For games that support PS4</li>
-          <li>Play on your own PSN profile</li>
-          <li>₱<%= hhDeposit %> refundable deposit, ₱<%= hhLate %> late fee</li>
+          <% hc.ps4_lines.forEach(function (line) { %><li><%= line %></li><% }) %>
         </ul>
-        <p class="fine">Ask about PS4 Primary on a PS4 or PS4/PS5 game.</p>
+        <p class="fine"><%= hc.ps4_fine %></p>
       </div>
     </div>
   </div>
@@ -192,8 +186,8 @@
 
 <section class="section" id="reviewsSection" style="padding-top:0">
   <div class="wrap">
-    <h2>What players actually say</h2>
-    <p class="lede">Real reviews from people who already rented with us. Each quote is shown once.</p>
+    <h2><%= hc.reviews_heading %></h2>
+    <p class="lede"><%= hc.reviews_lede %></p>
     <% if (hhQuotes.length) { %>
     <div class="reviews">
       <% hhQuotes.forEach(function (r) { %>
@@ -201,6 +195,6 @@
       <% }) %>
     </div>
     <% } %>
-    <a class="fb-link" href="https://facebook.com/PlaystationHub00">More reviews on our Facebook Page →</a>
+    <a class="fb-link" href="<%= hhFacebook %>"><%= hc.reviews_link %></a>
   </div>
 </section>

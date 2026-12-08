@@ -255,9 +255,7 @@
         <div class="form-group full">
           <label class="plain"><input type="checkbox" name="stack_percent_with_free" <%= scCampaign.stacking.percent_with_free ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>% off still applies to paid rentals when a free game is in the order</span></label>
           <label class="plain"><input type="checkbox" name="stack_voucher" <%= scCampaign.stacking.voucher_keeps_percent ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>A voucher must not replace this % off, but may apply to other paid monthly lines</span></label>
-          <label class="plain"><input type="checkbox" name="stack_one_reward" <%= scCampaign.stacking.one_reward ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Only one Rewards free rental or ₱50 rebook per order</span></label>
-          <label class="plain"><input type="checkbox" name="stack_deposit" <%= scCampaign.stacking.deposit_never_discounted ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>The refundable deposit is never discounted</span></label>
-          <p class="gdt-note" style="margin:0.35rem 0 0;">This campaign’s % also beats the site-wide promo or a weaker per-game % on the same line, and does not stack with them.</p>
+          <p class="gdt-note" style="margin:0.35rem 0 0;">The refundable deposit is never discounted. Deposits stay at the full amount. This campaign’s % also beats the site-wide promo or a weaker per-game % on the same line, and does not stack with them.</p>
         </div>
       </div>
       <div class="form-actions">

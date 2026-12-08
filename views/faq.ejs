@@ -6,14 +6,19 @@
     : 'GCash or Maya for local customers · PayPal for international customers';
   var _promo = (typeof settings !== 'undefined' && settings && settings.promo) ? settings.promo : {};
   var _monthly = (typeof monthlyPromo !== 'undefined' && monthlyPromo) ? monthlyPromo : null;
+  var _faqSettings = typeof settings !== 'undefined' ? settings : null;
   var faqItems = faqPages.faqItems({
     hasPromos: typeof livePromos !== 'undefined' && livePromos && livePromos.length,
     paymentSentence: _paySentence,
     monthlyPromoOn: !!_monthly,
     monthlyPct: _monthly && _monthly.pct,
     deposit: _promo.deposit,
-    lateFee: _promo.late_fee_per_day
+    lateFee: _promo.late_fee_per_day,
+    email: typeof siteCopy !== 'undefined' ? siteCopy.email(_faqSettings) : undefined,
+    messengerHref: typeof messenger !== 'undefined' ? messenger.href(typeof messengerPage !== 'undefined' ? messengerPage : _faqSettings) : undefined,
+    facebookHref: typeof facebookHref !== 'undefined' ? facebookHref : (typeof messenger !== 'undefined' ? messenger.facebookHref(_faqSettings) : undefined)
   });
+  if (typeof siteCopy !== 'undefined') faqItems = siteCopy.applyFaq(faqItems, _faqSettings);
   var faqLd = seo.faqPage(faqItems);
 %>
 <head>
