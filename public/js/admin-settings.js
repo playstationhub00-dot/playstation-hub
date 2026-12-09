@@ -261,15 +261,54 @@
       return el.form.querySelector('[name="' + String(el.name).replace(/"/g, '') + '_keep"]');
     }
 
+    // Search boxes, filter controls, and the text field a searchable dropdown
+    // adds on top of a real <select> are not settings. Neither is anything
+    // the page marks data-no-dirty.
+    function tracked(el) {
+      if (!el || !el.form || !inSettings(el.form)) return false;
+      var type = String(el.type || '').toLowerCase();
+      if (type === 'hidden' || type === 'button' || type === 'submit' || type === 'reset' || type === 'search' || type === 'image') return false;
+      if (el.hasAttribute && (el.hasAttribute('data-no-dirty') || el.hasAttribute('data-ss-skip'))) return false;
+      if (el.closest && el.closest('[data-no-dirty]')) return false;
+      if (el.classList && (el.classList.contains('ss-input') || el.classList.contains('gm-search') || el.classList.contains('set-q'))) return false;
+      var id = el.id || '';
+      if (/^(adminSearch|gdtSearch|gmSearch|gmPlatform|gmSort|loyaltySearch|accSearch|blastSearch|oqSearch|accGameSearch)$/.test(id)) return false;
+      return true;
+    }
+
+    // Numbers, line endings, and an empty box should compare equal when the
+    // owner has not really changed them. "10.0" and "10" are the same price.
+    function normValue(el) {
+      var v = el.value == null ? '' : String(el.value).replace(/\r\n/g, '\n');
+      if (String(el.type || '') === 'number') {
+        if (v.trim() === '') return '';
+        var n = Number(v);
+        if (!isNaN(n)) return String(n);
+      }
+      return v;
+    }
+
+    function snapOf(el) {
+      return {
+        value: normValue(el),
+        checked: !!el.checked,
+        files: el.type === 'file' && el.files ? el.files.length : 0
+      };
+    }
+
     function changed(el) {
-      if (!el || el.type === 'hidden' || el.type === 'button' || el.type === 'submit') return false;
-      if (el.type === 'file') return !!(el.files && el.files.length);
+      if (!tracked(el)) return false;
       var snap = initial.get(el);
       if (!snap) return false;
+      if (el.type === 'file') return ((el.files && el.files.length) || 0) !== snap.files;
       var keep = keepInput(el);
-      if (keep) return keep.value !== '1';
+      if (keep) {
+        var keepSnap = initial.get(keep);
+        var keepWas = keepSnap ? keepSnap.value : keep.value;
+        if (keep.value !== keepWas) return true;
+      }
       if (el.type === 'checkbox' || el.type === 'radio') return !!el.checked !== snap.checked;
-      return el.value !== snap.value;
+      return normValue(el) !== snap.value;
     }
 
     function collect(container) {
@@ -286,14 +325,36 @@
       return names;
     }
 
-    function anyDirty() {
-      if (shell && collect(shell).length) return true;
-      var nodes = doc.querySelectorAll('[data-settings-ui]');
-      for (var i = 0; i < nodes.length; i++) {
-        if (shell && nodes[i] === shell) continue;
-        if (collect(nodes[i]).length) return true;
+    // Only the settings the owner can see right now. Orders, the dashboard,
+    // and the other record pages have no settings forms, so they never count
+    // as dirty — a hidden settings form must not nag them.
+    function visibleSettingsRoots() {
+      if (shell && !doc.getElementById('tab-settings')) return [shell];
+      var tab = doc.querySelector('.tab-panel.active');
+      if (!tab) return [];
+      if (tab.id === 'tab-settings') {
+        var panel = activePanel();
+        return panel ? [panel] : [];
       }
-      return false;
+      var found = [];
+      Array.prototype.forEach.call(tab.querySelectorAll('[data-settings-ui]'), function (node) {
+        if (node !== shell) found.push(node);
+      });
+      return found;
+    }
+
+    function visibleDirty() {
+      var names = [];
+      visibleSettingsRoots().forEach(function (root) {
+        collect(root).forEach(function (name) {
+          if (names.indexOf(name) === -1) names.push(name);
+        });
+      });
+      return names;
+    }
+
+    function anyDirty() {
+      return visibleDirty().length > 0;
     }
 
     function previewNames(names) {
@@ -302,10 +363,24 @@
       return shown;
     }
 
-    function remember(scope) {
+    function remember(scope, force) {
+      if (!scope || !scope.querySelectorAll) return;
       Array.prototype.forEach.call(scope.querySelectorAll('input, textarea, select'), function (el) {
-        if (!initial.has(el)) initial.set(el, { value: el.value, checked: !!el.checked });
+        var keepish = el.type === 'hidden' && /_keep$/.test(el.name || '');
+        if (!keepish && !tracked(el)) return;
+        if (force || !initial.has(el)) initial.set(el, snapOf(el));
       });
+    }
+
+    function rememberAll(force) {
+      var seen = [];
+      function once(root) {
+        if (!root || seen.indexOf(root) !== -1) return;
+        seen.push(root);
+        remember(root, force);
+      }
+      once(shell);
+      Array.prototype.forEach.call(doc.querySelectorAll('[data-settings-ui]'), once);
     }
 
     function refreshDates(scope) {
@@ -402,15 +477,15 @@
 
     function refreshBar() {
       if (!bar || !barText) return;
-      var box = activeBox();
-      var names = collect(box);
+      var names = visibleDirty();
       bar.hidden = names.length === 0;
       if (barTitle) barTitle.textContent = BAR_HEADING;
       if (!names.length) return;
       var n = names.length;
+      var box = visibleSettingsRoots()[0];
       barText.textContent = n + (n === 1 ? ' setting changed on ' : ' settings changed on ') + boxLabel(box)
         + ' (' + previewNames(names) + ').';
-      paintChanged(box);
+      visibleSettingsRoots().forEach(paintChanged);
     }
 
     function writeUrl(id, anchor) {
@@ -482,7 +557,8 @@
     }
 
     function confirmLeave(onYes, onNo) {
-      var names = collect(activeBox());
+      var names = visibleDirty();
+      if (!names.length) names = collect(activePanel());
       var n = names.length;
       var body = n
         ? (n + ' unsaved change' + (n === 1 ? '' : 's') + ' on ' + sectionLabel(openId)
@@ -880,9 +956,33 @@
       showSection(tab.getAttribute('data-set-tab'), { anchor: hash, scroll: true, write: true });
     });
 
+    var userTouched = false;
+    var focusedEl = null;
+
+    // Password managers and some dropdown scripts fill fields after the
+    // first snapshot. That is not the owner typing. A real keystroke or a
+    // click on a control they focused still counts.
+    function isAutofillEvent(e) {
+      if (!e || !e.target) return false;
+      var kind = e.inputType || '';
+      if (kind === 'insertReplacementText' || kind === 'insertFromAutocomplete') return true;
+      var type = String(e.target.type || '');
+      if ((type === 'password' || type === 'email') && e.target !== focusedEl && !userTouched) return true;
+      return false;
+    }
+
     function onEdit(e) {
       var el = e.target;
       if (!el || !el.form || !inSettings(el.form)) return;
+      if (!tracked(el)) return;
+      if (isAutofillEvent(e)) {
+        initial.set(el, snapOf(el));
+        var keep = keepInput(el);
+        if (keep) initial.set(keep, snapOf(keep));
+        refreshBar();
+        return;
+      }
+      userTouched = true;
       lastForm = el.form;
       if (e.type === 'change') maybeRisk(el);
       paintSwitch(el);
@@ -890,8 +990,25 @@
       updatePreviews(scopeOf(el.form));
       refreshBar();
     }
+    doc.addEventListener('focusin', function (e) {
+      if (e.target && tracked(e.target)) focusedEl = e.target;
+    });
     doc.addEventListener('input', onEdit);
     doc.addEventListener('change', onEdit);
+
+    // Take the baseline again once searchable dropdowns, previews, and
+    // autofill have written their values. Stop once the owner has edited.
+    function settle() {
+      if (userTouched) return;
+      rememberAll(true);
+      refreshBar();
+    }
+    if (win) {
+      setTimeout(settle, 0);
+      win.addEventListener('load', settle);
+      setTimeout(settle, 400);
+      setTimeout(settle, 1200);
+    }
 
     if (bar) {
       var discardBtn = doc.getElementById('setDirtyDiscard');
@@ -1003,10 +1120,12 @@
         });
       });
       win.settingsShouldBlock = function (name, nav) {
-        if (!anyDirty()) return false;
-        var box = activeBox();
-        var panel = box && box.closest ? box.closest('.tab-panel') : null;
-        var here = panel && panel.id.indexOf('tab-') === 0 ? panel.id.slice(4) : 'settings';
+        // Nothing on this screen was edited. Hidden settings on another tab
+        // must not ask "Leave without saving?" over Orders or the dashboard.
+        if (!visibleDirty().length) return false;
+        var tab = doc.querySelector('.tab-panel.active');
+        var here = tab && tab.id.indexOf('tab-') === 0 ? tab.id.slice(4) : '';
+        if (!here) return false;
         if (name !== here) return true;
         if (here !== 'settings' || !settingsOn()) return false;
         if (!collect(activePanel()).length) return false;
