@@ -1,4 +1,14 @@
   </div>
+  <div class="set-dirty" id="setDirty" hidden>
+    <div class="set-dirty-copy">
+      <b id="setDirtyTitle">You have unsaved changes</b>
+      <span id="setDirtyText"></span>
+    </div>
+    <div class="set-dirty-actions">
+      <button type="button" class="adm-btn adm-btn-ghost" id="setDirtyDiscard">Discard</button>
+      <button type="button" class="adm-btn" id="setDirtySave">Save</button>
+    </div>
+  </div>
 </div>
 <nav class="admin-bottom-nav" aria-label="Admin">
   <a href="/admin?tab=today"><span>🏠</span>Today</a>
@@ -9,6 +19,7 @@
 </nav>
 <%- include('confirm-dialog') %>
 <script src="/js/admin-confirm.js?v=<%= assetV %>"></script>
+<script src="/js/admin-settings.js?v=<%= assetV %>"></script>
 <script src="/js/admin-mask.js?v=<%= assetV %>"></script>
 <script>
 function applySidebar(collapsed) { document.body.classList.toggle('sb-collapsed', collapsed); }

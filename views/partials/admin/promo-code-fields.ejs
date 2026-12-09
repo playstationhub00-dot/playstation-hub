@@ -4,32 +4,41 @@
 %>
 <% const pc = (typeof offer !== 'undefined' && offer) ? offer : {}; %>
 <% const pcDur = Number(pc.duration_days) === 7 || Number(pc.duration_days) === 30 ? String(pc.duration_days) : ''; %>
-<div class="form-group">
-  <label>Promo code</label>
+<div class="form-group" data-set-field data-set-risk="discount" data-set-label="Code" data-set-alias="promo code">
+  <label>Code</label>
+  <p class="set-help">What customers type, like HOLIDAY10. Leave blank for a badge only. <span class="set-where">Checkout</span></p>
   <input type="text" name="code" maxlength="24" value="<%= pc.code || '' %>" placeholder="SAVE10" autocapitalize="characters">
 </div>
-<div class="form-group">
+<div class="form-group" data-set-field data-set-risk="discount" data-set-label="Percent off">
   <label>Percent off</label>
+  <p class="set-help">How much the code takes off the rental price. The deposit is never discounted. <span class="set-where">Checkout</span></p>
   <input type="number" name="discount_pct" min="0" max="100" value="<%= pc.discount_pct || '' %>" placeholder="10">
 </div>
-<div class="form-group">
-  <label>Code applies to</label>
+<div class="form-group" data-set-field data-set-risk="discount" data-set-label="Code works for" data-set-alias="code applies to">
+  <label>Code works for</label>
+  <p class="set-help">Pick which rental lengths accept this code. <span class="set-where">Checkout</span></p>
   <select name="duration_days">
     <option value="" <%= pcDur === '' ? 'selected' : '' %>>Any rental length</option>
     <option value="7" <%= pcDur === '7' ? 'selected' : '' %>>Weekly only</option>
     <option value="30" <%= pcDur === '30' ? 'selected' : '' %>>Monthly only</option>
   </select>
 </div>
-<div class="form-group">
-  <label style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;margin-top:1.4rem;">
-    <input type="checkbox" name="once_per_customer" <%= pc.once_per_customer ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;">
+<div class="form-group" data-set-field data-set-risk="discount" data-set-label="One use per customer">
+  <label class="set-sw">
+    <input type="checkbox" name="once_per_customer" <%= pc.once_per_customer ? 'checked' : '' %>>
+    <span class="set-sw-track"><i></i></span>
+    <span class="set-sw-txt"></span>
     <span>One use per customer</span>
   </label>
+  <p class="set-help">On: each customer can use this code only once. <span class="set-where">Checkout</span></p>
 </div>
-<div class="form-group full">
-  <label style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;">
-    <input type="checkbox" name="exclude_loyalty" <%= pc.exclude_loyalty ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;">
-    <span>Can't combine with Rewards or the ₱50 comeback discount</span>
+<div class="form-group full" data-set-field data-set-risk="discount" data-set-label="Cannot be combined with Rewards or the ₱50 comeback discount">
+  <label class="set-sw">
+    <input type="checkbox" name="exclude_loyalty" <%= pc.exclude_loyalty ? 'checked' : '' %>>
+    <span class="set-sw-track"><i></i></span>
+    <span class="set-sw-txt"></span>
+    <span>Cannot be combined with Rewards or the ₱50 comeback discount</span>
   </label>
+  <p class="set-help">On: this code cannot be used together with loyalty rewards. <span class="set-where">Checkout</span></p>
   <p class="gdt-note" style="margin:0.35rem 0 0;">A code is checked on the game page and again when the order is created. The refundable deposit is never discounted. Leave the code blank for a badge only. Uncheck On, or set Ends before today, to turn a code off.</p>
 </div>

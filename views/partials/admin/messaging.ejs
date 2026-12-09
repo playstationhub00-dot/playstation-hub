@@ -251,13 +251,13 @@ Message us anytime to reserve your slot! 😊</textarea>
     </div>
       </div></div><!-- /accordion message-blast -->
     <!-- Message Templates -->
-    <div class="adm-card" id="sec-templates">
+    <div class="adm-card set-ui" id="sec-templates" data-settings-ui data-set-title="Message templates">
       <div class="adm-card-head" style="border-left:3px solid #22c55e;">
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(34,197,94,0.15);">💬</div>
           <div>
-            <div class="sa-title">Message Templates</div>
-            <div class="sa-desc">Ready-to-send replies for confirmations and rental reminders</div>
+            <div class="sa-title">Message templates</div>
+            <div class="sa-desc">Ready-made Messenger messages you copy and send. Customers never see this page.</div>
           </div>
         </div>
       </div>
@@ -276,23 +276,28 @@ Message us anytime to reserve your slot! 😊</textarea>
 
           <form method="POST" action="/admin/message-templates">
             <div class="form-group">
-              <label>✅ Rental confirmation — after they've paid and signed in</label>
+              <label>Rental confirmed (after paying and signing in)</label>
+              <p class="set-help">Sent after the customer paid and you signed them in. <span class="set-where-you">Messages you copy and paste to customers on Messenger</span></p>
               <textarea name="confirmation" rows="12" style="width:100%;font-family:inherit;"><%= messageTemplates.confirmation %></textarea>
             </div>
             <div class="form-group">
-              <label>⏰ Reminder — due tomorrow</label>
+              <label>Reminder: due tomorrow</label>
+              <p class="set-help">Sent the day before the rental ends. <span class="set-where-you">Messages you copy and paste to customers on Messenger</span></p>
               <textarea name="expiry_tomorrow" rows="10" style="width:100%;font-family:inherit;"><%= messageTemplates.expiry_tomorrow %></textarea>
             </div>
             <div class="form-group">
-              <label>🔔 Reminder — due today</label>
+              <label>Reminder: due today</label>
+              <p class="set-help">Sent on the day the rental ends. <span class="set-where-you">Messages you copy and paste to customers on Messenger</span></p>
               <textarea name="expiry_today" rows="12" style="width:100%;font-family:inherit;"><%= messageTemplates.expiry_today %></textarea>
             </div>
             <div class="form-group">
-              <label>⚠️ Overdue — not returned yet <span style="color:#555;font-size:0.7rem;">(supports {days_overdue} and {late_fee_line})</span></label>
+              <label>Overdue: not returned yet</label>
+              <p class="set-help">Sent when a rental was not returned on time. {days_overdue} and {late_fee_line} are filled in for you. <span class="set-where-you">Messages you copy and paste to customers on Messenger</span></p>
               <textarea name="expiry_overdue" rows="12" style="width:100%;font-family:inherit;"><%= messageTemplates.expiry_overdue %></textarea>
             </div>
             <div class="form-group">
-              <label>✅ Return complete — account back, deposit sent <span style="color:#555;font-size:0.7rem;">(where the review ask lands)</span></label>
+              <label>Return complete</label>
+              <p class="set-help">Sent when the account is back and the deposit is sent. <span class="set-where-you">Messages you copy and paste to customers on Messenger</span></p>
               <textarea name="return_complete" rows="9" style="width:100%;font-family:inherit;"><%= messageTemplates.return_complete %></textarea>
             </div>
             <div class="form-group">

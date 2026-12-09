@@ -1,14 +1,24 @@
-  <div class="tab-panel" id="tab-content">
-
-    <div class="adm-jump">
-      <a href="#sec-site-copy">Site text</a>
-      <a href="#sec-hero-slider">Hero slider</a>
-      <a href="#sec-signin-guide">Sign-in guide</a>
-      <a href="#sec-popup">Popup</a>
-      <a href="#sec-buy-spotlight">Buy spotlight</a>
-      <a href="#sec-reviews">Reviews</a>
-      <a href="#sec-ask-reviews">Ask for reviews</a>
+  <div class="tab-panel set-ui" id="tab-content" data-settings-ui data-set-title="Site content">
+    <div class="set-tools">
+      <div class="set-search">
+        <span class="set-search-icon" aria-hidden="true">🔎</span>
+        <input type="search" class="set-q" placeholder="Search settings, e.g. tagline, FAQ, pop-up" aria-label="Search settings" autocomplete="off">
+        <button type="button" class="set-q-clear" hidden>Clear</button>
+      </div>
+      <button type="button" class="set-menu-btn"><span class="set-menu-kicker">Settings group</span><span class="set-menu-cur">Homepage text</span><span class="set-menu-caret">▾</span></button>
     </div>
+    <div class="set-layout">
+    <nav class="set-side" aria-label="Site content groups">
+      <h6 class="set-side-label">On this page</h6>
+      <a class="set-tab set-tab-on" href="#sec-site-copy">✏️ Homepage, FAQ, Google</a>
+      <a class="set-tab" href="#sec-hero-slider">🪧 Posters</a>
+      <a class="set-tab" href="#sec-signin-guide">🔐 Sign-in guide</a>
+      <a class="set-tab" href="#sec-popup">💬 Welcome pop-up</a>
+      <a class="set-tab" href="#sec-buy-spotlight">🔑 Buy spotlight</a>
+      <a class="set-tab" href="#sec-reviews">Reviews</a>
+      <a class="set-tab" href="#sec-ask-reviews">Ask for reviews</a>
+    </nav>
+    <div class="set-main">
 
     <%- include('site-copy') %>
 
@@ -315,14 +325,20 @@
     <div style="border-color:rgba(236,72,153,0.3);background:linear-gradient(135deg,#12040c,#1a0714);">
       <form method="POST" action="/admin/popup" enctype="multipart/form-data">
         <div class="form-grid">
-          <div class="form-group full">
-            <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-              <input type="checkbox" name="enabled" <%= adminPopup.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#ec4899;">
-              <span>Enable welcome pop-up</span>
+          <div class="set-split">
+          <div>
+          <div class="form-group full" data-set-field data-set-label="Welcome pop-up" data-set-alias="enable welcome pop-up">
+            <label class="set-sw">
+              <input type="checkbox" name="enabled" <%= adminPopup.enabled ? 'checked' : '' %>>
+              <span class="set-sw-track"><i></i></span>
+              <span class="set-sw-txt"><%= adminPopup.enabled ? 'On' : 'Off' %></span>
+              <span>Welcome pop-up</span>
             </label>
+            <p class="set-help">On: new visitors see the picture once per visit. <span class="set-where">Homepage</span></p>
           </div>
-          <div class="form-group full" style="margin-bottom:0;">
-            <label>Popup Image <span style="color:#555;font-size:0.75rem;">(4:5 portrait works best — e.g. 800×1000px. Up to 20MB)</span></label>
+          <div class="form-group full" style="margin-bottom:0;" data-set-field data-set-label="Pop-up picture" data-set-alias="popup image">
+            <label>Pop-up picture</label>
+            <p class="set-help">A tall picture works best (800 × 1000). Uploading a new picture shows the pop-up again to everyone. <span class="set-where">Homepage pop-up</span></p>
             <input type="file" name="popup_image" accept="image/*">
           </div>
           <% if (adminPopup.image_path) { %>
@@ -337,15 +353,18 @@
           </div>
           <% } %>
           <div class="form-group full">
-            <label>Click Destination <span style="color:#555;font-size:0.75rem;">(where the image and button send them)</span></label>
+            <label>Where a tap goes</label>
+            <p class="set-help">The page that opens when someone taps the picture or the button. <span class="set-where">Homepage pop-up</span></p>
             <input type="text" name="link_url" value="<%= adminPopup.link_url || '/browse' %>" placeholder="/browse">
           </div>
           <div class="form-group">
-            <label>Start Showing <span style="color:#555;font-size:0.75rem;">(optional)</span></label>
+            <label>Start showing</label>
+            <p class="set-help">Optional (Philippines time). Before this it stays hidden. <span class="set-where">Homepage pop-up</span></p>
             <input type="datetime-local" name="starts_at" value="<%= adminPopup.starts_at || '' %>">
           </div>
           <div class="form-group">
-            <label>Stop Showing <span style="color:#555;font-size:0.75rem;">(optional)</span></label>
+            <label>Stop showing</label>
+            <p class="set-help">Optional (Philippines time). After this it stays hidden. <span class="set-where">Homepage pop-up</span></p>
             <input type="datetime-local" name="ends_at" value="<%= adminPopup.ends_at || '' %>">
           </div>
           <div class="form-group full" style="margin-bottom:0;">
@@ -355,6 +374,9 @@
             </div>
           </div>
         </div>
+          </div>
+          <div class="set-pv" data-set-preview="popup"><div class="set-pv-label">Welcome pop-up</div></div>
+          </div>
         <div class="form-actions" style="margin-top:0.75rem;">
           <button type="submit" class="btn btn-primary" style="background:#ec4899;color:#000;">Save Popup Settings</button>
         </div>
@@ -586,6 +608,8 @@
     </div><!-- /accordion review-requests -->
     <div class="form-card" style="border-color:rgba(240,165,0,0.35);">
       <h2 style="display:flex;align-items:center;gap:0.5rem;">📣 Announcements</h2>
-      <p style="color:#aaa;font-size:0.85rem;margin:0;">The bar, the What's New bell, and the homepage banner are edited in <a href="/admin?tab=settings#sec-announcements">Settings → Announcements</a>.</p>
+      <p style="color:#aaa;font-size:0.85rem;margin:0;">The bar, the What's New bell, and the homepage banner are edited in <a href="/admin?tab=settings#sec-announcements">What's New</a>. The Promos hub lists every promo in one place.</p>
     </div>
-  </div><!-- /tab-announcements -->
+    </div><!-- /set-main -->
+    </div><!-- /set-layout -->
+  </div><!-- /tab-content -->

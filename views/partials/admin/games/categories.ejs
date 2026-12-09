@@ -30,23 +30,25 @@
           <div style="padding:1rem;border-top:1px solid #1a2a1a;">
             <form method="POST" action="/admin/price-categories/edit/<%= cat.id %>" enctype="multipart/form-data" data-confirm-title="Save <%= cat.name %>?" data-confirm-body="<%= catSaveBody %>" data-confirm-ok="Save prices" data-confirm-cancel="Cancel">
               <div class="form-grid">
-                <div class="form-group full"><label>Category Name</label>
+                <div class="form-group full" data-set-field data-set-label="Tier name" data-set-alias="category name"><label>Tier name</label>
                   <p class="set-hint">The pill word on game cards comes from words in this name (New Games, Deluxe, Special, Regular, Ultimate, or PS Plus). If the name does not match one of those, the weekly and monthly prices pick the word. Renaming the category can change the pill. A Pill word below replaces that. Leave it blank to keep this behaviour.</p>
                   <input type="text" name="name" value="<%= cat.name %>" required></div>
-                <div class="form-group"><label>Pill word <span style="color:#666;font-weight:400;">— optional</span></label>
+                <div class="form-group" data-set-field data-set-label="Tag word (optional)" data-set-alias="pill word"><label>Tag word (optional)</label>
+                  <p class="set-help">Use this only if you want a different word on the tag than the tier name. <span class="set-where">Game cards</span></p>
                   <input type="text" name="pill_word" value="<%= cat.pill_word || '' %>" maxlength="24" placeholder="Blank keeps the name or the price pair"></div>
-                <div class="form-group"><label>Pill Colour <span style="color:#666;font-weight:400;">— tier label on game cards</span></label>
+                <div class="form-group" data-set-field data-set-label="Tag colour" data-set-alias="pill colour"><label>Tag colour</label>
+                  <p class="set-help">The colour of the tag on game cards. <span class="set-where">Game cards</span></p>
                   <select name="pill_color">
                     <option value=""<%= cat.pill_color ? '' : ' selected' %>>Automatic (from the name)</option>
                     <% (typeof TIER_PILL_COLORS !== 'undefined' ? TIER_PILL_COLORS : []).forEach(c => { %><option value="<%= c %>"<%= cat.pill_color === c ? ' selected' : '' %>><%= c[0].toUpperCase() + c.slice(1) %></option><% }) %>
                   </select></div>
                 <div class="form-group full"><label>Description <span style="color:#666;font-weight:400;">— one line customers see on Browse, e.g. "Big recent AAA games"</span></label><input type="text" name="description" value="<%= cat.description || '' %>" maxlength="120"></div>
                 <div class="form-group full" style="margin-bottom:0;"><label style="color:#aaa;">🎮 Non-Trophy Prices (₱)</label></div>
-                <div class="form-group"><label>Weekly</label><input type="number" name="nt_price_7d" value="<%= cat.nt_price_7d %>" min="1"></div>
-                <div class="form-group"><label>Monthly</label><input type="number" name="nt_price_30d" value="<%= cat.nt_price_30d %>" min="1"></div>
+                <div class="form-group" data-set-field data-set-risk="price" data-set-label="Non-Trophy weekly (₱)"><label>Non-Trophy weekly (₱)</label><p class="set-help">Price for 7 days on a Non-Trophy account. <span class="set-where">Game pages and Browse</span></p><input type="number" name="nt_price_7d" value="<%= cat.nt_price_7d %>" min="1"></div>
+                <div class="form-group" data-set-field data-set-risk="price" data-set-label="Non-Trophy monthly (₱)"><label>Non-Trophy monthly (₱)</label><p class="set-help">Price for 30 days on a Non-Trophy account. <span class="set-where">Game pages and Browse</span></p><input type="number" name="nt_price_30d" value="<%= cat.nt_price_30d %>" min="1"></div>
                 <div class="form-group full" style="margin-bottom:0;"><label style="color:#ffc400;">🏆 Trophy Account Prices (₱)</label></div>
-                <div class="form-group"><label>Weekly</label><input type="number" name="tr_price_7d" value="<%= cat.tr_price_7d %>" min="1"></div>
-                <div class="form-group"><label>Monthly</label><input type="number" name="tr_price_30d" value="<%= cat.tr_price_30d %>" min="1"></div>
+                <div class="form-group" data-set-field data-set-risk="price" data-set-label="Trophy and PS4 Primary weekly (₱)"><label>Trophy and PS4 Primary weekly (₱)</label><p class="set-help">Price for 7 days on a Trophy or PS4 Primary account (the deposit is extra). <span class="set-where">Game pages and Browse</span></p><input type="number" name="tr_price_7d" value="<%= cat.tr_price_7d %>" min="1"></div>
+                <div class="form-group" data-set-field data-set-risk="price" data-set-label="Trophy and PS4 Primary monthly (₱)"><label>Trophy and PS4 Primary monthly (₱)</label><p class="set-help">Price for 30 days on a Trophy or PS4 Primary account (the deposit is extra). <span class="set-where">Game pages and Browse</span></p><input type="number" name="tr_price_30d" value="<%= cat.tr_price_30d %>" min="1"></div>
 
               </div>
               <div class="form-actions" style="margin-top:0.75rem;">

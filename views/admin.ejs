@@ -4,6 +4,7 @@
   <%- include('partials/head', { title: 'Admin Panel — ' + settings.title, noindex: true }) %>
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-shell.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/css/admin-settings-ui.css?v=<%= assetV %>">
   <style>
     /* ── App shell: fixed full-height sidebar + fluid content ──
        The content area is deliberately unconstrained (no max-width): this is a
@@ -170,9 +171,9 @@
 
     <div class="sidebar-group-label">Marketing</div>
     <button class="admin-tab" data-tab="content" data-nav="content" onclick="switchTab('content','content')"><span class="tab-icon">🖼️</span><span class="tab-label">Site content</span></button>
-    <button class="admin-tab" data-tab="settings" data-nav="announcements" data-anchor="sec-announcements" onclick="switchTab('settings','announcements')"><span class="tab-icon">📣</span><span class="tab-label">Announcements</span></button>
-    <button class="admin-tab" data-tab="promos" data-nav="promos" onclick="switchTab('promos','promos')"><span class="tab-icon">🏷️</span><span class="tab-label">Promos</span></button>
-    <button class="admin-tab" data-tab="loyalty" data-nav="sales" data-anchor="sec-sale-campaigns" onclick="switchTab('loyalty','sales')"><span class="tab-icon">％</span><span class="tab-label">Sales &amp; codes</span></button>
+    <button class="admin-tab" data-tab="settings" data-nav="announcements" data-anchor="sec-announcements" onclick="switchTab('settings','announcements')" title="Announcements: messages in the top bar, the bell, and the homepage banner"><span class="tab-icon">📣</span><span class="tab-label">What's New</span></button>
+    <button class="admin-tab" data-tab="promos" data-nav="promos" onclick="switchTab('promos','promos')" title="Promos hub: every poster, announcement, code, and sale in one list"><span class="tab-icon">🏷️</span><span class="tab-label">Promos hub</span></button>
+    <button class="admin-tab" data-tab="loyalty" data-nav="sales" data-anchor="sec-sale-campaigns" onclick="switchTab('loyalty','sales')" title="Sales and promo codes: time-limited sales and the codes customers type"><span class="tab-icon">％</span><span class="tab-label">Sales &amp; promo codes</span></button>
     <button class="admin-tab" data-tab="posters" data-nav="posters" onclick="switchTab('posters','posters')"><span class="tab-icon">🪧</span><span class="tab-label">Posters</span></button>
     <button class="admin-tab" data-tab="messaging" data-nav="messaging" onclick="switchTab('messaging','messaging')"><span class="tab-icon">💬</span><span class="tab-label">Messaging</span><% if (supportWaiting) { %><span class="nav-badge"><%= supportWaiting %></span><% } %></button>
 
@@ -291,6 +292,16 @@
       <!-- ═══════════════ POSTERS TAB ═══════════════ -->
       <%- include('partials/admin/posters') %>
   </div><!-- /admin-content -->
+  <div class="set-dirty" id="setDirty" hidden>
+    <div class="set-dirty-copy">
+      <b id="setDirtyTitle">You have unsaved changes</b>
+      <span id="setDirtyText"></span>
+    </div>
+    <div class="set-dirty-actions">
+      <button type="button" class="adm-btn adm-btn-ghost" id="setDirtyDiscard">Discard</button>
+      <button type="button" class="adm-btn" id="setDirtySave">Save</button>
+    </div>
+  </div>
 </div><!-- /admin-body-main -->
 
 <%# Quick Add lives here, not inside a tab: a .tab-panel is display:none

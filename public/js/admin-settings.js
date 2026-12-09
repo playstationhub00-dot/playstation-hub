@@ -13,14 +13,63 @@
   if (typeof document !== 'undefined') api.install(document);
 })(typeof window !== 'undefined' ? window : global, function () {
   var SECTIONS = [
-    { id: 'themes', label: 'Themes', anchors: ['sec-themes'] },
+    { id: 'overview', label: 'Overview', anchors: [] },
+    { id: 'themes', label: 'Top bar & themes', anchors: ['sec-themes'] },
     { id: 'announcements', label: 'Announcements', anchors: ['sec-announcements'] },
-    { id: 'site', label: 'Site', anchors: ['sec-site', 'sec-loyalty'] },
-    { id: 'pricing', label: 'Pricing', anchors: ['sec-promo', 'sec-game-discounts'] },
+    { id: 'site', label: 'Store basics', anchors: ['sec-site', 'sec-loyalty', 'sec-password'] },
+    { id: 'pricing', label: 'Prices & deposits', anchors: ['sec-promo', 'sec-game-discounts'] },
     { id: 'payments', label: 'Payments', anchors: ['sec-payments', 'sec-reminders'] },
-    { id: 'alerts', label: 'Alerts', anchors: ['sec-alerts'] },
-    { id: 'maintenance', label: 'Maintenance', anchors: ['sec-images'] }
+    { id: 'alerts', label: 'Phone alerts', anchors: ['sec-alerts'] },
+    { id: 'maintenance', label: 'Shrink pictures', anchors: ['sec-images'] }
   ];
+
+  // The sticky bar always uses this sentence. The detail under it names the
+  // fields. Tests and the page both look for this exact heading.
+  var BAR_HEADING = 'You have unsaved changes';
+
+  // Switches and dropdowns ask immediately. Text and numbers ask on Save,
+  // with the old value and the new value in the message.
+  var RISK = {
+    payments: { name: 'Payments', msg: 'This changes how customers pay you. A wrong number sends their money to the wrong place.' },
+    price: { name: 'Price', msg: 'This changes what customers pay. It shows on the shop as soon as you save.' },
+    deposit: { name: 'Deposit', msg: 'This changes the refundable deposit on Trophy and PS4 Primary rentals.' },
+    late: { name: 'Late fee', msg: 'This changes the late fee taken from the deposit for each late day.' },
+    discount: { name: 'Discount', msg: 'This changes a discount, promo code, or voucher. Customers can use it as soon as you save.' },
+    orders: { name: 'Orders', msg: 'When this is On, unpaid orders are cancelled for you after the hold time.' },
+    security: { name: 'Security', msg: 'This changes the password you use to open admin.' },
+    seats: { name: 'Seats', msg: 'This changes which seats customers can rent.' },
+    maintenance: { name: 'Maintenance', msg: 'This rewrites older pictures so pages load faster. It can take a minute.' }
+  };
+
+  function fieldMatches(text, query) {
+    var q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    var hay = String(text || '').toLowerCase();
+    var parts = q.split(/\s+/);
+    for (var i = 0; i < parts.length; i++) {
+      if (hay.indexOf(parts[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function isImmediateControl(el) {
+    if (!el) return false;
+    var type = String(el.type || '').toLowerCase();
+    if (type === 'checkbox' || type === 'radio') return true;
+    return !!(el.tagName && String(el.tagName).toUpperCase() === 'SELECT');
+  }
+
+  function riskCopy(kind) {
+    var key = String(kind || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(RISK, key) ? RISK[key] : null;
+  }
+
+  function changeLine(label, from, to) {
+    var name = String(label || 'This setting');
+    var left = from === undefined || from === null || from === '' ? '(empty)' : String(from);
+    var right = to === undefined || to === null || to === '' ? '(empty)' : String(to);
+    return name + ': ' + left + ' → ' + right;
+  }
 
   // A save still redirects to /admin?tab=settings&msg=… (some older saves omit
   // the tab). The message opens the group that was just saved.
@@ -115,6 +164,7 @@
     var tabs = Array.prototype.slice.call(shell.querySelectorAll('[data-set-tab]'));
     var bar = doc.getElementById('setDirty');
     var barText = doc.getElementById('setDirtyText');
+    var barTitle = doc.getElementById('setDirtyTitle');
     var openId = 'themes';
     var initial = new WeakMap();
     var lastForm = null;
@@ -127,7 +177,51 @@
     }
 
     function activePanel() {
-      return shell.querySelector('[data-set-panel="' + openId + '"]');
+      var named = shell.querySelector('[data-set-panel="' + openId + '"]');
+      if (named) return named;
+      if (!panels.length) return shell;
+      return null;
+    }
+
+    function tabIs(id) {
+      var tab = doc.getElementById('tab-' + id);
+      return !!(tab && tab.classList.contains('active'));
+    }
+
+    // The group the owner is looking at. Other admin tabs (Site content,
+    // Loyalty, and so on) carry their own settings root.
+    function activeBox() {
+      if (!doc.getElementById('tab-settings') || tabIs('settings')) return activePanel() || shell;
+      var nodes = doc.querySelectorAll('[data-settings-ui]');
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i] === shell) continue;
+        var panel = nodes[i].closest && nodes[i].closest('.tab-panel');
+        if (panel && !panel.classList.contains('active')) continue;
+        return nodes[i];
+      }
+      return activePanel() || shell;
+    }
+
+    function boxLabel(box) {
+      if (box && box.getAttribute) {
+        var panelId = box.getAttribute('data-set-panel');
+        if (panelId) return sectionLabel(panelId);
+        var titled = box.closest ? box.closest('[data-set-title]') : null;
+        if (titled && titled.getAttribute('data-set-title')) return titled.getAttribute('data-set-title');
+        if (box.getAttribute('data-set-title')) return box.getAttribute('data-set-title');
+      }
+      return sectionLabel(openId);
+    }
+
+    function inSettings(node) {
+      if (!node) return false;
+      if (shell && shell.contains(node)) return true;
+      return !!(node.closest && node.closest('[data-settings-ui]'));
+    }
+
+    function scopeOf(form) {
+      if (!form || !form.closest) return activeBox();
+      return form.closest('[data-set-panel]') || form.closest('[data-settings-ui]') || shell;
     }
 
     function formsIn(panel) {
@@ -140,6 +234,8 @@
     }
 
     function fieldLabel(el) {
+      var marked = el.closest && el.closest('[data-set-label]');
+      if (marked && marked.getAttribute('data-set-label')) return clean(marked.getAttribute('data-set-label'));
       var aria = el.getAttribute && el.getAttribute('aria-label');
       if (aria && aria.trim()) return clean(aria);
       var wrap = el.closest && el.closest('.form-group, .pm-field, .oq-alert-row');
@@ -191,8 +287,11 @@
     }
 
     function anyDirty() {
-      for (var i = 0; i < panels.length; i++) {
-        if (collect(panels[i]).length) return true;
+      if (shell && collect(shell).length) return true;
+      var nodes = doc.querySelectorAll('[data-settings-ui]');
+      for (var i = 0; i < nodes.length; i++) {
+        if (shell && nodes[i] === shell) continue;
+        if (collect(nodes[i]).length) return true;
       }
       return false;
     }
@@ -225,8 +324,10 @@
         }
         if (el.type === 'checkbox' || el.type === 'radio') el.checked = snap.checked;
         else el.value = snap.value;
+        paintSwitch(el);
       });
       refreshDates(form);
+      if (form._psPlusSync) form._psPlusSync();
     }
 
     function decorateDates(scope) {
@@ -268,17 +369,52 @@
       });
     }
 
+    function paintSwitch(input) {
+      if (!input || input.type !== 'checkbox') return;
+      var host = (input.closest && input.closest('label')) || input.parentNode;
+      if (!host) return;
+      var txt = host.querySelector('.set-sw-txt');
+      if (!txt && host.parentNode) txt = host.parentNode.querySelector('.set-sw-txt');
+      if (!txt) {
+        txt = doc.createElement('span');
+        txt.className = 'set-sw-txt';
+        if (host.classList && (host.classList.contains('set-sw') || host.classList.contains('pm-toggle') || host.classList.contains('toggle-switch') || host.classList.contains('oq-alert-row'))) {
+          host.appendChild(txt);
+        } else if (input.parentNode) {
+          input.parentNode.appendChild(txt);
+        }
+      }
+      if (!txt) return;
+      txt.textContent = input.checked ? 'On' : 'Off';
+      txt.classList.toggle('on', !!input.checked);
+    }
+
+    function paintChanged(box) {
+      if (!box || !box.querySelectorAll) return;
+      Array.prototype.forEach.call(box.querySelectorAll('[data-set-field]'), function (row) {
+        var dirty = false;
+        Array.prototype.forEach.call(row.querySelectorAll('input, textarea, select'), function (el) {
+          if (changed(el)) dirty = true;
+        });
+        row.classList.toggle('set-changed', dirty);
+      });
+    }
+
     function refreshBar() {
       if (!bar || !barText) return;
-      var names = collect(activePanel());
+      var box = activeBox();
+      var names = collect(box);
       bar.hidden = names.length === 0;
+      if (barTitle) barTitle.textContent = BAR_HEADING;
       if (!names.length) return;
       var n = names.length;
-      barText.textContent = n + ' unsaved change' + (n === 1 ? '' : 's') + ' on ' + sectionLabel(openId)
-        + ' (' + previewNames(names) + '). Switching tabs will ask you first.';
+      barText.textContent = n + (n === 1 ? ' setting changed on ' : ' settings changed on ') + boxLabel(box)
+        + ' (' + previewNames(names) + ').';
+      paintChanged(box);
     }
 
     function writeUrl(id, anchor) {
+      if (!doc.getElementById('tab-settings')) return;
       if (!win || !win.history || !win.location) return;
       var params = new URLSearchParams(win.location.search);
       params.set('tab', 'settings');
@@ -296,6 +432,7 @@
 
     function showSection(id, opts) {
       opts = opts || {};
+      if (!panels.length) return;
       if (!sectionById(id)) id = 'themes';
       if (!opts.force && id !== openId && collect(activePanel()).length) {
         confirmLeave(function () {
@@ -313,8 +450,14 @@
         panel.hidden = panel.getAttribute('data-set-panel') !== id;
       });
       var activeTab = null;
+      var wanted = (opts.anchor && sectionForAnchor(opts.anchor) === id) ? opts.anchor : ((sectionById(id) && sectionById(id).anchors[0]) || '');
       tabs.forEach(function (tab) {
         var on = tab.getAttribute('data-set-tab') === id;
+        if (on) {
+          var href = tab.getAttribute('href') || '';
+          var hash = href.indexOf('#') === -1 ? '' : href.slice(href.indexOf('#') + 1);
+          if (wanted && hash && hash !== wanted) on = false;
+        }
         tab.classList.toggle('set-tab-on', on);
         if (tab.setAttribute) tab.setAttribute('aria-selected', on ? 'true' : 'false');
         if (on) activeTab = tab;
@@ -329,6 +472,7 @@
       }
       if (opts.write !== false) writeUrl(id, opts.anchor || '');
       refreshBar();
+      if (shell._setMenuLabel) shell._setMenuLabel();
       if (opts.scroll && opts.anchor && sectionForAnchor(opts.anchor) === id) {
         var target = doc.getElementById(opts.anchor);
         if (target && target.scrollIntoView) {
@@ -338,7 +482,7 @@
     }
 
     function confirmLeave(onYes, onNo) {
-      var names = collect(activePanel());
+      var names = collect(activeBox());
       var n = names.length;
       var body = n
         ? (n + ' unsaved change' + (n === 1 ? '' : 's') + ' on ' + sectionLabel(openId)
@@ -397,8 +541,335 @@
       });
     }
 
-    decorateDates(shell);
-    remember(shell);
+    var riskLock = false;
+
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    function riskKind(el) {
+      if (!el || !el.getAttribute) return '';
+      var own = el.getAttribute('data-set-risk');
+      if (own) return String(own).toLowerCase();
+      var node = el.closest && el.closest('[data-set-risk]');
+      return node ? String(node.getAttribute('data-set-risk') || '').toLowerCase() : '';
+    }
+
+    function shownValue(el, value) {
+      if (!el) return value === '' || value == null ? '(empty)' : String(value);
+      if (el.type === 'checkbox' || el.type === 'radio') return value ? 'On' : 'Off';
+      if (el.tagName === 'SELECT' && el.options) {
+        for (var i = 0; i < el.options.length; i++) {
+          if (el.options[i].value === value) return String(el.options[i].textContent || value).replace(/\s+/g, ' ').trim();
+        }
+      }
+      if (value === '' || value == null) return '(empty)';
+      return String(value);
+    }
+
+    function riskyText(form) {
+      var rows = [];
+      if (!form || !form.querySelectorAll) return rows;
+      Array.prototype.forEach.call(form.querySelectorAll('input, textarea, select'), function (el) {
+        if (!changed(el)) return;
+        if (!riskCopy(riskKind(el)) || isImmediateControl(el)) return;
+        var snap = initial.get(el);
+        var label = fieldLabel(el);
+        if (el.type === 'password') rows.push(label + ': will be changed (kept hidden)');
+        else if (el.type === 'file') rows.push(label + ': a new file will be saved');
+        else rows.push(changeLine(label, shownValue(el, snap.value), shownValue(el, el.value)));
+      });
+      return rows;
+    }
+
+    function maybeRisk(el) {
+      if (riskLock || !el || !changed(el)) return;
+      var copy = riskCopy(riskKind(el));
+      if (!copy || !isImmediateControl(el)) return;
+      var snap = initial.get(el);
+      var from = (el.type === 'checkbox' || el.type === 'radio') ? (snap.checked ? 'On' : 'Off') : shownValue(el, snap.value);
+      var to = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? 'On' : 'Off') : shownValue(el, el.value);
+      var opts = {
+        title: 'Careful: ' + copy.name + ' change',
+        body: copy.msg + ' ' + changeLine(fieldLabel(el), from, to) + ' You can still press Discard before saving.',
+        ok: 'Yes, change it',
+        cancel: 'Cancel'
+      };
+      function undo() {
+        riskLock = true;
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = snap.checked;
+        else el.value = snap.value;
+        paintSwitch(el);
+        if (el.form) syncPsPlus(el.form);
+        riskLock = false;
+        refreshBar();
+      }
+      var ask = win && win.adminConfirmAsk;
+      if (typeof ask !== 'function') {
+        if (!(win && win.confirm && win.confirm(opts.body))) undo();
+        return;
+      }
+      ask(opts).then(function (yes) { if (!yes) undo(); });
+    }
+
+    function fieldBlob(el) {
+      var help = el.querySelector ? el.querySelector('.set-help, .set-hint') : null;
+      return [
+        el.getAttribute ? el.getAttribute('data-set-label') : '',
+        el.getAttribute ? el.getAttribute('data-set-alias') : '',
+        help ? help.textContent : '',
+        el.textContent || ''
+      ].join(' ');
+    }
+
+    function indexFields(root) {
+      if (!root || !root.querySelectorAll) return;
+      Array.prototype.forEach.call(root.querySelectorAll('.form-group, .pm-field, .oq-alert-row, .set-field'), function (el) {
+        if (!el.getAttribute('data-set-field')) el.setAttribute('data-set-field', '1');
+        if (!el.getAttribute('data-set-label')) {
+          var lab = el.querySelector('label, .oq-alert-name, .set-flabel');
+          var text = lab ? String(lab.textContent || '').replace(/\s+/g, ' ').trim() : '';
+          if (text) el.setAttribute('data-set-label', text.slice(0, 80));
+        }
+      });
+    }
+
+    function upgradeSwitches(root) {
+      if (!root || !root.querySelectorAll) return;
+      Array.prototype.forEach.call(root.querySelectorAll('input[type="checkbox"]'), function (input) {
+        if (input.closest && input.closest('.set-checks, .set-ticks, .mask-field')) return;
+        var host = input.closest && input.closest('label, .oq-alert-row, .pm-toggle, .set-sw, .toggle-switch');
+        if (!host) return;
+        // A row of several tick boxes stays as tick boxes.
+        if (host.querySelectorAll('input[type="checkbox"]').length > 1 && !host.classList.contains('set-sw')) return;
+        if (!host.querySelector('.set-sw-track') && !host.classList.contains('toggle-switch')) {
+          var track = doc.createElement('span');
+          track.className = 'set-sw-track';
+          track.innerHTML = '<i></i>';
+          if (input.nextSibling) host.insertBefore(track, input.nextSibling);
+          else host.appendChild(track);
+        }
+        paintSwitch(input);
+      });
+    }
+
+    function syncPsPlus(scope) {
+      var root = scope && scope.querySelector ? scope : doc;
+      var box = root.querySelector ? root.querySelector('[data-psplus-prices]') : null;
+      if (!box && scope && scope.closest) box = scope.closest('[data-psplus-prices]');
+      if (!box) return;
+      var sw = box.querySelector('[name="use_new_games"]');
+      var own = box.querySelector('[data-psplus-own]');
+      var note = box.querySelector('[data-psplus-note]');
+      if (!sw || !own) return;
+      var on = !!sw.checked;
+      own.classList.toggle('set-dim', on);
+      Array.prototype.forEach.call(own.querySelectorAll('input'), function (el) { el.readOnly = on; });
+      if (note) note.hidden = !on;
+    }
+
+    function valOf(scope, name) {
+      var el = scope.querySelector('[name="' + name + '"]');
+      if (!el) return '';
+      if (el.type === 'checkbox') return el.checked ? '1' : '';
+      return el.value || '';
+    }
+
+    function updatePreviews(scope) {
+      if (!scope || !scope.querySelectorAll) return;
+      Array.prototype.forEach.call(scope.querySelectorAll('[data-set-preview]'), function (box) {
+        var form = box.closest('form') || scope;
+        var kind = box.getAttribute('data-set-preview');
+        var html = '';
+        if (kind === 'topbar') {
+          var text = valOf(form, 'promo_text') || 'Your top bar sentence shows here';
+          var code = valOf(form, 'promo_code');
+          var mode = valOf(form, 'promo_mode');
+          var line = escHtml(text);
+          if (code && text.indexOf(code) !== -1) line = line.replace(escHtml(code), '<span class="set-codechip">' + escHtml(code) + '</span>');
+          html = mode === 'off'
+            ? '<div class="set-pv-off">Hidden. The sentence is off.</div>'
+            : '<div class="set-tb">' + line + '</div>';
+          html += '<p class="set-pv-foot">Customers see this in the top bar.</p>';
+        } else if (kind === 'popup') {
+          var on = !!valOf(form, 'enabled');
+          var link = valOf(form, 'link_url') || '/browse';
+          html = '<div class="set-phone"><div class="set-pop' + (on ? '' : ' is-off') + '"><div class="set-pop-img">Picture</div><div class="set-pop-btn">Open</div><div class="set-pop-fine">' + escHtml(link) + '</div></div></div>';
+          html += '<p class="set-pv-foot">' + (on ? 'New visitors see this once on the homepage.' : 'Off. Visitors do not see this.') + '</p>';
+        } else if (kind === 'home') {
+          html = '<div class="set-hp"><h4>' + escHtml(valOf(form, 'home_tagline') || 'Main tagline') + '</h4>'
+            + '<p>' + escHtml(valOf(form, 'home_new_intro') || '') + '</p>'
+            + '<p><b>1.</b> ' + escHtml(valOf(form, 'home_how_1_title') || 'Step 1') + '</p>'
+            + '<p><b>2.</b> ' + escHtml(valOf(form, 'home_how_2_title') || 'Step 2') + '</p>'
+            + '<p><b>3.</b> ' + escHtml(valOf(form, 'home_how_3_title') || 'Step 3') + '</p></div>';
+          html += '<p class="set-pv-foot">A short look at the homepage.</p>';
+        } else if (kind === 'banner') {
+          var live = !!valOf(form, 'enabled');
+          html = '<div class="set-ban' + (live ? '' : ' is-off') + '"><span class="lbl">' + escHtml(valOf(form, 'label') || 'Label') + '</span><h4>'
+            + escHtml(valOf(form, 'title') || 'Title') + '</h4><p>' + escHtml(valOf(form, 'text') || 'Message') + '</p></div>';
+          html += '<p class="set-pv-foot">' + (live ? 'Homepage banner, when that place is ticked.' : 'Off. Customers do not see it.') + '</p>';
+        } else if (kind === 'bell') {
+          var bellOn = form.querySelector('[name="place_bell"]');
+          html = '<div class="set-bellpv"><div class="bh">What\'s New</div><div class="set-bi"><div><b>'
+            + escHtml((valOf(form, 'icon') ? valOf(form, 'icon') + ' ' : '') + (valOf(form, 'title') || 'Title'))
+            + '</b><small>' + escHtml(valOf(form, 'text') || 'Message') + '</small></div></div></div>';
+          html += '<p class="set-pv-foot">' + (bellOn && bellOn.checked ? 'This can show in the bell.' : 'The bell tick is off, so this stays out of the bell.') + '</p>';
+        } else if (kind === 'sale') {
+          var base = Number(box.getAttribute('data-base')) || 200;
+          var pctOn = form.querySelector('[name="percent_enabled"]');
+          var campOn = form.querySelector('[name="enabled"]');
+          var pct = Number(valOf(form, 'tier_regular')) || 0;
+          var active = pctOn && pctOn.checked && (!campOn || campOn.checked);
+          var pay = active ? Math.round(base * (1 - Math.min(100, Math.max(0, pct)) / 100)) : base;
+          var sample = box.getAttribute('data-sample') || 'Example';
+          html = '<table class="set-sale"><tr><th>' + escHtml(sample) + '</th><th>Customer pays</th></tr><tr><td>'
+            + (active && pct ? '<s>₱' + base + '</s>' : '₱' + base) + '</td><td class="pay">₱' + pay
+            + (active && pct ? ' (-' + pct + '%)' : '') + '</td></tr></table>';
+          html += '<p class="set-pv-foot">Non-Trophy weekly. The deposit is never discounted.</p>';
+        }
+        if (html) box.innerHTML = html;
+      });
+    }
+
+    function wireSearch(root) {
+      if (!root || !root.querySelector) return;
+      var input = root.querySelector('.set-q');
+      if (!input || input.getAttribute('data-set-wired') === '1') return;
+      input.setAttribute('data-set-wired', '1');
+      var clearBtn = root.querySelector('.set-q-clear');
+      var hits = doc.createElement('div');
+      hits.className = 'set-hits';
+      hits.hidden = true;
+      input.parentNode.appendChild(hits);
+      function allFields() {
+        return Array.prototype.slice.call(doc.querySelectorAll('[data-set-field]'));
+      }
+      function run() {
+        var q = input.value.trim();
+        if (clearBtn) clearBtn.hidden = !q;
+        var fields = allFields();
+        fields.forEach(function (el) {
+          var show = !q || fieldMatches(fieldBlob(el), q);
+          el.classList.toggle('set-filter-hide', !!(q && !show));
+          if (q && show) {
+            var det = el.closest('details');
+            if (det) det.open = true;
+            var card = el.closest('.adm-card, .set-card, .ann-card, .form-card');
+            if (card) card.classList.remove('set-filter-hide');
+          }
+        });
+        if (!q) {
+          hits.hidden = true;
+          hits.innerHTML = '';
+          doc.querySelectorAll('.adm-card.set-filter-hide, .set-card.set-filter-hide').forEach(function (c) { c.classList.remove('set-filter-hide'); });
+          return;
+        }
+        var found = fields.filter(function (el) { return fieldMatches(fieldBlob(el), q); }).slice(0, 8);
+        hits.innerHTML = '';
+        if (!found.length) {
+          hits.hidden = false;
+          hits.innerHTML = '<div class="set-hit-btn"><b>No setting matches</b><small>Try GCash, deposit, or hours</small></div>';
+          return;
+        }
+        found.forEach(function (el) {
+          var btn = doc.createElement('button');
+          btn.type = 'button';
+          btn.className = 'set-hit-btn';
+          var where = '';
+          var tab = el.closest('.tab-panel');
+          if (tab && tab.id) where = tab.id.replace(/^tab-/, '');
+          var label = el.getAttribute('data-set-label') || 'Setting';
+          btn.innerHTML = '<b>' + escHtml(label) + '</b><small>' + escHtml(where) + '</small>';
+          btn.addEventListener('click', function () { jumpTo(el); hits.hidden = true; });
+          hits.appendChild(btn);
+        });
+        hits.hidden = false;
+      }
+      input.addEventListener('input', run);
+      input.addEventListener('focus', run);
+      if (clearBtn) clearBtn.addEventListener('click', function () { input.value = ''; run(); input.focus(); });
+      doc.addEventListener('click', function (e) {
+        if (!root.contains(e.target)) hits.hidden = true;
+      });
+    }
+
+    function jumpTo(el) {
+      if (!el) return;
+      var tab = el.closest('.tab-panel');
+      if (tab && tab.id && win && typeof win.switchTab === 'function' && !tab.classList.contains('active')) {
+        var name = tab.id.replace(/^tab-/, '');
+        var navBtn = doc.querySelector('[data-tab="' + name + '"]');
+        var nav = navBtn && navBtn.getAttribute('data-nav') ? navBtn.getAttribute('data-nav') : name;
+        win.switchTab(name, nav);
+      }
+      var gm = el.closest('[data-gm-panel]');
+      if (gm) {
+        var key = gm.getAttribute('data-gm-panel');
+        Array.prototype.forEach.call(doc.querySelectorAll('[data-gm-panel]'), function (p) {
+          p.hidden = p.getAttribute('data-gm-panel') !== key;
+        });
+        Array.prototype.forEach.call(doc.querySelectorAll('[data-gm-subtab]'), function (b) {
+          var on = b.getAttribute('data-gm-subtab') === key;
+          b.classList.toggle('gm-subtab-on', on);
+          if (b.setAttribute) b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      }
+      var setPanel = el.closest('[data-set-panel]');
+      if (setPanel && panels.length) {
+        showSection(setPanel.getAttribute('data-set-panel'), { anchor: el.id || '', scroll: false, write: true });
+      }
+      var det = el.closest('details');
+      if (det) det.open = true;
+      var ui = el.closest('[data-settings-ui]');
+      if (ui) ui.classList.remove('set-nav-open');
+      setTimeout(function () { if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 40);
+    }
+
+    function wireDrawer(root) {
+      if (!root || root.getAttribute('data-drawer') === '1') return;
+      root.setAttribute('data-drawer', '1');
+      var btn = root.querySelector('.set-menu-btn');
+      var side = root.querySelector('.set-side, .set-tabs');
+      if (!btn || !side) return;
+      var backdrop = doc.createElement('div');
+      backdrop.className = 'set-nav-backdrop';
+      root.insertBefore(backdrop, root.firstChild);
+      function label() {
+        var on = side.querySelector('.set-tab-on') || side.querySelector('[aria-current="true"]');
+        var cur = btn.querySelector('.set-menu-cur');
+        if (cur) cur.textContent = on ? String(on.textContent || '').replace(/\s+/g, ' ').trim() : 'Choose a group';
+      }
+      function open(on) { root.classList.toggle('set-nav-open', !!on); }
+      btn.addEventListener('click', function () { open(!root.classList.contains('set-nav-open')); });
+      backdrop.addEventListener('click', function () { open(false); });
+      side.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest && e.target.closest('a, button');
+        if (link) { label(); open(false); }
+      });
+      label();
+      root._setMenuLabel = label;
+    }
+
+    function prepare(root) {
+      if (!root) return;
+      indexFields(root);
+      upgradeSwitches(root);
+      decorateDates(root);
+      remember(root);
+      syncPsPlus(root);
+      var form = root.querySelector && root.querySelector('form');
+      if (form) form._psPlusSync = function () { syncPsPlus(root); };
+      updatePreviews(root);
+      wireSearch(root);
+      wireDrawer(root);
+    }
+
+    prepare(shell);
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-settings-ui]'), function (root) {
+      if (root !== shell) prepare(root);
+    });
 
     shell.addEventListener('click', function (e) {
       var tab = e.target && e.target.closest && e.target.closest('[data-set-tab]');
@@ -409,14 +880,18 @@
       showSection(tab.getAttribute('data-set-tab'), { anchor: hash, scroll: true, write: true });
     });
 
-    shell.addEventListener('input', function (e) {
-      if (e.target && e.target.form && shell.contains(e.target.form)) lastForm = e.target.form;
+    function onEdit(e) {
+      var el = e.target;
+      if (!el || !el.form || !inSettings(el.form)) return;
+      lastForm = el.form;
+      if (e.type === 'change') maybeRisk(el);
+      paintSwitch(el);
+      syncPsPlus(el.form);
+      updatePreviews(scopeOf(el.form));
       refreshBar();
-    });
-    shell.addEventListener('change', function (e) {
-      if (e.target && e.target.form && shell.contains(e.target.form)) lastForm = e.target.form;
-      refreshBar();
-    });
+    }
+    doc.addEventListener('input', onEdit);
+    doc.addEventListener('change', onEdit);
 
     if (bar) {
       var discardBtn = doc.getElementById('setDirtyDiscard');
@@ -429,7 +904,7 @@
       }
       if (saveBtn) {
         saveBtn.addEventListener('click', function () {
-          var forms = formsIn(activePanel()).filter(function (form) { return collect(form).length; });
+          var forms = formsIn(activeBox()).filter(function (form) { return collect(form).length; });
           if (!forms.length) return;
           var form = lastForm && forms.indexOf(lastForm) !== -1 ? lastForm : forms[0];
           if (typeof form.requestSubmit === 'function') form.requestSubmit();
@@ -440,15 +915,42 @@
 
     doc.addEventListener('submit', function (e) {
       var form = e.target;
-      if (!form || form.tagName !== 'FORM' || !shell.contains(form)) return;
+      if (!form || form.tagName !== 'FORM' || !inSettings(form)) return;
       if (form.getAttribute('data-settings-bypass') === '1') {
         form.removeAttribute('data-settings-bypass');
         saving = true;
         return;
       }
       var action = form.getAttribute('action') || '';
+      if (form.getAttribute('data-risk-ok') === '1') {
+        form.removeAttribute('data-risk-ok');
+      } else {
+        var risky = riskyText(form);
+        if (risky.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          var riskOpts = {
+            title: risky.length === 1 ? 'Please check this change' : ('Please check ' + risky.length + ' changes'),
+            body: 'These change money, a discount, or how customers pay. ' + risky.join(' '),
+            ok: 'Yes, save them',
+            cancel: 'Go back'
+          };
+          function goRisk() {
+            form.setAttribute('data-risk-ok', '1');
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+          }
+          var riskAsk = win && win.adminConfirmAsk;
+          if (typeof riskAsk !== 'function') {
+            if (win && win.confirm && win.confirm(riskOpts.title + ' ' + riskOpts.body)) goRisk();
+            return;
+          }
+          riskAsk(riskOpts).then(function (yes) { if (yes) goRisk(); });
+          return;
+        }
+      }
       if (win && win.AdminConfirm && win.AdminConfirm.classifyAdminAction(action)) return;
-      var others = formsIn(activePanel()).filter(function (other) {
+      var others = formsIn(scopeOf(form)).filter(function (other) {
         return other !== form && collect(other).length;
       });
       if (!others.length) {
@@ -501,9 +1003,13 @@
         });
       });
       win.settingsShouldBlock = function (name, nav) {
-        if (!settingsOn()) return false;
+        if (!anyDirty()) return false;
+        var box = activeBox();
+        var panel = box && box.closest ? box.closest('.tab-panel') : null;
+        var here = panel && panel.id.indexOf('tab-') === 0 ? panel.id.slice(4) : 'settings';
+        if (name !== here) return true;
+        if (here !== 'settings' || !settingsOn()) return false;
         if (!collect(activePanel()).length) return false;
-        if (name !== 'settings') return true;
         var btn = doc.querySelector('[data-nav="' + nav + '"]');
         var anchor = btn && btn.getAttribute ? btn.getAttribute('data-anchor') : '';
         var dest = anchor ? sectionForAnchor(anchor) : '';
@@ -527,6 +1033,12 @@
     resolveSection: resolveSection,
     formatSchedule: formatSchedule,
     OPTIMIZE_CONFIRM: OPTIMIZE_CONFIRM,
+    BAR_HEADING: BAR_HEADING,
+    RISK: RISK,
+    fieldMatches: fieldMatches,
+    isImmediateControl: isImmediateControl,
+    riskCopy: riskCopy,
+    changeLine: changeLine,
     install: install
   };
 });

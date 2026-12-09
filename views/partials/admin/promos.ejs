@@ -57,11 +57,13 @@
         <%- include('promo-code-fields', { offer: offer }) %>
         <%- include('promo-page-fields', { promoRow: offer, promoDefaultOn: false, promoTermsField: 'page_terms', promoBell: true }) %>
         <div class="form-group">
-          <label>Starts (Philippines)</label>
+          <label>Starts on</label>
+          <p class="set-help">First day the badge shows (Philippines time). <span class="set-where">Game cards</span></p>
           <input type="date" name="starts_on" value="<%= paDate(offer, 'starts_on') %>">
         </div>
         <div class="form-group">
-          <label>Ends (Philippines)</label>
+          <label>Ends on</label>
+          <p class="set-help">Last day the badge shows (Philippines time). <span class="set-where">Game cards</span></p>
           <input type="date" name="ends_on" value="<%= paDate(offer, 'ends_on') %>">
         </div>
         <div class="form-group">
@@ -118,11 +120,13 @@
         <%- include('promo-code-fields', { offer: {} }) %>
         <%- include('promo-page-fields', { promoRow: {}, promoDefaultOn: false, promoTermsField: 'page_terms', promoBell: true }) %>
         <div class="form-group">
-          <label>Starts (Philippines)</label>
+          <label>Starts on</label>
+          <p class="set-help">First day the badge shows (Philippines time). <span class="set-where">Game cards</span></p>
           <input type="date" name="starts_on">
         </div>
         <div class="form-group">
-          <label>Ends (Philippines)</label>
+          <label>Ends on</label>
+          <p class="set-help">Last day the badge shows (Philippines time). <span class="set-where">Game cards</span></p>
           <input type="date" name="ends_on">
         </div>
         <div class="form-group">
