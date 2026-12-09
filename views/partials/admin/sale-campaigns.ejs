@@ -43,7 +43,7 @@
     <div class="mock-banner">TEST DATA · not the live catalogue. This campaign exists only in the local fixture. It is not written to production.</div>
     <% } %>
     <% if (!scEditing) { %>
-    <p class="gdt-note">Times are Philippines (PHT). Status updates by itself from the start and end time. Turning a campaign Off hides it even if the dates are still open. Voucher codes stay in the forms below. Nothing here is created on deploy — save a campaign when you want it live.</p>
+    <p class="gdt-note">Times are Philippines time. Status updates by itself from the start and end time. Turning a campaign Off hides it even if the dates are still open. Voucher codes stay in the forms below. Nothing here is created on deploy — save a campaign when you want it live.</p>
     <% if (!scRows.length) { %>
     <p class="gdt-note">No sale campaigns yet. The first one to save is December Holiday Promo: 1 Dec 2026, 12:00 AM to 3 Jan 2027, 11:59 PM, rent 2 get 1, Trophy upgrade +₱50, and a percent off each rent tier (Regular 30, Special 20, New Games 10, Deluxe 10, Bundles 10).</p>
     <% } else { %>
@@ -52,7 +52,7 @@
         <thead>
           <tr>
             <th>Campaign</th>
-            <th>Window (PHT)</th>
+            <th>Window (Philippines time)</th>
             <th>Rules</th>
             <th>Status</th>
             <th></th>
@@ -98,44 +98,53 @@
     <p class="gdt-note">That campaign is not on this list. <a href="/admin?tab=loyalty#sec-sale-campaigns">Back to sale campaigns</a></p>
     <% } else { %>
     <p style="margin:0 0 0.75rem;"><a class="crumb-link" href="/admin?tab=loyalty#sec-sale-campaigns">‹ Back to sale campaigns</a></p>
-    <p class="gdt-note"><%= scCampaign.name || 'New campaign' %> · times are Philippines (PHT)</p>
+    <p class="gdt-note"><%= scCampaign.name || 'New campaign' %> · times are Philippines time</p>
     <form method="POST" action="/admin/sale-campaigns/save" id="saleCampaignForm">
       <input type="hidden" name="id" value="<%= scCampaign.id || '' %>">
       <div class="form-grid">
         <div class="form-group full">
-          <label>Name</label>
+          <label>Campaign name</label>
+          <p class="set-help">What you call this sale. Customers see it on badges and in the basket. <span class="set-where">Game pages, basket</span></p>
           <input type="text" name="name" maxlength="80" required value="<%= scCampaign.name || '' %>">
         </div>
-        <div class="form-group">
-          <label>Starts (PHT)</label>
+        <div class="form-group" data-set-field data-set-label="Starts" data-set-alias="starts PHT">
+          <label>Starts</label>
+          <p class="set-help">The sale begins at this moment (Philippines time). <span class="set-where">Game pages, Browse, basket</span></p>
           <input type="datetime-local" name="starts_at" required value="<%= scCampaign.starts_at || '' %>">
         </div>
-        <div class="form-group">
-          <label>Ends (PHT) <span class="hint">auto-ends at this time</span></label>
+        <div class="form-group" data-set-field data-set-label="Ends" data-set-alias="ends PHT">
+          <label>Ends</label>
+          <p class="set-help">The sale stops by itself at this moment (Philippines time). <span class="set-where">Game pages, Browse, basket</span></p>
           <input type="datetime-local" name="ends_at" required value="<%= scCampaign.ends_at || '' %>">
         </div>
-        <div class="form-group">
-          <label class="plain" style="margin-top:1.4rem;">
-            <input type="checkbox" name="enabled" <%= scCampaign.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;">
-            <span>On</span>
+        <div class="form-group" data-set-field data-set-risk="discount" data-set-label="Campaign" data-set-alias="enabled on">
+          <label class="set-sw">
+            <input type="checkbox" name="enabled" <%= scCampaign.enabled ? 'checked' : '' %>>
+            <span class="set-sw-track"><i></i></span>
+            <span class="set-sw-txt"><%= scCampaign.enabled ? 'On' : 'Off' %></span>
+            <span>Campaign</span>
           </label>
-          <p class="gdt-note" style="margin:0.35rem 0 0;">Uncheck to turn it Off now. It also ends by itself at the end time.</p>
+          <p class="set-help">Off hides the sale right now, even if the dates are still open. <span class="set-where">Game pages, Browse, basket</span></p>
         </div>
 
         <div class="form-group full"><div class="set-kicker">Rent N get M free</div></div>
         <div class="form-group full">
-          <label class="plain section-on"><input type="checkbox" name="rent_enabled" <%= scCampaign.rent.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Offer a free rental when the customer pays for N games in the same order</span></label>
+          <label class="set-sw" data-set-field data-set-risk="discount" data-set-label="Free rental deal" data-set-alias="offer a free rental"><input type="checkbox" name="rent_enabled" <%= scCampaign.rent.enabled ? 'checked' : '' %>><span class="set-sw-track"><i></i></span><span class="set-sw-txt"></span><span>Free rental deal</span></label>
+          <p class="set-help">On: customers earn free games when they rent enough in one basket. <span class="set-where">Basket and checkout</span></p>
         </div>
         <div class="form-group">
-          <label>Paid rentals (N)</label>
-          <input type="number" name="rent_paid" min="1" max="8" value="<%= scCampaign.rent.paid %>">
+          <label>Paid rentals needed</label>
+          <p class="set-help">How many paid rentals earn the free one(s). <span class="set-where">Basket and checkout</span></p>
+          <input type="number" data-set-risk="discount" name="rent_paid" min="1" max="8" value="<%= scCampaign.rent.paid %>">
         </div>
         <div class="form-group">
-          <label>Free games (M)</label>
-          <input type="number" name="rent_free" min="1" max="8" value="<%= scCampaign.rent.free %>">
+          <label>Free games they get</label>
+          <p class="set-help">How many free games for every group of paid rentals. <span class="set-where">Basket and checkout</span></p>
+          <input type="number" data-set-risk="discount" name="rent_free" min="1" max="8" value="<%= scCampaign.rent.free %>">
         </div>
         <div class="form-group">
-          <label>Free length</label>
+          <label>Free rental length</label>
+          <p class="set-help">How long the free rental lasts. This choice is locked. <span class="set-where">Basket and checkout</span></p>
           <select disabled>
             <option selected>Weekly (7 days)</option>
           </select>
@@ -143,6 +152,7 @@
         </div>
         <div class="form-group">
           <label>Free account type</label>
+          <p class="set-help">The free game is always a Non-Trophy account. This choice is locked. <span class="set-where">Basket and checkout</span></p>
           <select disabled>
             <option selected>Non-Trophy</option>
           </select>
@@ -160,11 +170,13 @@
 
         <div class="form-group full"><div class="set-kicker">Optional paid upgrade</div></div>
         <div class="form-group full">
-          <label class="plain section-on"><input type="checkbox" name="upgrade_enabled" <%= scCampaign.upgrade.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Allow an upgrade of the free line</span></label>
+          <label class="set-sw" data-set-field data-set-risk="discount" data-set-label="Allow the Trophy upgrade"><input type="checkbox" name="upgrade_enabled" <%= scCampaign.upgrade.enabled ? 'checked' : '' %>><span class="set-sw-track"><i></i></span><span class="set-sw-txt"></span><span>Allow the Trophy upgrade</span></label>
+          <p class="set-help">On: a customer can pay the difference to get a Trophy account for their free game. <span class="set-where">Basket and checkout</span></p>
         </div>
         <div class="form-group">
-          <label>Upgrade rent (₱)</label>
-          <input type="number" name="upgrade_rent" min="0" value="<%= scCampaign.upgrade.rent %>">
+          <label>Upgrade price (₱)</label>
+          <p class="set-help">What the customer pays on top for the upgrade. <span class="set-where">Basket and checkout</span></p>
+          <input type="number" data-set-risk="price" name="upgrade_rent" min="0" value="<%= scCampaign.upgrade.rent %>">
         </div>
         <div class="form-group">
           <label>Upgrade to</label>
@@ -180,35 +192,37 @@
 
         <div class="form-group full"><div class="set-kicker">Per-tier % off</div></div>
         <div class="form-group full">
-          <label class="plain section-on"><input type="checkbox" name="percent_enabled" <%= scCampaign.percent.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#0070d1;"><span>Take a percent off rentals by price tier</span></label>
+          <label class="set-sw" data-set-field data-set-risk="price" data-set-label="Percent-off deal"><input type="checkbox" name="percent_enabled" <%= scCampaign.percent.enabled ? 'checked' : '' %>><span class="set-sw-track"><i></i></span><span class="set-sw-txt"></span><span>Percent-off deal</span></label>
+          <p class="set-help">On: the tier percents below apply during the sale. <span class="set-where">Game pages, Browse, basket</span></p>
         </div>
         <div class="form-group">
-          <label>Regular %</label>
-          <input type="number" name="tier_regular" min="0" max="100" value="<%= scCampaign.percent.tiers.regular || '' %>" placeholder="30">
+          <label>Regular (%)</label>
+          <p class="set-help">Percent off Regular games. <span class="set-where">Game pages, Browse</span></p>
+          <input type="number" data-set-risk="price" name="tier_regular" min="0" max="100" value="<%= scCampaign.percent.tiers.regular || '' %>" placeholder="30">
         </div>
         <div class="form-group">
           <label>Special %</label>
-          <input type="number" name="tier_special" min="0" max="100" value="<%= scCampaign.percent.tiers.special || '' %>" placeholder="20">
+          <input type="number" data-set-risk="price" name="tier_special" min="0" max="100" value="<%= scCampaign.percent.tiers.special || '' %>" placeholder="20">
         </div>
         <div class="form-group">
           <label>New Games %</label>
-          <input type="number" name="tier_new" min="0" max="100" value="<%= scCampaign.percent.tiers.new || '' %>" placeholder="10">
+          <input type="number" data-set-risk="price" name="tier_new" min="0" max="100" value="<%= scCampaign.percent.tiers.new || '' %>" placeholder="10">
         </div>
         <div class="form-group">
           <label>Deluxe %</label>
-          <input type="number" name="tier_deluxe" min="0" max="100" value="<%= scCampaign.percent.tiers.deluxe || '' %>" placeholder="10">
+          <input type="number" data-set-risk="price" name="tier_deluxe" min="0" max="100" value="<%= scCampaign.percent.tiers.deluxe || '' %>" placeholder="10">
         </div>
         <div class="form-group">
           <label>Bundles %</label>
-          <input type="number" name="tier_bundle" min="0" max="100" value="<%= scCampaign.percent.tiers.bundle || '' %>" placeholder="10">
+          <input type="number" data-set-risk="price" name="tier_bundle" min="0" max="100" value="<%= scCampaign.percent.tiers.bundle || '' %>" placeholder="10">
         </div>
         <div class="form-group">
           <label>Ultimate %</label>
-          <input type="number" name="tier_ultimate" min="0" max="100" value="<%= scCampaign.percent.tiers.ultimate || '' %>" placeholder="">
+          <input type="number" data-set-risk="price" name="tier_ultimate" min="0" max="100" value="<%= scCampaign.percent.tiers.ultimate || '' %>" placeholder="">
         </div>
         <div class="form-group">
           <label>PS Plus Deluxe %</label>
-          <input type="number" name="tier_psplus" min="0" max="100" value="<%= scCampaign.percent.tiers.psplus || '' %>" placeholder="">
+          <input type="number" data-set-risk="price" name="tier_psplus" min="0" max="100" value="<%= scCampaign.percent.tiers.psplus || '' %>" placeholder="">
         </div>
         <div class="form-group full">
           <label>Account types</label>
@@ -234,7 +248,10 @@
           </select>
         </div>
         <div class="form-group full">
-          <label>Customer pays (preview)</label>
+          <label>Customer pays (live preview)</label>
+          <% const scSampleBase = (scPreview[0] && scPreview[0].sample && scPreview[0].sample.nt7) ? scPreview[0].sample.nt7 : 200; %>
+          <% const scSampleName = (scPreview[0] && scPreview[0].title) ? scPreview[0].title : 'Example ₱200'; %>
+          <div class="set-pv" data-set-preview="sale" data-base="<%= scSampleBase %>" data-sample="<%= scSampleName %>"><div class="set-pv-label">Sale price</div></div>
           <table class="price-preview" id="salePreview">
             <thead><tr><th>Tier</th><th>NT weekly / monthly</th><th>Trophy weekly / monthly</th><th>PS4 weekly / monthly</th></tr></thead>
             <tbody>

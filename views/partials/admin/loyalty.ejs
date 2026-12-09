@@ -1,7 +1,27 @@
 <div class="tab-panel" id="tab-loyalty">
+<div class="set-ui" data-settings-ui data-set-title="Loyalty, sales and codes">
+  <div class="set-tools">
+    <div class="set-search">
+      <span class="set-search-icon" aria-hidden="true">🔎</span>
+      <input type="search" class="set-q" placeholder="Search settings, e.g. promo code, deposit, free rental" aria-label="Search settings" autocomplete="off">
+      <button type="button" class="set-q-clear" hidden>Clear</button>
+    </div>
+    <button type="button" class="set-menu-btn"><span class="set-menu-kicker">Settings group</span><span class="set-menu-cur">Loyalty rewards</span><span class="set-menu-caret">▾</span></button>
+  </div>
+  <div class="set-layout">
+    <nav class="set-side" aria-label="Loyalty and sales groups">
+      <h6 class="set-side-label">On this page</h6>
+      <a class="set-tab set-tab-on" href="#sec-loyalty-tab">🎁 Loyalty rewards</a>
+      <a class="set-tab" href="#sec-sale-campaigns">🏷️ Sales</a>
+      <a class="set-tab" href="#sec-promos">Promo codes</a>
+    </nav>
+    <div class="set-main">
   <%- include('loyalty-settings', { settings: settings, loyaltyReturnTab: 'loyalty', loyaltySectionId: 'sec-loyalty-tab' }) %>
   <%- include('sale-campaigns') %>
   <%- include('promos') %>
+    </div>
+  </div>
+</div>
 
   <%
     const lyIndex = (typeof loyaltyIndex !== 'undefined' && loyaltyIndex) ? loyaltyIndex : { profiles: [], links: [], today: '', formatYmd: function () { return ''; }, formatManila: function () { return ''; } };

@@ -55,33 +55,21 @@
       const psNewCat = (typeof priceCategories !== 'undefined' ? priceCategories : []).find(c => c && /new games/i.test(c.name || ''));
       const psShown = psUseNew && psNewCat ? psNewCat : psplusPrices;
     %>
-    <div class="form-card" id="sec-psplus-prices" style="border-color:rgba(255,215,0,0.3);background:linear-gradient(135deg,#1a1a0a,#0d0900);">
-      <h2 style="display:flex;align-items:center;gap:0.5rem;">⭐ PS Plus Deluxe — Global Pricing</h2>
-      <p style="font-size:0.82rem;color:#aaa;margin-bottom:1rem;">PS Plus has its own saved prices. The server does not copy them from New Games unless you turn this on. It is off by default, so the prices already charged stay as they are.</p>
-      <form method="POST" action="/admin/psplus/prices">
-        <div class="form-group full">
-          <label class="plain"><input type="checkbox" name="use_new_games" <%= psUseNew ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#FFD700;"> Use New Games prices</label>
-          <p class="set-hint">Off: the four amounts below are what customers pay. On: those amounts are ignored and the New Games tier is used instead. Turning it off again goes back to the saved amounts. This does not change them.</p>
+    <div class="form-card set-ui" id="sec-psplus-prices" data-settings-ui data-set-title="PS Plus prices" style="border-color:rgba(255,215,0,0.3);background:linear-gradient(135deg,#1a1a0a,#0d0900);">
+      <h2 style="display:flex;align-items:center;gap:0.5rem;">PS Plus Deluxe prices <span class="set-risk-chip">Asks you to confirm</span></h2>
+      <p class="set-help">PS Plus has its own saved prices. Turning “Use New Games prices” on does not delete them. The deposit is extra and is set under Prices and deposits.</p>
+      <form method="POST" action="/admin/psplus/prices" data-psplus-prices>
+        <div class="form-group full" data-set-field data-set-risk="price" data-set-label="Use New Games prices">
+          <label class="set-sw"><input type="checkbox" name="use_new_games" <%= psUseNew ? 'checked' : '' %>><span class="set-sw-track"><i></i></span><span class="set-sw-txt"><%= psUseNew ? 'On' : 'Off' %></span><span>Use New Games prices</span></label>
+          <p class="set-help">On: PS Plus Deluxe costs the same as the New Games tier, and the four boxes below are ignored (not deleted). Off: the boxes below are the prices. <span class="set-where">PS Plus pages and the homepage</span></p>
         </div>
-        <% if (psUseNew && psNewCat) { %>
-        <p class="set-hint">Showing the New Games tier (<%= psNewCat.name %>). <a href="/admin?tab=games#sec-categories">Edit New Games prices</a></p>
-        <div class="form-grid">
-          <div class="form-group"><label>Non-Trophy weekly</label><input type="text" readonly value="₱<%= psNewCat.nt_price_7d %>"></div>
-          <div class="form-group"><label>Non-Trophy monthly</label><input type="text" readonly value="₱<%= psNewCat.nt_price_30d %>"></div>
-          <div class="form-group"><label>Trophy weekly</label><input type="text" readonly value="₱<%= psNewCat.tr_price_7d %>"></div>
-          <div class="form-group"><label>Trophy monthly</label><input type="text" readonly value="₱<%= psNewCat.tr_price_30d %>"></div>
+        <p class="set-note" data-psplus-note <%= psUseNew ? '' : 'hidden' %>>Not used while 'Use New Games prices' is On<% if (psNewCat) { %> (<%= psNewCat.name %>: Non-Trophy ₱<%= psNewCat.nt_price_7d %> / ₱<%= psNewCat.nt_price_30d %>, Trophy ₱<%= psNewCat.tr_price_7d %> / ₱<%= psNewCat.tr_price_30d %>). <a href="/admin?tab=games#sec-categories">Edit New Games prices</a><% } else { %>. There is no price category named New Games yet.<% } %></p>
+        <div class="form-grid" data-psplus-own>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Non-Trophy weekly (₱)"><label>Non-Trophy weekly (₱)</label><p class="set-help">Weekly price on a Non-Trophy account. <span class="set-where">PS Plus pages</span></p><input type="number" name="nt_price_7d" value="<%= psplusPrices.nt_price_7d %>" min="1" <%= psUseNew ? 'readonly' : '' %>></div>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Non-Trophy monthly (₱)"><label>Non-Trophy monthly (₱)</label><p class="set-help">Monthly price on a Non-Trophy account. <span class="set-where">PS Plus pages</span></p><input type="number" name="nt_price_30d" value="<%= psplusPrices.nt_price_30d %>" min="1" <%= psUseNew ? 'readonly' : '' %>></div>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Trophy weekly (₱)"><label>Trophy weekly (₱)</label><p class="set-help">Weekly price on a Trophy account. The deposit is extra. <span class="set-where">PS Plus pages</span></p><input type="number" name="tr_price_7d" value="<%= psplusPrices.tr_price_7d %>" min="1" <%= psUseNew ? 'readonly' : '' %>></div>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Trophy monthly (₱)"><label>Trophy monthly (₱)</label><p class="set-help">Monthly price on a Trophy account. The deposit is extra. <span class="set-where">PS Plus pages</span></p><input type="number" name="tr_price_30d" value="<%= psplusPrices.tr_price_30d %>" min="1" <%= psUseNew ? 'readonly' : '' %>></div>
         </div>
-        <% } else { %>
-        <% if (!psNewCat) { %><p class="set-hint">There is no price category named New Games yet. The toggle stays off until that tier exists. <a href="/admin?tab=games#sec-categories">Price categories</a></p><% } %>
-        <div class="form-grid">
-          <div class="form-group full" style="margin-bottom:0;"><label style="color:#aaa;">🎮 Non-Trophy Prices (₱)</label></div>
-          <div class="form-group"><label>Weekly</label><input type="number" name="nt_price_7d" value="<%= psShown.nt_price_7d %>" min="1"></div>
-          <div class="form-group"><label>Monthly</label><input type="number" name="nt_price_30d" value="<%= psShown.nt_price_30d %>" min="1"></div>
-          <div class="form-group full" style="margin-bottom:0;"><label style="color:#FFD700;">🏆 Trophy Account Prices (₱) <span style="font-weight:400;color:#664d00;font-size:0.78rem;">— +₱100 deposit not included</span></label></div>
-          <div class="form-group"><label>Weekly</label><input type="number" name="tr_price_7d" value="<%= psShown.tr_price_7d %>" min="1"></div>
-          <div class="form-group"><label>Monthly</label><input type="number" name="tr_price_30d" value="<%= psShown.tr_price_30d %>" min="1"></div>
-        </div>
-        <% } %>
         <div class="form-actions" style="margin-top:0.75rem;">
           <button type="submit" class="btn" style="background:#FFD700;color:#000;font-weight:800;padding:0.65rem 1.5rem;border-radius:8px;border:none;cursor:pointer;">Save Prices</button>
         </div>

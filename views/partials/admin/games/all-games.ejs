@@ -134,20 +134,22 @@
 <% } %>
 <%# Moved here from Settings. The customer Browse page still reads the same saved cut-offs. %>
 <% const pbBands = typeof browseBands === 'function' ? browseBands() : { low: 200, high: 300 }; %>
-<div class="adm-card" id="sec-price-bands">
+<div class="adm-card set-ui" id="sec-price-bands" data-settings-ui data-set-title="Browse price filter">
   <div class="adm-card-head" style="border-left:3px solid #38bdf8;">
     <div class="sa-left">
       <div class="sa-icon" style="background:rgba(56,189,248,0.15);">💸</div>
       <div>
         <div class="sa-title"><a href="#sec-price-bands">Browse price filter</a></div>
-        <div class="sa-desc">The cut-offs behind the Price chips on Browse. Customer prices do not change.</div>
+        <div class="sa-desc">Games at or under the first number are “cheap”. Games at or over the second number are “premium”. Customer prices do not change.</div>
       </div>
     </div>
   </div>
   <div class="adm-card-body">
     <form method="POST" action="/admin/browse-price-bands" class="pb-form">
-      <label>Cheapest chip: under ₱ <input type="number" name="low" value="<%= pbBands.low %>" min="1" step="1" required></label>
-      <label>Top chip: ₱ <input type="number" name="high" value="<%= pbBands.high %>" min="2" step="1" required> and up</label>
+      <label data-set-field data-set-label="Cheap up to (₱)" data-set-alias="browse price filter low">Cheap up to (₱) <input type="number" name="low" value="<%= pbBands.low %>" min="1" step="1" required></label>
+      <p class="set-help">Games at or under this weekly price are put in the “cheap” button. <span class="set-where">Browse page filter</span></p>
+      <label data-set-field data-set-label="Premium from (₱)" data-set-alias="browse price filter high">Premium from (₱) <input type="number" name="high" value="<%= pbBands.high %>" min="2" step="1" required></label>
+      <p class="set-help">Games at or over this weekly price are put in the “premium” button. <span class="set-where">Browse page filter</span></p>
       <button type="submit" class="btn btn-primary">Save price filter</button>
     </form>
     <p class="gdt-note">Customers see: Under ₱<%= pbBands.low %> · ₱<%= pbBands.low %>–<%= pbBands.high - 1 %> · ₱<%= pbBands.high %>+. Each game counts at the "from ₱" price on its card; PS Plus games at the PS Plus weekly price.</p>

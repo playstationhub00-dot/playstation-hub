@@ -1,4 +1,4 @@
-  <div class="tab-panel" id="tab-posters">
+  <div class="tab-panel set-ui" id="tab-posters" data-settings-ui data-set-title="Posters">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
   <style>
     .pg-cat-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 1rem 0 1.5rem; }
@@ -65,7 +65,8 @@
   <p style="color:#888;font-size:0.85rem;">Auto-generated from your live catalog. Prices only — no slot availability, so posted images stay accurate. Pick a category, then download.</p>
 
   <div class="pg-bg-section">
-    <label style="display:block;font-weight:700;font-size:0.85rem;margin-bottom:0.6rem;">🎨 Custom Poster Background <span style="color:#666;font-weight:500;font-size:0.75rem;">— applies to every category poster below, replacing the plain gradient</span></label>
+    <label style="display:block;font-weight:700;font-size:0.85rem;margin-bottom:0.6rem;" data-set-field data-set-label="Poster background picture">Poster background picture</label>
+    <p class="set-help">This picture is used behind every poster you download. <span class="set-where-you">Only you</span></p>
     <div class="pg-bg-row">
       <% if (settings.poster_background_path) { %>
         <img src="<%= settings.poster_background_path %>" alt="Current poster background" class="pg-bg-preview">

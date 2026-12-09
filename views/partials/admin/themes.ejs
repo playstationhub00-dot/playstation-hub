@@ -14,14 +14,14 @@
     <div class="sa-left">
       <div class="sa-icon" style="background:rgba(240,165,0,0.15);">🎨</div>
       <div>
-        <div class="sa-title">Themes</div>
-        <div class="sa-desc">Five presets. A schedule in Asia/Manila wins over the base theme.</div>
+        <div class="sa-title">Top bar and themes</div>
+        <div class="sa-desc">The strip across the top of the site and the seasonal colours. A schedule in Philippines time wins over the normal colours.</div>
       </div>
     </div>
   </div>
   <div class="adm-card-body">
     <div style="background:#14120a;border:1px solid #3a3010;border-radius:12px;padding:0.9rem 1rem;margin-bottom:1rem;">
-      <div style="font-weight:800;color:#fff;margin-bottom:0.25rem;">Live now<% if (live.nowLabel) { %> · <%= live.nowLabel %> Manila<% } %></div>
+      <div style="font-weight:800;color:#fff;margin-bottom:0.25rem;">Live now<% if (live.nowLabel) { %> · <%= live.nowLabel %> Philippines time<% } %></div>
       <div style="color:#ddd;font-size:0.92rem;line-height:1.45;"><%= live.why || 'Hub Classic' %></div>
     </div>
     <%
@@ -32,36 +32,43 @@
     <% } %>
 
     <form method="POST" action="/admin/themes" enctype="multipart/form-data">
+      <div class="set-split">
+      <div>
       <div class="form-grid">
-        <div class="form-group">
-          <label>Base theme</label>
-          <p class="set-hint">Used when no schedule includes now.</p>
+        <div class="form-group" data-set-field data-set-label="Normal site colours" data-set-alias="base theme">
+          <label>Normal site colours</label>
+          <p class="set-help">The colours used when no seasonal schedule is running. <span class="set-where">Whole site</span></p>
           <select name="base">
             <% rows.forEach(p => { %>
             <option value="<%= p.id %>"<%= th.base === p.id ? ' selected' : '' %>><%= p.name %></option>
             <% }) %>
           </select>
         </div>
-        <div class="form-group">
-          <label>Promo strip</label>
+        <div class="form-group" data-set-field data-set-label="When to show the sentence" data-set-alias="promo strip">
+          <label>When to show the sentence</label>
+          <p class="set-help">Choose when the top bar sentence shows. <span class="set-where">Top bar</span></p>
           <select name="promo_mode">
             <option value="auto"<%= th.promo.mode === 'auto' ? ' selected' : '' %>>On for Sale Mode only</option>
             <option value="on"<%= th.promo.mode === 'on' ? ' selected' : '' %>>On for every theme</option>
             <option value="off"<%= th.promo.mode === 'off' ? ' selected' : '' %>>Off</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Promo text</label>
+        <div class="form-group" data-set-field data-set-label="Top bar sentence" data-set-alias="promo text">
+          <label>Top bar sentence</label>
+          <p class="set-help">The sentence in the top bar. Max 180 letters. <span class="set-where">Top bar</span></p>
           <input type="text" name="promo_text" maxlength="180" value="<%= th.promo.text %>">
         </div>
-        <div class="form-group">
-          <label>Code to highlight</label>
-          <p class="set-hint">Matched inside the promo text. Leave it blank and the top bar shows no code chip.</p>
+        <div class="form-group" data-set-field data-set-label="Word to highlight as a code" data-set-alias="code to highlight promo code">
+          <label>Word to highlight as a code</label>
+          <p class="set-help">A word inside the sentence that turns into a gold code chip. Leave blank for no chip. <span class="set-where">Top bar</span></p>
           <input type="text" name="promo_code" maxlength="40" value="<%= th.promo.code %>">
         </div>
         <div class="form-group full">
-          <p class="set-hint">This is the top strip only. <a href="/admin?tab=promos">Promos</a> lists every poster, announcement, code, and sale.</p>
+          <p class="set-help">This is the top strip only. <a href="/admin?tab=promos">Promos hub</a> lists every poster, announcement, code, and sale.</p>
         </div>
+      </div>
+      </div>
+      <div class="set-pv" data-set-preview="topbar" aria-label="Top bar preview"><div class="set-pv-label">Customers see</div></div>
       </div>
 
       <% rows.forEach(p => {
@@ -78,14 +85,14 @@
           <a href="/?theme=<%= p.id %>" target="_blank" rel="noopener" style="margin-left:auto;font-size:0.8rem;font-weight:700;color:var(--ps-blue);">Preview</a>
         </div>
         <div class="form-grid">
-          <div class="form-group">
-            <label>Starts</label>
-            <p class="set-hint">Philippines time. Optional.</p>
+          <div class="form-group" data-set-field data-set-label="<%= p.name %> starts" data-set-alias="<%= p.id %> start">
+            <label><%= p.name %> starts</label>
+            <p class="set-help">Turns the <%= p.name %> look on at this moment (Philippines time). Optional. <span class="set-where">Whole site (colours and decorations)</span></p>
             <input type="datetime-local" name="<%= p.id %>_start" value="<%= row.start || '' %>">
           </div>
-          <div class="form-group">
-            <label>Ends</label>
-            <p class="set-hint">Philippines time. Optional. This minute is not included.</p>
+          <div class="form-group" data-set-field data-set-label="<%= p.name %> ends" data-set-alias="<%= p.id %> end">
+            <label><%= p.name %> ends</label>
+            <p class="set-help">Turns the <%= p.name %> look off at this moment (Philippines time). Optional. This exact minute is not included. <span class="set-where">Whole site (colours and decorations)</span></p>
             <input type="datetime-local" name="<%= p.id %>_end" value="<%= row.end || '' %>">
           </div>
         </div>
@@ -95,7 +102,7 @@
       <div class="form-actions" style="margin-top:1rem;">
         <button type="submit" class="btn btn-primary">Save themes</button>
       </div>
-      <p style="color:#777;font-size:0.78rem;margin:0.75rem 0 0;line-height:1.45;">Times are Asia/Manila. The end minute is not included. If two schedules overlap, the one that started later is shown. Colours, decorations, and this schedule are what visitors see. The logo follows the background: light wordmark on these dark presets, and never the dark wordmark on brand yellow.</p>
+      <p style="color:#777;font-size:0.78rem;margin:0.75rem 0 0;line-height:1.45;">Times are Philippines time (Asia/Manila). The end minute is not included. If two schedules overlap, the one that started later is shown. Colours, decorations, and this schedule are what visitors see. The logo follows the background: light wordmark on these dark presets, and never the dark wordmark on brand yellow.</p>
     </form>
   </div>
 </div>

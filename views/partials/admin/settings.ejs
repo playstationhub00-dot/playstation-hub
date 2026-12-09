@@ -1,15 +1,46 @@
   <div class="tab-panel" id="tab-settings">
-    <div class="set-shell" id="setShell" data-msg="<%= (typeof msg !== 'undefined' && msg) ? msg : '' %>">
-      <div class="set-tabs" role="tablist" aria-label="Settings sections">
-        <a class="set-tab set-tab-on" role="tab" aria-selected="true" data-set-tab="themes" href="/admin?tab=settings&section=themes#sec-themes">Themes</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="announcements" href="/admin?tab=settings&section=announcements#sec-announcements">Announcements</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="site" href="/admin?tab=settings&section=site#sec-site">Site</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="pricing" href="/admin?tab=settings&section=pricing#sec-promo">Pricing</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="payments" href="/admin?tab=settings&section=payments#sec-payments">Payments</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="alerts" href="/admin?tab=settings&section=alerts#sec-alerts">Alerts</a>
-        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="maintenance" href="/admin?tab=settings&section=maintenance#sec-images">Maintenance</a>
+    <div class="set-shell set-ui" id="setShell" data-settings-ui data-set-title="Settings" data-msg="<%= (typeof msg !== 'undefined' && msg) ? msg : '' %>">
+      <div class="set-tools">
+        <div class="set-search">
+          <span class="set-search-icon" aria-hidden="true">🔎</span>
+          <input type="search" class="set-q" placeholder="Search settings, e.g. GCash, deposit, hours" aria-label="Search settings" autocomplete="off">
+          <button type="button" class="set-q-clear" hidden>Clear</button>
+        </div>
+        <button type="button" class="set-menu-btn" aria-haspopup="dialog">
+          <span class="set-menu-kicker">Settings group</span>
+          <span class="set-menu-cur">Top bar &amp; themes</span>
+          <span class="set-menu-caret">▾</span>
+        </button>
       </div>
-      <p class="set-intro">Each tab saves on its own. Switching tabs with unsaved edits asks you first. Older Settings links still open the right tab.</p>
+      <div class="set-layout">
+      <nav class="set-tabs set-side" role="tablist" aria-label="Settings sections">
+        <h6 class="set-side-label">Settings groups</h6>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="overview" href="/admin?tab=settings&section=overview"><span class="set-tab-ico">🏠</span>Overview</a>
+        <a class="set-tab set-tab-on" role="tab" aria-selected="true" data-set-tab="themes" href="/admin?tab=settings&section=themes#sec-themes"><span class="set-tab-ico">🎨</span>Top bar &amp; themes</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="announcements" href="/admin?tab=settings&section=announcements#sec-announcements"><span class="set-tab-ico">🔔</span>Announcements</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="site" href="/admin?tab=settings&section=site#sec-site"><span class="set-tab-ico">🏪</span>Store basics</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="pricing" href="/admin?tab=settings&section=pricing#sec-promo"><span class="set-tab-ico">💰</span>Prices &amp; deposits</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="payments" href="/admin?tab=settings&section=payments#sec-payments"><span class="set-tab-ico">💳</span>Payments</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="payments" href="/admin?tab=settings&section=payments#sec-reminders"><span class="set-tab-ico">⏰</span>Reminders</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="alerts" href="/admin?tab=settings&section=alerts#sec-alerts"><span class="set-tab-ico">📱</span>Phone alerts</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="site" href="/admin?tab=settings&section=site#sec-password"><span class="set-tab-ico">🛡️</span>Password</a>
+        <a class="set-tab" role="tab" aria-selected="false" data-set-tab="maintenance" href="/admin?tab=settings&section=maintenance#sec-images"><span class="set-tab-ico">🗜️</span>Shrink pictures</a>
+      </nav>
+      <div class="set-main">
+      <p class="set-intro">Each group saves on its own. You have unsaved changes stays at the bottom until you save or discard. Switching tabs with unsaved edits asks you first. Older Settings links still open the right group.</p>
+
+      <div class="set-panel" data-set-panel="overview" hidden>
+        <div class="set-ghead"><span style="font-size:28px;">🏠</span><div><h2>Settings</h2><p>Pick a group on the left, or search for a setting by name. Nothing here changes prices or checkout by itself.</p></div></div>
+        <div class="set-tiles">
+          <a class="set-tile" data-set-tab="themes" href="/admin?tab=settings&section=themes#sec-themes"><b>🎨 Top bar &amp; themes</b><span>The sentence across the top and the seasonal colours.</span></a>
+          <a class="set-tile" data-set-tab="announcements" href="/admin?tab=settings&section=announcements#sec-announcements"><b>🔔 Announcements</b><span>Messages in the top bar, the bell, and the homepage banner.</span></a>
+          <a class="set-tile" data-set-tab="site" href="/admin?tab=settings&section=site#sec-site"><b>🏪 Store basics</b><span>Shop name, logo, opening hours, and contact email.</span></a>
+          <a class="set-tile" data-set-tab="pricing" href="/admin?tab=settings&section=pricing#sec-promo"><b>💰 Prices &amp; deposits</b><span>Rent prices, the deposit, late fees, and discounts.</span></a>
+          <a class="set-tile" data-set-tab="payments" href="/admin?tab=settings&section=payments#sec-payments"><b>💳 Payments</b><span>How customers pay you. A wrong number sends money to the wrong place.</span></a>
+          <a class="set-tile" data-set-tab="alerts" href="/admin?tab=settings&section=alerts#sec-alerts"><b>📱 Phone alerts</b><span>Which alerts reach your phone.</span></a>
+          <a class="set-tile" data-set-tab="maintenance" href="/admin?tab=settings&section=maintenance#sec-images"><b>🗜️ Shrink pictures</b><span>Make older uploads smaller so phones load faster.</span></a>
+        </div>
+      </div>
 
       <div class="set-panel" data-set-panel="themes">
         <%- include('themes') %>
@@ -25,8 +56,8 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(240,165,0,0.15);">⚙️</div>
           <div>
-            <div class="sa-title">Site Settings</div>
-            <div class="sa-desc">Website title, logo, favicon, hours and contact email</div>
+            <div class="sa-title">Name and logo</div>
+            <div class="sa-desc">Your shop name, logo, opening hours, and how customers reach you.</div>
           </div>
         </div>
       </div>
@@ -34,20 +65,23 @@
     <div style="border-color:rgba(240,165,0,0.4);background:linear-gradient(135deg,#1a1500 0%,#1a1a0a 100%);">
       <form method="POST" action="/admin/site-settings" enctype="multipart/form-data">
         <div class="form-grid">
-          <div class="form-group full">
-            <label>Website Title <span style="color:#555;font-size:0.75rem;">(shown in browser tab and nav)</span></label>
+          <div class="form-group full" data-set-field data-set-label="Website name" data-set-alias="website title browser tab">
+            <label>Website name</label>
+            <p class="set-help">The name of your shop. It is also the fallback title when a page has no Google title. <span class="set-where">Browser tab and page header</span></p>
             <input type="text" name="title" value="<%= settings.title %>" placeholder="e.g. PlayStation Hub" required>
           </div>
-          <div class="form-group full">
-            <label>Logo Image <span style="color:#555;font-size:0.75rem;">(PNG, JPG or SVG — blank keeps current)</span></label>
+          <div class="form-group full" data-set-field data-set-label="Logo" data-set-alias="logo image">
+            <label>Logo</label>
+            <p class="set-help">Upload a new logo to replace the old one. Leave it alone to keep what you have. <span class="set-where">Top of every page and the footer</span></p>
             <div style="display:flex;align-items:center;gap:1.25rem;margin-bottom:0.75rem;">
               <%- include('../brand-logo', { logoAlt: 'Current logo', logoStyle: 'height:36px;width:auto;background:#000;border-radius:8px;padding:6px 10px;' }) %>
               <span style="color:#555;font-size:0.8rem;">Current logo</span>
             </div>
             <input type="file" name="logo" accept="image/*,.svg" style="padding:0.5rem;">
           </div>
-          <div class="form-group full">
-            <label>Favicon <span style="color:#555;font-size:0.75rem;">(small icon in browser tab — PNG, ICO or SVG)</span></label>
+          <div class="form-group full" data-set-field data-set-label="Browser tab icon" data-set-alias="favicon">
+            <label>Browser tab icon</label>
+            <p class="set-help">The tiny picture on the browser tab. PNG, ICO or SVG works. <span class="set-where">Browser tab</span></p>
             <div style="display:flex;align-items:center;gap:1.25rem;margin-bottom:0.75rem;">
               <img src="<%= settings.favicon_path %>" alt="Current favicon" style="width:32px;height:32px;background:#000;border-radius:6px;padding:4px;">
               <span style="color:#555;font-size:0.8rem;">Current favicon</span>
@@ -55,18 +89,18 @@
             <input type="file" name="favicon" accept="image/*,.svg,.ico" style="padding:0.5rem;">
           </div>
 
-          <div class="form-group">
-            <label>Business hours</label>
-            <p class="set-hint">Shown in the footer. Leave this blank to keep 8AM–2AM PH time.</p>
-            <input type="text" name="hours" value="<%= (settings.copy && settings.copy.hours) || '' %>" placeholder="8AM–2AM PH time">
+          <div class="form-group" data-set-field data-set-label="Opening hours" data-set-alias="business hours">
+            <label>Opening hours</label>
+            <p class="set-help">Type your hours the way customers should read them. Leave it blank to use 8AM–2AM Philippines time. Also editable in Site content → Site text; both edit the same setting. <span class="set-where">Footer of every page</span></p>
+            <input type="text" name="hours" value="<%= (settings.copy && settings.copy.hours) || '' %>" placeholder="8AM–2AM Philippines time">
           </div>
-          <div class="form-group">
+          <div class="form-group" data-set-field data-set-label="Contact email" data-set-alias="email">
             <label>Contact email</label>
-            <p class="set-hint">Privacy, Terms, Data deletion, and the FAQ. Leave this blank to keep playstationhub00@gmail.com.</p>
+            <p class="set-help">Customers write here about privacy, data deletion and questions. Leave blank to use the default email. Also editable in Site content → Site text; both edit the same setting. <span class="set-where">Privacy, Terms, Data deletion and FAQ pages</span></p>
             <input type="email" name="email" value="<%= (settings.copy && settings.copy.email) || '' %>" placeholder="playstationhub00@gmail.com">
           </div>
           <div class="form-group full">
-            <p class="set-hint">Messenger links use the Facebook page handle under Payments. Homepage text, FAQ answers, and Google titles are on <a href="/admin?tab=content#sec-site-copy">Site content</a>.</p>
+            <p class="set-help">The Facebook page name for Messenger links is under Payments. Homepage text, FAQ answers, and Google titles are on <a href="/admin?tab=content#sec-site-copy">Site content</a>. The “I'm online now” switch stays on Orders, because it saves the moment you flip it.</p>
           </div>
           <%# Hero background and section spacing used to be edited here. Nothing on the site reads them. The saved files stay on the settings document. %>
         </div>
@@ -79,13 +113,14 @@
       </div><!-- /accordion-body -->
     </div><!-- /accordion site-settings -->
 
-    <div class="form-card" style="border-color:rgba(255,50,50,0.2);background:linear-gradient(135deg,#1a0a0a,#1a1a1a);">
-      <h2 style="display:flex;align-items:center;gap:0.5rem;">Change admin password</h2>
+    <div class="form-card set-card-risk" id="sec-password" style="border-color:rgba(255,50,50,0.2);background:linear-gradient(135deg,#1a0a0a,#1a1a1a);">
+      <h2 class="set-card-h">Change admin password <span class="set-risk-chip">Asks you to confirm</span></h2>
+      <p class="set-card-d">Only you use this. A longer password is safer.</p>
       <form method="POST" action="/admin/change-password">
         <div class="form-grid">
-          <div class="form-group"><label>Current password</label><input type="password" name="current_password" placeholder="Current password" required autocomplete="current-password"></div>
-          <div class="form-group"><label>New password</label><input type="password" name="new_password" placeholder="At least 4 characters" required autocomplete="new-password"></div>
-          <div class="form-group"><label>Confirm new password</label><input type="password" name="confirm_password" placeholder="Repeat the new password" required autocomplete="new-password"></div>
+          <div class="form-group" data-set-field data-set-risk="security" data-set-label="Current password"><label>Current password</label><p class="set-help">Type the password you use now. <span class="set-where-you">Only you</span></p><input type="password" name="current_password" placeholder="Current password" required autocomplete="current-password"></div>
+          <div class="form-group" data-set-field data-set-risk="security" data-set-label="New password"><label>New password</label><p class="set-help">At least 4 letters, but longer is safer. <span class="set-where-you">Only you</span></p><input type="password" name="new_password" placeholder="At least 4 letters" required autocomplete="new-password"></div>
+          <div class="form-group" data-set-field data-set-risk="security" data-set-label="Repeat the new password" data-set-alias="confirm new password"><label>Repeat the new password</label><p class="set-help">Type the new password again to be sure. <span class="set-where-you">Only you</span></p><input type="password" name="confirm_password" placeholder="Repeat the new password" required autocomplete="new-password"></div>
         </div>
         <div class="form-actions" style="margin-top:0.75rem;">
           <button type="submit" class="btn" style="background:#c0392b;color:#fff;font-weight:700;padding:0.75rem 1.75rem;border-radius:50px;border:none;cursor:pointer;">Change password</button>
@@ -96,7 +131,7 @@
       </div><!-- /set-panel site -->
 
       <div class="set-panel" data-set-panel="pricing" hidden>
-      <p class="set-panel-note">Promo and pricing apply to every rental. A game discount replaces that promo on the games you fill in.</p>
+      <p class="set-panel-note">Prices, the deposit, late fees, and everyday discounts. Money lives here, so every change asks you to confirm. A game’s own percent replaces the shop-wide one.</p>
       <div class="set-jumps">
         <a href="#sec-promo">Promo and pricing</a>
         <a href="#sec-game-discounts">Game discounts</a>
@@ -112,8 +147,8 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(34,197,94,0.15);">🎉</div>
           <div>
-            <div class="sa-title">Promo & Pricing Rules</div>
-            <div class="sa-desc">Discount %, rental duration rules & security deposit</div>
+            <div class="sa-title">Deposit, late fee, and discounts <span class="set-risk-chip">Asks you to confirm</span></div>
+            <div class="sa-desc">What each rental costs extra, and the percent off weekly and monthly rentals.</div>
           </div>
         </div>
       </div>
@@ -122,46 +157,50 @@
       <form method="POST" action="/admin/promo">
         <div class="form-grid">
           <!-- RENT PROMO -->
-          <div class="form-group full" style="margin-bottom:0;">
-            <label class="set-kicker">Rent promo</label>
-          </div>
-          <div class="form-group full">
-            <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-              <input type="checkbox" name="enabled" <%= adminPromo.enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#22c55e;">
-              <span>Enable Rent Promo Discount</span>
+          <div class="form-group full" data-set-field data-set-risk="price" data-set-label="Rent discount" data-set-alias="rent promo enabled">
+            <label class="set-sw">
+              <input type="checkbox" name="enabled" <%= adminPromo.enabled ? 'checked' : '' %>>
+              <span class="set-sw-track"><i></i></span>
+              <span class="set-sw-txt"><%= adminPromo.enabled ? 'On' : 'Off' %></span>
+              <span>Rent discount</span>
             </label>
+            <p class="set-help">On: the weekly and monthly % below are taken off every game. <span class="set-where">Game pages, Browse and the homepage bar</span></p>
           </div>
-          <div class="form-group full" style="margin-bottom:0;">
-            <label style="color:#888;font-size:0.78rem;">Discount % per duration <span style="color:#555;">(0 = no discount for that duration — set either or both of Weekly/Monthly)</span></label>
-          </div>
-          <div class="form-group">
-            <label>Weekly Discount %</label>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Weekly discount (%)" data-set-alias="weekly discount">
+            <label>Weekly discount (%)</label>
+            <p class="set-help">Percent off a 7-day rental. 0 means no discount for weekly. <span class="set-where">Game pages and Browse</span></p>
             <input type="number" name="discount_7" value="<%= adminDiscounts[7] || 0 %>" min="0" max="100" placeholder="0">
           </div>
-          <div class="form-group">
-            <label>Monthly Discount %</label>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Monthly discount (%)" data-set-alias="monthly discount">
+            <label>Monthly discount (%)</label>
+            <p class="set-help">Percent off a 30-day rental. 0 means no discount for monthly. <span class="set-where">Game pages, Browse and the homepage bar</span></p>
             <input type="number" name="discount_30" value="<%= adminDiscounts[30] || 0 %>" min="0" max="100" placeholder="10">
           </div>
-          <div class="form-group">
-            <label>Trophy Account Security Deposit (₱) <span style="color:#555;font-size:0.75rem;">(refundable, added to Trophy and PS4 Primary rentals)</span></label>
+          <div class="form-group" data-set-field data-set-risk="deposit" data-set-label="Refundable deposit (₱)" data-set-alias="trophy account security deposit">
+            <label>Refundable deposit (₱)</label>
+            <p class="set-help">Added to Trophy and PS4 Primary rentals. Customers get it back when they return the account on time. <span class="set-where">Game pages, basket, checkout and FAQ</span></p>
             <input type="number" name="deposit" value="<%= adminPromo.deposit %>" min="0" placeholder="100">
           </div>
-          <div class="form-group">
-            <label>Late Return Fee (₱ per day) <span style="color:#555;font-size:0.75rem;">(deducted from the deposit in the overdue notice — 0 turns it off)</span></label>
+          <div class="form-group" data-set-field data-set-risk="late" data-set-label="Late fee per day (₱)" data-set-alias="late return fee">
+            <label>Late fee per day (₱)</label>
+            <p class="set-help">Taken from the deposit for each day a customer is late. Type 0 to turn late fees off. <span class="set-where">Basket, checkout and overdue messages</span></p>
             <input type="number" name="late_fee_per_day" value="<%= adminPromo.late_fee_per_day != null ? adminPromo.late_fee_per_day : 20 %>" min="0" placeholder="20">
           </div>
-          <!-- BUY PROMO -->
           <div class="form-group full" style="margin-top:0.5rem;padding-top:1rem;border-top:1px solid #1a1a1a;margin-bottom:0;">
-            <label class="set-kicker">Buy promo</label>
+            <label class="set-kicker">Permanent access (Buy)</label>
           </div>
-          <div class="form-group full">
-            <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-              <input type="checkbox" name="buy_promo_enabled" <%= adminPromo.buy_promo_enabled ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#a855f7;">
-              <span>Enable Buy Promo Discount</span>
+          <div class="form-group full" data-set-field data-set-risk="price" data-set-label="Permanent access discount" data-set-alias="buy promo">
+            <label class="set-sw">
+              <input type="checkbox" name="buy_promo_enabled" <%= adminPromo.buy_promo_enabled ? 'checked' : '' %>>
+              <span class="set-sw-track"><i></i></span>
+              <span class="set-sw-txt"><%= adminPromo.buy_promo_enabled ? 'On' : 'Off' %></span>
+              <span>Permanent access discount</span>
             </label>
+            <p class="set-help">On: the % below is taken off permanent prices. <span class="set-where">Buy page and game pages (Buy mode)</span></p>
           </div>
-          <div class="form-group">
-            <label>Buy Discount % <span style="color:#555;font-size:0.75rem;">(applied to permanent access price)</span></label>
+          <div class="form-group" data-set-field data-set-risk="price" data-set-label="Discount (%)" data-set-alias="buy discount">
+            <label>Discount (%)</label>
+            <p class="set-help">Percent off the permanent price of every game. <span class="set-where">Buy page and game pages (Buy mode)</span></p>
             <input type="number" name="buy_promo_pct" value="<%= adminPromo.buy_promo_pct || 0 %>" min="0" max="100" placeholder="0">
           </div>
         </div>
@@ -184,8 +223,8 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(34,197,94,0.15);">🏷️</div>
           <div>
-            <div class="sa-title">Game discounts</div>
-            <div class="sa-desc">Give some games their own Weekly or Monthly %</div>
+            <div class="sa-title">Games with their own discount <span class="set-risk-chip">Asks you to confirm</span></div>
+            <div class="sa-desc">Percent off 7 days or 30 days for one game. Blank follows the site.</div>
           </div>
         </div>
       </div>
@@ -204,8 +243,8 @@
             <% gdtRows.forEach(r => { %>
               <tr data-title="<%= r.title.toLowerCase() %>" data-own="<%= r.own ? '1' : '0' %>">
                 <td><%= r.title %></td>
-                <td><input type="number" name="d7_<%= r.id %>" value="<%= r.d7 %>" min="0" max="100" placeholder="—" class="gdt-in" aria-label="<%= r.title %> weekly %"></td>
-                <td><input type="number" name="d30_<%= r.id %>" value="<%= r.d30 %>" min="0" max="100" placeholder="—" class="gdt-in gdt-in30" data-base="<%= r.base30 %>" data-site="<%= gdtSite(30) %>" aria-label="<%= r.title %> monthly %"></td>
+                <td data-set-field data-set-risk="price" data-set-label="<%= r.title %>: weekly (%)" data-set-alias="d7 weekly percent"><input type="number" name="d7_<%= r.id %>" value="<%= r.d7 %>" min="0" max="100" placeholder="—" class="gdt-in" aria-label="<%= r.title %> weekly %"></td>
+                <td data-set-field data-set-risk="price" data-set-label="<%= r.title %>: monthly (%)" data-set-alias="d30 monthly percent"><input type="number" name="d30_<%= r.id %>" value="<%= r.d30 %>" min="0" max="100" placeholder="—" class="gdt-in gdt-in30" data-base="<%= r.base30 %>" data-site="<%= gdtSite(30) %>" aria-label="<%= r.title %> monthly %"></td>
                 <td class="gdt-pay"></td>
               </tr>
             <% }) %>
@@ -271,21 +310,22 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(168,85,247,0.15);">💳</div>
           <div>
-            <div class="sa-title">Payment Methods</div>
-            <div class="sa-desc">GCash, Maya, QR Ph, PayPal and bank transfer. Numbers stay hidden until you reveal them.</div>
+            <div class="sa-title">How customers pay <span class="set-risk-chip">Asks you to confirm</span></div>
+            <div class="sa-desc">Choose how customers can pay you. A wrong number sends their money to the wrong place.</div>
           </div>
         </div>
       </div>
       <div class="adm-card-body">
         <div style="padding:1.25rem;">
         <form method="POST" action="/admin/payment-methods" enctype="multipart/form-data">
-          <label class="pm-field">
-            <span>Facebook page handle (the part after m.me/)</span>
+          <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="Facebook page name (for Messenger links)" data-set-alias="facebook page handle messenger">
+            <span>Facebook page name (for Messenger links)</span>
             <input type="text" name="fb_page_username" value="<%= settings.fb_page_username || '' %>" placeholder="PlaystationHub00">
           </label>
+          <p class="set-help">The part after facebook.com/ . Every “Message us” button on the site opens this page. Also editable in Site content → Site text; both edit the same setting. <span class="set-where">Every Messenger button, and the order page</span></p>
           <p class="pm-note">
             Order links to Messenger are built as <code>m.me/&lt;handle&gt;?ref=PH-1234</code>.
-            If the handle is wrong the link still opens Messenger, but we never learn
+            If the name is wrong the link still opens Messenger, but we never learn
             which customer the order belongs to.
           </p>
           <p class="pm-note">Account numbers are hidden. Reveal shows one for 30 seconds and writes a log of who looked. Edit the number after revealing it, then save. Leaving it hidden keeps the saved number.</p>
@@ -294,24 +334,29 @@
           <div class="pm-card">
             <div class="pm-card-head">
               <strong><%= m.label %></strong>
-              <label class="pm-toggle">
+              <label class="pm-toggle set-sw" data-set-field data-set-risk="payments" data-set-label="Show <%= m.label %> at checkout" data-set-alias="enabled_<%= m.key %> show to customers">
                 <input type="checkbox" name="enabled_<%= m.key %>" <%= m.enabled ? 'checked' : '' %>>
-                <span>Show to customers</span>
+                <span class="set-sw-track"><i></i></span>
+                <span class="set-sw-txt"><%= m.enabled ? 'On' : 'Off' %></span>
+                <span>Show <%= m.label %> at checkout</span>
               </label>
             </div>
-            <label class="pm-field">
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="<%= m.label %> account name" data-set-alias="account name">
               <span>Account name</span>
+              <p class="set-help">The name customers should see on the payment screen so they know they are paying the right person. <span class="set-where">Payment step in checkout</span></p>
               <input type="text" name="name_<%= m.key %>" value="<%= m.account_name %>">
             </label>
             <% if (m.key === 'qrph') { %>
-            <label class="pm-field">
+            <label class="pm-field" data-set-field data-set-label="Instructions">
               <span>Instructions</span>
+              <p class="set-help">A short how-to under the QR code (up to 400 letters). <span class="set-where">Payment step in checkout</span></p>
               <textarea name="instructions_qrph" maxlength="400" rows="3" placeholder="Scan with GCash, Maya, or any bank app."><%= m.instructions || '' %></textarea>
             </label>
             <p class="pm-note">Customers see this under the QR at checkout. Leave the QR empty and the site uses the server QR Ph settings instead.</p>
             <% } else { %>
-            <label class="pm-field">
-              <span><%= m.key === 'paypal' ? 'PayPal.Me username or business email' : 'Account number' %></span>
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="<%= m.key === 'paypal' ? 'PayPal link or email' : (m.key === 'gcash' ? 'GCash number' : (m.key === 'maya' ? 'Maya number' : 'Bank account number')) %>" data-set-alias="account number">
+              <span><%= m.key === 'paypal' ? 'PayPal link or email' : (m.key === 'gcash' ? 'GCash number' : (m.key === 'maya' ? 'Maya number' : 'Bank account number')) %></span>
+              <p class="set-help"><%= m.key === 'paypal' ? 'Where overseas customers send money. Hidden until you tap Reveal.' : 'The number customers send money to. It is hidden until you tap Reveal.' %> <span class="set-where">Payment step and the receipt</span></p>
               <% if (maskPaymentKey(m.key) && m.account_number) { %>
                 <span class="mask-field">
                   <span class="mask-value"><%= maskPaymentNumber(m.account_number) %></span>
@@ -334,8 +379,9 @@
             </p>
             <% } %>
             <% if (m.key !== 'paypal') { %>
-            <label class="pm-field">
-              <span>QR image</span>
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="<%= m.label %> QR code picture" data-set-alias="qr image">
+              <span>QR code picture</span>
+              <p class="set-help">Upload the QR customers scan to pay. Replace it whenever your account changes. <span class="set-where">Payment step in checkout</span></p>
               <input type="file" name="qr_<%= m.key %>" accept="image/*">
             </label>
             <% } %>
@@ -355,16 +401,19 @@
               PayPal orders only. These are starting estimates — check what your first
               real payment actually nets and correct them here.
             </p>
-            <label class="pm-field">
-              <span>PayPal percentage fee (%)</span>
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="PayPal fee (%)" data-set-alias="paypal percentage fee">
+              <span>PayPal fee (%)</span>
+              <p class="set-help">The percent PayPal takes from each payment. We add it to the customer total. <span class="set-where">Checkout total for PayPal customers</span></p>
               <input type="number" step="0.01" min="0" name="paypal_fee_percent" value="<%= settings.paypal_fee_percent %>">
             </label>
-            <label class="pm-field">
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="PayPal fixed fee (₱)">
               <span>PayPal fixed fee (₱)</span>
+              <p class="set-help">A flat peso amount PayPal also takes on every payment. <span class="set-where">Checkout total for PayPal customers</span></p>
               <input type="number" step="1" min="0" name="paypal_fee_fixed" value="<%= settings.paypal_fee_fixed %>">
             </label>
-            <label class="pm-field">
-              <span>Bank payout buffer ($)</span>
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="Cost to cash out (US$)" data-set-alias="bank payout buffer paypal payout">
+              <span>Cost to cash out (US$)</span>
+              <p class="set-help">What it costs you to move money out of PayPal. It is added to the total. <span class="set-where">Checkout total for PayPal customers</span></p>
               <input type="number" step="0.01" min="0" name="paypal_payout_usd" value="<%= settings.paypal_payout_usd %>">
             </label>
             <p class="pm-note">
@@ -372,8 +421,9 @@
               recovering it on every order over-collects once you batch several into one
               transfer. Set it to 0 when that starts happening.
             </p>
-            <label class="pm-field">
-              <span>Fallback exchange rate (₱ per $1)</span>
+            <label class="pm-field" data-set-field data-set-risk="payments" data-set-label="Backup dollar rate (₱ per $1)" data-set-alias="fallback exchange rate">
+              <span>Backup dollar rate (₱ per $1)</span>
+              <p class="set-help">Used only when the live dollar rate cannot be loaded. Pick a number between 30 and 120. <span class="set-where">Checkout total for PayPal customers</span></p>
               <input type="number" step="0.01" min="30" max="120" name="fx_manual_rate" value="<%= settings.fx_manual_rate %>">
             </label>
             <p class="pm-note">
@@ -395,7 +445,7 @@
       <div class="adm-card-head" style="border-left:3px solid #f59e0b;">
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(245,158,11,0.15);">⏰</div>
-          <div><div class="sa-title">Payment reminders</div><div class="sa-desc">Nudge an unpaid web order, then a last call. Auto-cancel stays off until you turn it on.</div></div>
+          <div><div class="sa-title">Unpaid orders</div><div class="sa-desc">What happens to unpaid orders, and how long you hold them.</div></div>
         </div>
       </div>
       <div class="adm-card-body" style="padding:1.15rem;">
@@ -409,34 +459,35 @@
           const prCleanDays = Number(pr.cleanup_days) || 30;
         %>
         <form method="POST" action="/admin/settings/payment-reminders">
-          <label class="oq-alert-row">
+          <label class="oq-alert-row" data-set-field data-set-label="Send payment reminders" data-set-alias="send reminders">
             <input type="checkbox" name="enabled" <%= prOn ? 'checked' : '' %>>
             <span>
-              <span class="oq-alert-name">Send reminders</span>
-              <span class="oq-alert-note">About 30 minutes after they start waiting, then again at 24 hours. One of each.</span>
+              <span class="oq-alert-name">Send payment reminders</span>
+              <span class="oq-alert-note set-help">On: a gentle nudge goes out about 30 minutes after they start waiting, and a last call at 24 hours. <span class="set-where">Customer chat on Messenger</span></span>
             </span>
           </label>
-          <label class="pm-field" style="margin-top:0.8rem;">
-            <span>Hold length (hours)</span>
+          <label class="pm-field" style="margin-top:0.8rem;" data-set-field data-set-label="How long to hold an unpaid order (hours)" data-set-alias="hold length">
+            <span>How long to hold an unpaid order (hours)</span>
             <input type="number" name="hold_hours" min="0" max="168" step="1" value="<%= prHours %>">
           </label>
-          <p style="color:#888;font-size:0.8rem;line-height:1.55;margin:0.2rem 0 0.8rem;">The customer's page counts this down. It does not take the game off the catalog — a slot is locked when you sign them in. 0 hides the timer.</p>
-          <label class="oq-alert-row">
+          <p class="set-help">The customer page counts this down. It does not hide the game; the slot is only locked once you sign them in. 0 hides the countdown. <span class="set-where">Order status page</span></p>
+          <label class="oq-alert-row" data-set-field data-set-risk="orders" data-set-label="Cancel the order automatically when time runs out" data-set-alias="auto-cancel">
             <input type="checkbox" name="auto_cancel" <%= prCancel ? 'checked' : '' %>>
             <span>
-              <span class="oq-alert-name">Auto-cancel when the hold ends</span>
-              <span class="oq-alert-note">Off unless you tick this. The order is cancelled only after both reminders have gone out.</span>
+              <span class="oq-alert-name">Cancel the order automatically when time runs out</span>
+              <span class="oq-alert-note set-help">Off by default. When On, unpaid orders are cancelled for you after the hold time. <span class="set-where">Order status page</span></span>
             </span>
           </label>
-          <label class="oq-alert-row">
+          <label class="oq-alert-row" data-set-field data-set-label="Clean up old unpaid orders" data-set-alias="cleanup old entries">
             <input type="checkbox" name="cleanup_enabled" <%= prClean ? 'checked' : '' %>>
             <span>
-              <span class="oq-alert-name">Clean up old entries</span>
-              <span class="oq-alert-note">Cancels unpaid orders and free waiting-list entries with no activity for this many days. Priority (paid) entries and unpaid Quick Adds are never touched. The records stay in All orders.</span>
+              <span class="oq-alert-name">Clean up old unpaid orders</span>
+              <span class="oq-alert-note set-help">On: very old unpaid orders are cleared from your “By game” board so it stays tidy. Priority (paid) entries and unpaid Quick Adds are never touched. <span class="set-where-you">Only you</span></span>
             </span>
           </label>
-          <label class="pm-field" style="margin-top:0.5rem;">
-            <span>Clean up after (days)</span>
+          <label class="pm-field" style="margin-top:0.5rem;" data-set-field data-set-label="Clean up after how many days" data-set-alias="cleanup days">
+            <span>Clean up after how many days</span>
+            <p class="set-help">Unpaid orders older than this are cleared. Pick 7 to 365. <span class="set-where-you">Only you</span></p>
             <input type="number" name="cleanup_days" min="7" max="365" step="1" value="<%= prCleanDays %>">
           </label>
           <button type="submit" class="oq-alert-btn" style="margin-top:0.5rem;">Save reminder settings</button>
@@ -452,13 +503,13 @@
       <div class="adm-card-head" style="border-left:3px solid #38bdf8;">
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(56,189,248,0.15);">🔔</div>
-          <div><div class="sa-title">Phone Alerts</div><div class="sa-desc">Which Telegram alerts reach you, and a button to prove they arrive</div></div>
+          <div><div class="sa-title">Phone alerts</div><div class="sa-desc">Which alerts reach your phone. A switch you have never touched stays On.</div></div>
         </div>
       </div>
       <div class="adm-card-body" style="padding:1.15rem;">
 <div class="oq-alert-test">
-  <button type="button" id="oqTestAlert" class="oq-alert-btn">🔔 Send test alert</button>
-  <span class="oq-alert-msg" id="oqTestAlertMsg">Checks that alerts reach your Telegram.</span>
+  <button type="button" id="oqTestAlert" class="oq-alert-btn" data-set-field data-set-label="Send a test alert">Send a test alert</button>
+  <span class="oq-alert-msg" id="oqTestAlertMsg">Press to send one alert right now. If it arrives on your phone, alerts work.</span>
 </div>
 
 <%
@@ -467,13 +518,13 @@
   // presentation choice. Falling back to the raw key means a kind added to
   // ALERT_KINDS still renders a working toggle before anyone writes copy for it.
   const ALERT_LABELS = {
-    signin:        { name: 'Sign-in waiting',   note: 'The one that blocks — you have 10 minutes' },
-    order_created: { name: 'New order started', note: 'Noisiest: about half never pay' },
-    order_review:  { name: 'Payment to approve', note: 'Blocks the order until you act' },
-    order_paid:    { name: 'Paid online',       note: 'Money landed; already advanced itself' },
-    request:       { name: 'Game request',      note: 'New titles only, never repeat votes' },
-    support_handoff: { name: 'Support handoff', note: 'A chat the bot paused for you' },
-    payment_reminder: { name: 'Unpaid reminder', note: 'When we could not message the customer ourselves' }
+    signin:        { name: 'Sign-in waiting',   note: 'A customer is waiting for you to sign them in. This one is time-sensitive: you have 10 minutes.' },
+    order_created: { name: 'New order started', note: 'Someone began an order. This is the noisiest one: about half never pay.' },
+    order_review:  { name: 'Payment to approve', note: 'A payment screenshot needs you to approve it before the order can move on.' },
+    order_paid:    { name: 'Paid online',       note: 'Money landed and the order moved on by itself. Good to know, nothing to do.' },
+    request:       { name: 'Game request',      note: 'A customer asked for a new title. Repeat votes do not ping you.' },
+    support_handoff: { name: 'Support chat needs you', note: 'The auto-reply paused a chat and wants a human.' },
+    payment_reminder: { name: 'Unpaid reminder could not be sent', note: 'We could not message the customer ourselves, so you may want to.' }
   };
   const alertsOn = (settings && settings.alerts) || {};
 %>
@@ -505,8 +556,8 @@
         <div class="sa-left">
           <div class="sa-icon" style="background:rgba(34,197,94,0.15);">🗜️</div>
           <div>
-            <div class="sa-title">Image Optimization</div>
-            <div class="sa-desc">Shrink existing uploads for faster mobile loading</div>
+            <div class="sa-title">Make old pictures smaller</div>
+            <div class="sa-desc">Shrink older uploads so pages load faster on phones.</div>
           </div>
         </div>
       </div>
@@ -515,7 +566,7 @@
       <p style="color:#888;font-size:0.85rem;margin:0 0 1.25rem;line-height:1.6;">
         New uploads are already resized to WebP (max 900px). Catalog cards request a 480px copy on a normal screen and a 720px copy on a retina screen — generated the first time someone views one and kept on the volume. The cards themselves are a little smaller than before so that 720px file stays sharp. Game pages still use the full image. This button only converts older PNG/JPG uploads that predate that; WebP files are skipped, and it is safe to run more than once. To build the smaller copies before traffic hits them, run <code>scripts/warm-image-variants.js</code> against a copy of the volume (see the script header). Do not point it at the live disk unless you mean to.
       </p>
-      <button type="button" class="btn btn-primary" style="background:#22c55e;" onclick="runImageBackfill(this)">Optimize all images now</button>
+      <button type="button" class="btn btn-primary" style="background:#22c55e;" data-set-field data-set-label="Shrink all old pictures now" data-set-alias="optimize all images" onclick="runImageBackfill(this)">Shrink all old pictures now</button>
       <div id="backfillResult" style="margin-top:1rem;font-size:0.85rem;"></div>
     </div>
       </div><!-- /accordion-body -->
@@ -535,7 +586,7 @@
           resultEl.innerHTML = `<span style="color:#22c55e;">✅ Done — ${stats.processed} image${stats.processed!==1?'s':''} shrunk, ${stats.skipped} already optimized${stats.errors ? `, <span style="color:#ef4444;">${stats.errors} failed</span>` : ''}.</span>`;
         })
         .catch(() => { resultEl.innerHTML = '<span style="color:#ef4444;">❌ Something went wrong — try again.</span>'; })
-        .finally(() => { btn.disabled = false; btn.textContent = 'Optimize all images now'; });
+        .finally(() => { btn.disabled = false; btn.textContent = 'Shrink all old pictures now'; });
       }
       if (!copy || typeof ask !== 'function') return;
       ask(copy).then(function (yes) { if (yes) start(); });
@@ -580,12 +631,7 @@
     </script>
       </div><!-- /set-panel maintenance -->
 
-      <div class="set-dirty" id="setDirty" hidden>
-        <p id="setDirtyText"></p>
-        <div class="set-dirty-actions">
-          <button type="button" class="adm-btn adm-btn-ghost" id="setDirtyDiscard">Discard</button>
-          <button type="button" class="adm-btn" id="setDirtySave">Save</button>
-        </div>
-      </div>
+      </div><!-- /set-main -->
+      </div><!-- /set-layout -->
     </div><!-- /set-shell -->
   </div><!-- /tab-settings -->

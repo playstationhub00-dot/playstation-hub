@@ -231,20 +231,22 @@
             <label class="qa-sub">PS Plus expiry<input class="qa-in" type="date" name="psplus_expires"></label>
             <p class="qa-hint">When this account's PS Plus runs out. Leave it blank until you know the date. Saving a change asks you to confirm.</p>
             <label class="qa-sub">Internal note<input class="qa-in" type="text" name="note" placeholder="reminders, misc info…"></label>
-            <label class="qa-sub">Trophy permanent price (₱)<input class="qa-in" type="number" name="price_permanent_tr" min="0"></label>
-            <label class="qa-sub">Non-Trophy permanent price (₱)<input class="qa-in" type="number" name="price_permanent_nt" min="0"></label>
+            <label class="qa-sub" data-set-field data-set-risk="price" data-set-label="Permanent seat price: Trophy (₱)">Permanent seat price: Trophy (₱)<p class="set-help">Price of a permanent Trophy seat on this account (bundle accounts). <span class="set-where">Buy page</span></p><input class="qa-in" type="number" name="price_permanent_tr" min="0"></label>
+            <label class="qa-sub" data-set-field data-set-risk="price" data-set-label="Permanent seat price: Non-Trophy (₱)">Permanent seat price: Non-Trophy (₱)<p class="set-help">Price of a permanent Non-Trophy seat on this account (bundle accounts). <span class="set-where">Buy page</span></p><input class="qa-in" type="number" name="price_permanent_nt" min="0"></label>
           </div>
 
-          <div class="qa-l">Slots on this account</div>
+          <div class="qa-l">Which seat types exist</div>
+          <p class="set-help">Tick the seat types this account offers. Changing these asks you to confirm when you save. <span class="set-where">Game page</span></p>
           <div class="acc-toggles">
-            <label><input type="checkbox" name="enable_trophy"> 🏆 Trophy</label>
-            <label><input type="checkbox" name="enable_non_trophy"> 🎮 Non-Trophy</label>
-            <label><input type="checkbox" name="enable_ps4_primary"> 🕹️ PS4 Primary</label>
+            <label data-set-risk="seats"><input type="checkbox" name="enable_trophy" data-set-risk="seats"> Trophy</label>
+            <label data-set-risk="seats"><input type="checkbox" name="enable_non_trophy" data-set-risk="seats"> Non-Trophy</label>
+            <label data-set-risk="seats"><input type="checkbox" name="enable_ps4_primary" data-set-risk="seats"> PS4 Primary</label>
           </div>
 
           <div class="qa-l">Buy page</div>
           <div class="acc-toggles">
-            <label><input type="checkbox" name="for_sale"> 🛒 List on the public Buy page</label>
+            <label data-set-risk="price"><input type="checkbox" name="for_sale" data-set-risk="price"> Sell this account on the Buy page</label>
+            <p class="set-help">On: customers can buy this account forever. <span class="set-where">Buy page</span></p>
           </div>
           <label class="qa-sub acc-public-name">Public bundle name (blank hides it from the Buy page)<input class="qa-in" type="text" name="public_name" placeholder="e.g. Sports Pack"></label>
         </div>

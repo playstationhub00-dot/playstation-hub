@@ -14,8 +14,8 @@
     <div class="sa-left">
       <div class="sa-icon" style="background:rgba(240,165,0,0.15);">🎁</div>
       <div>
-        <div class="sa-title">Loyalty offers</div>
-        <div class="sa-desc">Each offer can be on or off. Changing a number here changes who qualifies. Marking a reward redeemed records who used it; it does not change the rental price.</div>
+        <div class="sa-title">Loyalty rewards <span class="set-risk-chip">Asks you to confirm</span></div>
+        <div class="sa-desc">Free rentals and comeback discounts that keep customers renting. Changing a number changes who qualifies.</div>
       </div>
     </div>
   </div>
@@ -23,38 +23,51 @@
     <form method="POST" action="/admin/loyalty/settings">
       <input type="hidden" name="return_tab" value="<%= lyReturn %>">
       <div class="form-grid">
-        <div class="form-group full">
-          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-            <input type="checkbox" name="punch_enabled" <%= lyPunch ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#f0a500;">
-            <span>Punch card — every Nth paid rental earns a free rental</span>
+        <div class="form-group full" data-set-field data-set-risk="discount" data-set-label="Free-rental reward" data-set-alias="punch card">
+          <label class="set-sw">
+            <input type="checkbox" name="punch_enabled" <%= lyPunch ? 'checked' : '' %>>
+            <span class="set-sw-track"><i></i></span>
+            <span class="set-sw-txt"><%= lyPunch ? 'On' : 'Off' %></span>
+            <span>Free-rental reward</span>
           </label>
+          <p class="set-help">On: customers earn a free rental after enough paid ones. <span class="set-where">Top bar, bell, basket, checkout</span></p>
         </div>
-        <div class="form-group">
-          <label>Paid rentals per reward</label>
+        <div class="form-group" data-set-field data-set-risk="discount" data-set-label="Paid rentals for one reward">
+          <label>Paid rentals for one reward</label>
+          <p class="set-help">How many paid rentals earn one free rental. <span class="set-where">Basket and order status</span></p>
           <input type="number" name="punch_every" min="1" max="100" value="<%= lyEvery %>">
         </div>
-        <div class="form-group">
+        <div class="form-group" data-set-field data-set-risk="discount" data-set-label="Free rental length (days)">
           <label>Free rental length (days)</label>
+          <p class="set-help">How many days the free rental lasts. <span class="set-where">Basket and order status</span></p>
           <input type="number" name="reward_days" min="1" max="365" value="<%= lyDays %>">
         </div>
-        <div class="form-group full">
-          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-            <input type="checkbox" name="trophy_double" <%= lyTrophy ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#f0a500;">
-            <span>Trophy rentals count as two punches</span>
+        <div class="form-group full" data-set-field data-set-risk="discount" data-set-label="Trophy rentals count double" data-set-alias="trophy double">
+          <label class="set-sw">
+            <input type="checkbox" name="trophy_double" <%= lyTrophy ? 'checked' : '' %>>
+            <span class="set-sw-track"><i></i></span>
+            <span class="set-sw-txt"><%= lyTrophy ? 'On' : 'Off' %></span>
+            <span>Trophy rentals count double</span>
           </label>
+          <p class="set-help">On: each Trophy rental counts as two toward the reward. <span class="set-where">Basket and order status</span></p>
         </div>
-        <div class="form-group full">
-          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;">
-            <input type="checkbox" name="rebook_enabled" <%= lyRebook ? 'checked' : '' %> style="width:18px;height:18px;accent-color:#22c55e;">
-            <span>Rebook discount — off when a new rental starts within N days of the last one ending</span>
+        <div class="form-group full" data-set-field data-set-risk="discount" data-set-label="Comeback discount" data-set-alias="rebook discount">
+          <label class="set-sw">
+            <input type="checkbox" name="rebook_enabled" <%= lyRebook ? 'checked' : '' %>>
+            <span class="set-sw-track"><i></i></span>
+            <span class="set-sw-txt"><%= lyRebook ? 'On' : 'Off' %></span>
+            <span>Comeback discount</span>
           </label>
+          <p class="set-help">On: customers who rent again soon get money off. <span class="set-where">Basket and checkout</span></p>
         </div>
-        <div class="form-group">
+        <div class="form-group" data-set-field data-set-risk="discount" data-set-label="Discount (₱)" data-set-alias="rebook amount">
           <label>Discount (₱)</label>
+          <p class="set-help">How many pesos off the next rental. <span class="set-where">Basket and checkout</span></p>
           <input type="number" name="rebook_amount" min="0" max="100000" value="<%= lyAmount %>">
         </div>
-        <div class="form-group">
-          <label>Within (days)</label>
+        <div class="form-group" data-set-field data-set-risk="discount" data-set-label="Valid for how many days after returning" data-set-alias="within days">
+          <label>Valid for how many days after returning</label>
+          <p class="set-help">The customer must rent again within this many days to get the discount. <span class="set-where">Basket and checkout</span></p>
           <input type="number" name="rebook_within_days" min="0" max="365" value="<%= lyWithin %>">
         </div>
       </div>

@@ -29,7 +29,7 @@
     <form method="POST" action="/admin/online" class="oq-ind-online">
       <label class="oq-pill<%= stOnline ? ' oq-pill-on' : '' %>" title="I'm online now — show a live banner to customers waiting to send a QR">
         <input type="checkbox" name="online" onchange="this.form.submit()"<%= stOnline ? ' checked' : '' %>>
-        <span class="oq-pill-dot"></span>Online
+        <span class="oq-pill-dot"></span><%= stOnline ? 'On' : 'Off' %> · I'm online now
       </label>
     </form>
     <% if (pmMode !== 'none') { %>

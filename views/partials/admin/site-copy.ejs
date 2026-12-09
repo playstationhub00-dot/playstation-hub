@@ -18,29 +18,29 @@
   const scFaqItems = faqPages.faqItems(scFaqOpts).concat(faqPages.homeItems({ deposit: scDeposit, lateFee: scLate }));
   const scSeoBare = Object.assign({}, scSettings, { copy: Object.assign({}, scCopy, { seo: {} }) });
   const homeFields = [
-    ['tagline', 'Tagline', 2],
-    ['new_intro', 'New releases intro', 2],
-    ['popular_intro', 'Popular games intro', 1],
-    ['soon_intro', 'Coming soon intro', 2],
-    ['how_heading', 'How renting works heading', 1],
-    ['how_lede', 'How renting works intro', 2],
-    ['how_1_title', 'Step 1 title', 1],
-    ['how_1_body', 'Step 1 text', 2],
-    ['how_2_title', 'Step 2 title', 1],
-    ['how_2_body', 'Step 2 text', 2],
-    ['how_3_title', 'Step 3 title', 1],
-    ['how_3_body', 'Step 3 text', 2],
-    ['accounts_heading', 'Account types heading', 1],
-    ['accounts_lede', 'Account types intro', 2],
-    ['nt_lines', 'Non-Trophy card (one line per point)', 4],
-    ['nt_fine', 'Non-Trophy note', 1],
-    ['tr_lines', 'Trophy card (one line per point). {deposit} and {late} stay the live amounts', 4],
-    ['tr_fine', 'Trophy note', 1],
-    ['ps4_lines', 'PS4 Primary card (one line per point)', 4],
-    ['ps4_fine', 'PS4 Primary note', 1],
-    ['reviews_heading', 'Reviews heading', 1],
-    ['reviews_lede', 'Reviews intro', 2],
-    ['reviews_link', 'Facebook reviews link text', 1]
+    ['tagline', 'Main tagline', 2, 'The big sentence at the top of the homepage.', 'Homepage'],
+    ['new_intro', 'New releases intro', 2, 'A line above the new games row.', 'Homepage'],
+    ['popular_intro', 'Popular games intro', 1, 'A line above the popular games row.', 'Homepage'],
+    ['soon_intro', 'Coming soon intro', 2, 'A line above the coming soon row.', 'Homepage'],
+    ['how_heading', 'Section heading', 1, 'The heading of the three steps.', 'Homepage'],
+    ['how_lede', 'Section intro', 2, 'One sentence under the heading.', 'Homepage'],
+    ['how_1_title', 'Step 1 title', 1, 'Title of the first step.', 'Homepage'],
+    ['how_1_body', 'Step 1 text', 2, 'What happens in step one.', 'Homepage'],
+    ['how_2_title', 'Step 2 title', 1, 'Title of the second step.', 'Homepage'],
+    ['how_2_body', 'Step 2 text', 2, 'What happens in step two.', 'Homepage'],
+    ['how_3_title', 'Step 3 title', 1, 'Title of the third step.', 'Homepage'],
+    ['how_3_body', 'Step 3 text', 2, 'What happens in step three.', 'Homepage'],
+    ['accounts_heading', 'Section heading', 1, 'Heading above the three account cards.', 'Homepage'],
+    ['accounts_lede', 'Section intro', 2, 'One sentence under the heading.', 'Homepage'],
+    ['nt_lines', 'Non-Trophy card points', 4, 'One point per line.', 'Homepage'],
+    ['nt_fine', 'Non-Trophy small note', 1, 'Small print under the card.', 'Homepage'],
+    ['tr_lines', 'Trophy card points', 4, 'One point per line. {deposit} and {late} show your live amounts.', 'Homepage'],
+    ['tr_fine', 'Trophy small note', 1, 'Small print under the card.', 'Homepage'],
+    ['ps4_lines', 'PS4 Primary card points', 4, 'One point per line.', 'Homepage'],
+    ['ps4_fine', 'PS4 Primary small note', 1, 'Small print under the card.', 'Homepage'],
+    ['reviews_heading', 'Reviews heading', 1, 'Heading above the reviews.', 'Homepage'],
+    ['reviews_lede', 'Reviews intro', 2, 'One sentence under the heading.', 'Homepage'],
+    ['reviews_link', 'Facebook reviews link words', 1, 'The words on the link to your Facebook reviews.', 'Homepage']
   ];
   function scHomeValue(key) {
     if (key === 'how_2_body') return scLive.how_2_body;
@@ -52,31 +52,36 @@
     <div class="sa-left">
       <div class="sa-icon" style="background:rgba(56,189,248,0.15);">✏️</div>
       <div>
-        <div class="sa-title">Site text</div>
-        <div class="sa-desc">Hours, contact, Messenger, homepage, FAQ, and Google titles. Blank saves the wording the site already uses.</div>
+        <div class="sa-title">Homepage text, FAQ, and Google titles</div>
+        <div class="sa-desc">Clear a box and save to bring back the original wording. Hours and the contact email are also editable in Settings → Store basics.</div>
       </div>
     </div>
   </div>
   <div class="adm-card-body">
     <form method="POST" action="/admin/site-copy">
       <div class="form-grid">
-        <div class="form-group">
-          <label>Business hours</label>
+        <div class="form-group" data-set-field data-set-label="Opening hours" data-set-alias="business hours">
+          <label>Opening hours</label>
+          <p class="set-help">Type your hours the way customers should read them. Also editable in Settings → Store basics; both edit the same setting. <span class="set-where">Footer of every page</span></p>
           <input type="text" name="hours" value="<%= scCopy.hours || siteCopy.HOURS %>">
         </div>
-        <div class="form-group">
+        <div class="form-group" data-set-field data-set-label="Contact email">
           <label>Contact email</label>
+          <p class="set-help">Customers write here about privacy, data deletion and questions. Also editable in Settings → Store basics; both edit the same setting. <span class="set-where">Privacy, Terms, Data deletion and FAQ pages</span></p>
           <input type="email" name="email" value="<%= scCopy.email || siteCopy.EMAIL %>">
         </div>
-        <div class="form-group">
-          <label>Messenger handle</label>
-          <p class="set-hint">Same Facebook page handle as Settings → Payments. Every m.me link uses it. Blank falls back to PlaystationHub00.</p>
+        <div class="form-group" data-set-field data-set-label="Facebook page name (for Messenger links)" data-set-alias="messenger handle">
+          <label>Facebook page name (for Messenger links)</label>
+          <p class="set-help">The part after facebook.com/ . Also editable in Settings → Payments; both edit the same setting. Blank falls back to PlaystationHub00. <span class="set-where">Every Messenger button, and the order page</span></p>
           <input type="text" name="fb_page_username" value="<%= scSettings.fb_page_username || 'PlaystationHub00' %>" placeholder="PlaystationHub00">
         </div>
-        <div class="form-group full"><label class="set-kicker">Homepage</label></div>
+        <div class="form-group full"><label class="set-kicker">Top of the homepage</label></div>
+        <div class="set-split">
+        <div>
         <% homeFields.forEach(function (row) { %>
-        <div class="form-group <%= row[2] > 1 ? 'full' : '' %>">
+        <div class="form-group <%= row[2] > 1 ? 'full' : '' %>" data-set-field data-set-label="<%= row[1] %>" data-set-alias="home <%= row[0] %>">
           <label><%= row[1] %></label>
+          <p class="set-help"><%= row[3] %> <span class="set-where"><%= row[4] %></span></p>
           <% if (row[2] > 1) { %>
           <textarea name="home_<%= row[0] %>" rows="<%= row[2] %>"><%= scHomeValue(row[0]) %></textarea>
           <% } else { %>
@@ -84,20 +89,23 @@
           <% } %>
         </div>
         <% }) %>
+        </div>
+        <div class="set-pv" data-set-preview="home"><div class="set-pv-label">Homepage</div></div>
+        </div>
       </div>
       <details style="margin-top:1rem;">
         <summary style="cursor:pointer;font-weight:700;color:#fff;">FAQ answers</summary>
-        <p class="set-hint">Each box is the answer customers see. Clearing it and saving puts the original answer back. Deposit and late-fee numbers in the original answers still follow Pricing.</p>
+        <p class="set-help">The answer customers read. Clear it to restore the original wording. {deposit} and {late} follow your live prices. <span class="set-where">FAQ page and Google</span></p>
         <% scFaqItems.forEach(function (item) { if (!item.id) return; %>
-        <div class="form-group full" style="margin-top:0.75rem;">
+        <div class="form-group full" style="margin-top:0.75rem;" data-set-field data-set-label="<%= item.q %>" data-set-alias="faq <%= item.id %>">
           <label><%= item.q %></label>
           <textarea name="faq_<%= item.id %>" rows="3"><%= (scFaqSaved[item.id] || item.text) %></textarea>
         </div>
         <% }) %>
       </details>
       <details style="margin-top:1rem;" id="sec-seo">
-        <summary style="cursor:pointer;font-weight:700;color:#fff;">SEO titles and descriptions</summary>
-        <p class="set-hint">Google title and description for each page. Leave a box as it is and it keeps following the payment methods that are switched on. Card is never added.</p>
+        <summary style="cursor:pointer;font-weight:700;color:#fff;">Google search titles</summary>
+        <p class="set-help">How each page looks in Google. Leave a box as it is and it keeps following your payment methods automatically. <span class="set-where">Google search results</span></p>
         <% siteCopy.SEO_PAGES.forEach(function (row) {
           const key = row[0];
           const page = key === 'home'
@@ -107,11 +115,13 @@
           const descVal = scSeoSaved[key + '_description'] || page.description;
         %>
         <div class="form-group full" style="margin-top:0.75rem;">
-          <label><%= row[1] %> title</label>
+          <label><%= row[1] %>: Google title</label>
+          <p class="set-help">The big blue line Google shows for the <%= row[1] %> page. <span class="set-where">Google search results</span></p>
           <input type="text" name="seo_<%= key %>_title" value="<%= titleVal %>">
         </div>
         <div class="form-group full">
-          <label><%= row[1] %> description</label>
+          <label><%= row[1] %>: Google description</label>
+          <p class="set-help">The grey sentence under the title in Google for the <%= row[1] %> page. <span class="set-where">Google search results</span></p>
           <textarea name="seo_<%= key %>_description" rows="2"><%= descVal %></textarea>
         </div>
         <% }) %>
