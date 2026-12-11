@@ -14,8 +14,12 @@
   <input type="hidden" name="return_to" value="returns">
   <button type="submit" class="rd-btn rd-btn-sm <%= goldReturn ? 'rd-btn-gold' : '' %>">Mark returned</button>
 </form>
-<% } else if (row.action === 'pending') { %>
-<span class="rd-why">Confirm the return first before marking the deposit refunded.</span>
+<% } else if (row.canMarkReturned) { %>
+<form method="POST" action="/admin/customers/status/<%= row.customerId %>" data-confirm-kind="bulk" data-confirm-title="Mark this rental returned?" data-confirm-body="This marks the customer as done and frees the account slot. You can put them back to renting from Customers. The deposit can be marked refunded after that." data-confirm-ok="Mark returned">
+  <input type="hidden" name="status" value="done">
+  <input type="hidden" name="return_to" value="returns">
+  <button type="submit" class="rd-btn rd-btn-sm <%= goldReturn ? 'rd-btn-gold' : '' %>">Mark returned</button>
+</form>
 <% } else if (row.action === 'expected') { %>
 <span class="rd-why">Expected only. Nothing was saved on an order, so it cannot be refunded or forfeited here.</span>
 <% } else if (row.refundSkip && row.action !== 'refunded' && row.action !== 'kept') { %>

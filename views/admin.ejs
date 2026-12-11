@@ -523,7 +523,7 @@ function switchTab(name, nav) {
     // (that page shows the full explanation; this is just so the toast here
     // isn't blank in that rarer case).
     file_too_large:'games', bad_file_type:'games',
-    refund_marked:'returns', refund_confirm_first:'returns', refund_was_kept:'returns', refund_already_marked:'returns', refund_no_deposit:'returns', refund_missing_order:'returns', deposit_kept:'returns', deposit_keep_rejected:'returns'
+    refund_marked:'returns', refund_confirm_first:'returns', refund_return_first:'returns', refund_was_kept:'returns', refund_already_marked:'returns', refund_no_deposit:'returns', refund_missing_order:'returns', deposit_kept:'returns', deposit_keep_rejected:'returns'
   };
 
   // Where the owner actually was, if they just saved something from here.
@@ -564,6 +564,7 @@ function switchTab(name, nav) {
     ].filter(Boolean).join(' · ') || 'nothing changed';
     messages.refund_marked = '✅ Deposit marked refunded. This only records it.';
     messages.refund_confirm_first = 'Confirm the return first before marking the deposit refunded.';
+    messages.refund_return_first = 'Mark the rental returned first before marking the deposit refunded.';
     messages.refund_was_kept = 'Deposit was kept, so it cannot be marked refunded.';
     messages.refund_already_marked = 'Already refunded.';
     messages.refund_no_deposit = 'No recorded deposit on this order.';
