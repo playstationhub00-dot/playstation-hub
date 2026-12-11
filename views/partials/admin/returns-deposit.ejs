@@ -1,0 +1,14 @@
+<%
+  const peso = n => '₱' + Math.round(Number(n) || 0).toLocaleString('en-US');
+%>
+<% if (row.depositKey === 'expected') { %>
+  <span class="rd-dep rd-dep-exp" title="Nothing was saved on an order. This amount is display only. It is not counted as held or owed, and it cannot be refunded or forfeited here.">○ <%= peso(row.depositAmount) %> · Expected (no order)</span>
+<% } else if (row.depositKey === 'refunded') { %>
+  <span class="rd-dep rd-dep-ref">✓ <%= peso(row.depositAmount) %> · Refunded<%= row.refundedOn ? ' ' + row.refundedOn : '' %></span>
+<% } else if (row.depositKey === 'kept') { %>
+  <span class="rd-dep rd-dep-kept">● <%= peso(row.depositAmount) %> · Kept</span>
+<% } else if (row.depositSource === 'recorded' && row.depositAmount) { %>
+  <span class="rd-dep rd-dep-rec">● <%= peso(row.depositAmount) %> · Recorded</span>
+<% } else { %>
+  <span class="rd-dep rd-dep-none">No deposit recorded</span>
+<% } %>

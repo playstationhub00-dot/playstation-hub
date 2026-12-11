@@ -12,7 +12,19 @@ const returns = require('../lib/returns');
 const mask = require('../lib/mask');
 
 let passed = 0;
-function ok(desc, fn) { fn(); passed++; console.log('  ok - ' + desc); }
+const pending = [];
+function ok(desc, fn) {
+  const result = fn();
+  if (result && typeof result.then === 'function') {
+    pending.push(result.then(() => {
+      passed++;
+      console.log('  ok - ' + desc);
+    }));
+    return;
+  }
+  passed++;
+  console.log('  ok - ' + desc);
+}
 
 const NOW = new Date('2026-11-04T05:30:00.000Z');
 const EMAIL = 'trophy.one@example.com';
@@ -240,9 +252,11 @@ ok('actions follow the existing routes: mark returned, confirm the return, mark 
   });
   const row = v.rows[0];
   assert.strictEqual(row.rentalLabel, 'Ended');
+  assert.strictEqual(row.action, 'verify');
   assert.strictEqual(row.canMarkReturned, true);
   assert.strictEqual(row.canConfirmReturn, true);
-  assert.strictEqual(row.canMarkRefunded, true);
+  assert.strictEqual(row.canMarkRefunded, false);
+  assert.strictEqual(row.refundSkip, 'return not confirmed yet');
   assert.strictEqual(row.customerId, 9);
   assert.strictEqual(row.ref, 'PH-7001');
 });
@@ -260,10 +274,17 @@ function render(data) {
 ok('the page posts the existing routes, confirms them, and masks the login', () => {
   const v = view({
     customers: [
-      { id: 9, customer_name: 'Still Out', account_type: 'tr', status: 'renting', start_date: '2026-10-01', end_date: '2026-10-20', order_ref: 'PH-7001', psn_id: 'still_out' }
+      { id: 9, customer_name: 'Still Out', account_type: 'tr', status: 'renting', start_date: '2026-10-01', end_date: '2026-10-20', order_ref: 'PH-7001', psn_id: 'still_out' },
+      { id: 2, customer_name: 'Owes', account_type: 'tr', status: 'done', start_date: '2026-10-01', end_date: '2026-10-08', order_ref: 'PH-5002' },
+      { id: 3, customer_name: 'Late', account_type: 'ps4', status: 'renting', start_date: '2026-10-01', end_date: '2026-11-01', order_ref: 'PH-5003' },
+      { id: 4, customer_name: 'No Order', account_type: 'tr', status: 'done', start_date: '2026-09-01', end_date: '2026-09-08' },
+      { id: 5, customer_name: 'Kept Person', account_type: 'tr', status: 'done', start_date: '2026-08-01', end_date: '2026-08-08', order_ref: 'PH-5004' }
     ],
     orders: [
-      { ref: 'PH-7001', state: 'verifying_return', account_type: 'tr', customer_id: 9, fb_name: 'Still Out', game_title: 'Horizon', deposit_due: 100, deposit_refunded: false, start_date: '2026-10-01', end_date: '2026-10-20' }
+      { ref: 'PH-7001', state: 'verifying_return', account_type: 'tr', customer_id: 9, fb_name: 'Still Out', game_title: 'Horizon', deposit_due: 100, deposit_refunded: false, start_date: '2026-10-01', end_date: '2026-10-20' },
+      { ref: 'PH-5002', state: 'closed', account_type: 'tr', customer_id: 2, fb_name: 'Owes', game_title: 'Ghost', deposit_due: 100, deposit_refunded: false, start_date: '2026-10-01', end_date: '2026-10-08' },
+      { ref: 'PH-5003', state: 'active', account_type: 'ps4', customer_id: 3, fb_name: 'Late', game_title: 'Drive', deposit_due: 100, deposit_refunded: false, start_date: '2026-10-01', end_date: '2026-11-01', psn: 'late_psn' },
+      { ref: 'PH-5004', state: 'closed', account_type: 'tr', customer_id: 5, fb_name: 'Kept Person', game_title: 'NBA', deposit_due: 100, deposit_refunded: false, deposit_kept: true, deposit_kept_at: '2026-08-20T02:00:00.000Z', deposit_kept_note: 'Unreturned after 7 days', start_date: '2026-08-01', end_date: '2026-08-08' }
     ],
     accounts: [
       { id: 4, label: 'Main Trophy', email: EMAIL, slots: { trophy: { renter_id: 9 } } }
@@ -271,28 +292,54 @@ ok('the page posts the existing routes, confirms them, and masks the login', () 
   });
   const html = render(v);
   assert.ok(html.includes('id="tab-returns"'));
-  assert.ok(html.includes('Ended — deposit not refunded yet'));
+  assert.ok(html.includes('>Held<'));
+  assert.ok(html.includes('Owed back'));
+  assert.ok(html.includes('Returns to verify'));
+  assert.ok(html.includes('>Overdue<'));
+  assert.ok(html.includes('data-tab="needs"'));
+  assert.ok(html.includes('Needs action'));
   assert.ok(html.includes('Still renting'));
-  assert.ok(html.includes('currently held'));
-  assert.ok(html.includes('owed back'));
+  assert.ok(html.includes('>Refunded<'));
+  assert.ok(html.includes('data-tab="all"'));
+  assert.ok(html.includes('rd-col-verify'));
+  assert.ok(html.includes('rd-col-owed'));
+  assert.ok(html.includes('rd-col-overdue'));
+  assert.ok(html.includes('Urgent now'));
+  assert.ok(html.includes('●') && html.includes('Recorded'));
+  assert.ok(html.includes('Expected (no order)'));
+  assert.ok(html.includes('Kept'));
+  assert.ok(html.includes('Unreturned after 7 days'));
   assert.ok(html.includes('action="/admin/customers/status/9"'));
   assert.ok(html.includes('name="status" value="done"'));
   assert.ok(html.includes('name="return_to" value="returns"'));
   assert.ok(html.includes('action="/admin/orders/PH-7001/advance"'));
-  assert.ok(html.includes('action="/admin/orders/PH-7001/refunded"'));
+  assert.ok(!html.includes('action="/admin/orders/PH-7001/refunded"'));
+  assert.ok(html.includes('action="/admin/orders/PH-5002/refunded"'));
   assert.ok(html.includes('data-confirm-kind="bulk"'));
   assert.ok(html.includes('Mark returned'));
   assert.ok(html.includes('Return confirmed'));
   assert.ok(html.includes('Mark deposit refunded'));
+  assert.ok(html.includes('Copy Messenger reply'));
+  assert.ok(html.includes('Keep / forfeit deposit'));
   assert.ok(html.includes('data-mask-kind="account_email"'));
   assert.ok(html.includes('data-mask-subject="4"'));
   assert.ok(html.includes(mask.maskEmail(EMAIL)));
   assert.ok(!html.includes(EMAIL));
-  assert.ok(html.includes('data-label="Customer"'));
   assert.ok(html.includes('id="rdSearch"'));
-  assert.ok(html.includes('Search name, game, or PSN'));
+  assert.ok(html.includes('data-no-dirty'));
+  assert.ok(/id="rdSearch"[^>]*data-no-dirty/.test(html));
+  assert.ok(html.includes('type="checkbox"'));
+  assert.ok(/type="checkbox"[^>]*data-no-dirty/.test(html));
   assert.ok(html.includes('Non-Trophy rentals are not listed'));
-  assert.ok(!html.includes('settings'));
+  assert.ok(html.includes('id="rdBulk"'));
+  assert.ok(!html.includes('card payment'));
+  const verifyCol = html.split('rd-col-verify')[1].split('rd-col-owed')[0];
+  assert.ok(verifyCol.includes('Still Out'));
+  assert.ok(!verifyCol.includes('Mark deposit refunded'));
+  const owedCol = html.split('rd-col-owed')[1].split('rd-col-overdue')[0];
+  assert.ok(owedCol.includes('Owes'));
+  assert.ok(owedCol.includes('Mark deposit refunded'));
+  assert.ok(!owedCol.includes('No Order'));
 });
 
 ok('rows after the first 50 start hidden', () => {
@@ -306,7 +353,7 @@ ok('rows after the first 50 start hidden', () => {
     });
   }
   const html = render(view({ customers }));
-  const tags = html.split('<tr class="rd-row"').slice(1);
+  const tags = html.split('<article class="rd-item rd-row"').slice(1);
   assert.strictEqual(tags.length, 51);
   assert.ok(!/^\s*hidden/.test(tags[0]));
   assert.ok(/^\s*hidden/.test(tags[50]));
@@ -322,18 +369,22 @@ function loadFilter() {
   return sandbox.__rdFilter;
 }
 
-ok('the filter keeps 50 to a page and the owed chip is the deposit to-do', () => {
+ok('the filter keeps 50 to a page and Needs action is the default to-do', () => {
   const F = loadFilter();
   const plain = o => JSON.parse(JSON.stringify(o));
   assert.strictEqual(F.PAGE_SIZE, 50);
-  assert.deepStrictEqual(plain(F.normalize({ chip: 'nope', q: 4 })), { chip: 'all', q: '' });
-  const owed = { renting: '', owed: '1', refunded: '', s: 'ada horizon still_out' };
-  const live = { renting: '1', owed: '', refunded: '', s: 'ben ghost ben_psn' };
-  assert.strictEqual(F.rowMatches(owed, F.normalize({ chip: 'owed', q: '' })), true);
-  assert.strictEqual(F.rowMatches(live, F.normalize({ chip: 'owed', q: '' })), false);
+  assert.deepStrictEqual(plain(F.normalize({ chip: 'nope', q: 4 })), { chip: 'needs', q: '' });
+  assert.strictEqual(F.normalize(null).chip, 'needs');
+  const needs = { needs: '1', renting: '', settled: '', s: 'ada horizon still_out' };
+  const live = { needs: '', renting: '1', settled: '', s: 'ben ghost ben_psn' };
+  const settled = { needs: '', renting: '', settled: '1', s: 'cara kept' };
+  assert.strictEqual(F.rowMatches(needs, F.normalize({ chip: 'needs', q: '' })), true);
+  assert.strictEqual(F.rowMatches(live, F.normalize({ chip: 'needs', q: '' })), false);
   assert.strictEqual(F.rowMatches(live, F.normalize({ chip: 'all', q: 'ben_psn' })), true);
   assert.strictEqual(F.rowMatches(live, F.normalize({ chip: 'all', q: 'horizon' })), false);
-  assert.strictEqual(F.rowMatches(owed, F.normalize({ chip: 'renting', q: '' })), false);
+  assert.strictEqual(F.rowMatches(needs, F.normalize({ chip: 'renting', q: '' })), false);
+  assert.strictEqual(F.rowMatches(settled, F.normalize({ chip: 'refunded', q: 'cara' })), true);
+  assert.strictEqual(F.rowMatches(live, F.normalize({ chip: 'refunded', q: '' })), false);
   const page = F.paginate(51, 2, F.PAGE_SIZE);
   assert.strictEqual(page.start, 50);
   assert.strictEqual(page.end, 51);
@@ -358,4 +409,156 @@ ok('tracksDeposit is trophy, or PS4 Primary with a deposit on the order', () => 
   assert.strictEqual(returns.tracksDeposit(null), false);
 });
 
-console.log('\n' + passed + ' assertions passed\n');
+ok('a kept deposit leaves Owed, and a return waiting to be verified cannot be refunded yet', () => {
+  const v = view({
+    customers: [
+      { id: 1, customer_name: 'Checking', account_type: 'tr', status: 'done', start_date: '2026-10-01', end_date: '2026-10-08', order_ref: 'PH-8101' },
+      { id: 2, customer_name: 'Send', account_type: 'tr', status: 'done', start_date: '2026-09-01', end_date: '2026-09-08', order_ref: 'PH-8102' },
+      { id: 3, customer_name: 'Forfeit', account_type: 'tr', status: 'done', start_date: '2026-08-01', end_date: '2026-08-08', order_ref: 'PH-8103' },
+      { id: 4, customer_name: 'Still Holding', account_type: 'tr', status: 'renting', start_date: '2026-10-20', end_date: '2026-11-01', order_ref: 'PH-8104' }
+    ],
+    orders: [
+      { ref: 'PH-8101', state: 'verifying_return', account_type: 'tr', customer_id: 1, deposit_due: 100, deposit_refunded: false },
+      { ref: 'PH-8102', state: 'closed', account_type: 'tr', customer_id: 2, deposit_due: 100, deposit_refunded: false },
+      { ref: 'PH-8103', state: 'closed', account_type: 'tr', customer_id: 3, deposit_due: 100, deposit_refunded: false, deposit_kept: true, deposit_kept_note: 'Late fee deduction', deposit_kept_at: '2026-08-16T01:00:00.000Z' },
+      { ref: 'PH-8104', state: 'active', account_type: 'tr', customer_id: 4, deposit_due: 100, deposit_refunded: false }
+    ]
+  });
+  const byName = {};
+  v.rows.forEach(r => { byName[r.name] = r; });
+  assert.strictEqual(byName.Checking.canMarkRefunded, false);
+  assert.strictEqual(byName.Checking.action, 'verify');
+  assert.strictEqual(byName.Send.canMarkRefunded, true);
+  assert.strictEqual(byName.Send.action, 'owed');
+  assert.strictEqual(byName.Forfeit.depositKey, 'kept');
+  assert.strictEqual(byName.Forfeit.canMarkRefunded, false);
+  assert.strictEqual(byName.Forfeit.canKeep, false);
+  assert.strictEqual(byName.Forfeit.keptNote, 'Late fee deduction');
+  assert.strictEqual(byName['Still Holding'].depositKey, 'held');
+  assert.strictEqual(byName['Still Holding'].action, 'overdue');
+  assert.strictEqual(v.summary.owedCount, 2);
+  assert.strictEqual(v.summary.owedAmount, 200);
+  assert.strictEqual(v.summary.heldCount, 1);
+  assert.strictEqual(v.summary.verifyCount, 1);
+  assert.strictEqual(v.summary.overdueCount, 1);
+  assert.strictEqual(v.counts.settled, 1);
+  assert.ok(!byName.Forfeit.reply.toLowerCase().includes('card'));
+});
+
+ok('refund is refused until the return is confirmed, and keep needs a reason', () => {
+  const verifying = { ref: 'PH-1', state: 'verifying_return', deposit_due: 100 };
+  const closed = { ref: 'PH-2', state: 'closed', deposit_due: 100, deposit_refunded: false };
+  const kept = { ref: 'PH-3', state: 'closed', deposit_due: 100, deposit_kept: true };
+  const refunded = { ref: 'PH-4', state: 'closed', deposit_due: 100, deposit_refunded: true };
+  const none = { ref: 'PH-5', state: 'closed', deposit_due: 0 };
+  const active = { ref: 'PH-6', state: 'active', deposit_due: 100 };
+  assert.strictEqual(returns.refundDecision(verifying).ok, false);
+  assert.strictEqual(returns.refundDecision(verifying).reason, 'Confirm the return first before marking the deposit refunded.');
+  assert.strictEqual(returns.refundDecision(active).reason, 'Confirm the return first before marking the deposit refunded.');
+  assert.strictEqual(returns.refundDecision(closed).ok, true);
+  assert.strictEqual(returns.refundDecision(kept).ok, false);
+  assert.strictEqual(returns.refundDecision(refunded).ok, false);
+  assert.strictEqual(returns.refundDecision(none).ok, false);
+  assert.strictEqual(returns.refundDecision(null).ok, false);
+  assert.strictEqual(returns.keepDecision(closed, '  Unreturned after 7 days  ').ok, true);
+  assert.strictEqual(returns.keepDecision(closed, '  Unreturned after 7 days  ').note, 'Unreturned after 7 days');
+  assert.strictEqual(returns.keepDecision(closed, '   ').ok, false);
+  assert.strictEqual(returns.keepDecision(verifying, 'Late fee deduction').ok, true);
+  assert.strictEqual(returns.keepDecision(kept, 'again').ok, false);
+  assert.strictEqual(returns.keepDecision(refunded, 'again').ok, false);
+  assert.strictEqual(returns.keepDecision(none, 'again').ok, false);
+  assert.strictEqual(returns.keepDecision(null, 'again').ok, false);
+});
+
+ok('bulk refund and bulk returned each name why a row is skipped', () => {
+  const customers = [
+    { id: 1, customer_name: 'Live', account_type: 'tr', status: 'renting', order_ref: 'PH-1' },
+    { id: 2, customer_name: 'Proof', account_type: 'tr', status: 'done', order_ref: 'PH-2' },
+    { id: 3, customer_name: 'Ready', account_type: 'tr', status: 'done', order_ref: 'PH-3' },
+    { id: 4, customer_name: 'Done', account_type: 'tr', status: 'done', order_ref: 'PH-4' },
+    { id: 5, customer_name: 'Out', account_type: 'nt', status: 'renting' }
+  ];
+  const live = { ref: 'PH-1', state: 'active', deposit_due: 100, customer_id: 1 };
+  const proof = { ref: 'PH-2', state: 'verifying_return', deposit_due: 100, customer_id: 2 };
+  const ready = { ref: 'PH-3', state: 'closed', deposit_due: 100, customer_id: 3 };
+  const already = { ref: 'PH-4', state: 'closed', deposit_due: 100, deposit_refunded: true, customer_id: 4 };
+  const kept = { ref: 'PH-5', state: 'closed', deposit_due: 100, deposit_kept: true };
+  const blank = { ref: 'PH-6', state: 'closed', deposit_due: 0, account_type: 'tr' };
+  assert.strictEqual(returns.bulkRefundSkip(live, customers), 'still renting, deposit is held not owed');
+  assert.strictEqual(returns.bulkRefundSkip(proof, customers), 'return not confirmed yet');
+  assert.strictEqual(returns.bulkRefundSkip(ready, customers), '');
+  assert.strictEqual(returns.bulkRefundSkip(already, customers), 'already refunded (no undo here)');
+  assert.strictEqual(returns.bulkRefundSkip(kept, customers), 'deposit was kept, decision already made');
+  assert.strictEqual(returns.bulkRefundSkip(blank, customers), 'no recorded deposit, nothing to refund');
+  assert.strictEqual(returns.bulkRefundSkip(null, customers), 'order not found');
+  assert.strictEqual(returns.bulkReturnedSkip(customers[0]), '');
+  assert.strictEqual(returns.bulkReturnedSkip(customers[1]), 'already marked returned');
+  assert.strictEqual(returns.bulkReturnedSkip(customers[4]), 'not a Trophy or PS4 Primary rental');
+  assert.strictEqual(returns.bulkReturnedSkip(null), 'customer not found');
+});
+
+ok('the refund route, keep route, and bulk routes are wired, and kept deposits leave Refunds owed', () => {
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const adminSrc = fs.readFileSync(path.join(ROOT, 'views', 'admin.ejs'), 'utf8');
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'lib', 'today.js'), 'utf8');
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'lib', 'dashboard.js'), 'utf8');
+  assert.ok(serverSrc.includes('returnsLib.refundDecision'));
+  assert.ok(serverSrc.includes("'/admin/orders/:ref/deposit-keep'"));
+  assert.ok(serverSrc.includes("'/admin/returns/bulk-returned'"));
+  assert.ok(serverSrc.includes("'/admin/returns/bulk-refunded'"));
+  assert.ok(serverSrc.includes('!o.deposit_kept'));
+  assert.ok(adminSrc.includes('Confirm the return first before marking the deposit refunded.'));
+  assert.ok(todaySrc.includes('deposit_kept'));
+  assert.ok(dashSrc.includes('deposit_kept'));
+});
+
+const orders = require('../lib/orders');
+
+function memoryOrders(doc) {
+  const col = {
+    async findOne(q) { return q && q.ref === doc.ref ? doc : null; },
+    async updateOne(filter, update) {
+      if (!filter || filter.ref !== doc.ref) return { modifiedCount: 0 };
+      Object.assign(doc, update.$set || {});
+      return { modifiedCount: 1 };
+    }
+  };
+  orders.init(() => ({ collection() { return col; } }));
+}
+
+ok('marking a deposit refunded does not write while the return is still being verified', async () => {
+  const doc = { ref: 'PH-7001', state: 'verifying_return', deposit_due: 100, deposit_refunded: false };
+  let writes = 0;
+  const col = {
+    async findOne(q) { return q && q.ref === doc.ref ? doc : null; },
+    async updateOne() { writes += 1; return { modifiedCount: 1 }; }
+  };
+  orders.init(() => ({ collection() { return col; } }));
+  const wrote = await orders.markRefunded('PH-7001');
+  assert.strictEqual(wrote, false);
+  assert.strictEqual(writes, 0);
+  assert.strictEqual(doc.deposit_refunded, false);
+});
+
+ok('keeping a deposit stores the note and leaves it unrefunded', async () => {
+  const doc = { ref: 'PH-5002', state: 'closed', deposit_due: 100, deposit_refunded: false };
+  memoryOrders(doc);
+  const refused = await orders.markKept('PH-5002', '   ');
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(doc.deposit_kept, undefined);
+  const saved = await orders.markKept('PH-5002', '  Late fee deduction  ');
+  assert.strictEqual(saved.ok, true);
+  assert.strictEqual(doc.deposit_kept, true);
+  assert.strictEqual(doc.deposit_refunded, false);
+  assert.strictEqual(doc.deposit_kept_note, 'Late fee deduction');
+  assert.ok(doc.deposit_kept_at);
+  const again = await orders.markKept('PH-5002', 'second');
+  assert.strictEqual(again.ok, false);
+});
+
+Promise.all(pending).then(() => {
+  console.log('\n' + passed + ' assertions passed\n');
+}).catch(err => {
+  console.error(err);
+  process.exit(1);
+});

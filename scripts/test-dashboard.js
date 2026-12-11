@@ -126,7 +126,8 @@ check('deposits held counts money taken that has not gone back', () => {
     { state: 'closed', deposit_due: 100, deposit_refunded: false },
     { state: 'closed', deposit_due: 100, deposit_refunded: true },
     { state: 'cancelled', deposit_due: 100, deposit_refunded: false },
-    { state: 'active', deposit_due: 0, deposit_refunded: false }
+    { state: 'active', deposit_due: 0, deposit_refunded: false },
+    { state: 'closed', deposit_due: 100, deposit_refunded: false, deposit_kept: true }
   ];
   const d = dash.depositsHeld(orders);
   assert.strictEqual(d.count, 2);

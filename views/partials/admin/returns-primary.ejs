@@ -1,0 +1,23 @@
+<% if (row.canConfirmReturn) { %>
+<form method="POST" action="/admin/orders/<%= row.ref %>/advance" data-confirm-kind="bulk" data-confirm-title="Confirm this return?" data-confirm-body="This closes the order after you have checked the account is free. The deposit can be marked refunded after that." data-confirm-ok="Return confirmed">
+  <input type="hidden" name="return_to" value="returns">
+  <button type="submit" class="rd-btn rd-btn-gold rd-btn-sm">Return confirmed</button>
+</form>
+<% } else if (row.canMarkRefunded) { %>
+<form method="POST" action="/admin/orders/<%= row.ref %>/refunded" data-confirm-kind="bulk" data-confirm-title="Mark the deposit refunded?" data-confirm-body="This records that the security deposit was sent back. It does not send the money, and it cannot be undone from this screen." data-confirm-ok="Mark deposit refunded">
+  <input type="hidden" name="return_to" value="returns">
+  <button type="submit" class="rd-btn rd-btn-gold rd-btn-sm">Mark deposit refunded</button>
+</form>
+<% } else if (showReturnedOnFace) { %>
+<form method="POST" action="/admin/customers/status/<%= row.customerId %>" data-confirm-kind="bulk" data-confirm-title="Mark this rental returned?" data-confirm-body="This marks the customer as done and frees the account slot. You can put them back to renting from Customers. The deposit is not refunded by this." data-confirm-ok="Mark returned">
+  <input type="hidden" name="status" value="done">
+  <input type="hidden" name="return_to" value="returns">
+  <button type="submit" class="rd-btn rd-btn-sm <%= goldReturn ? 'rd-btn-gold' : '' %>">Mark returned</button>
+</form>
+<% } else if (row.action === 'pending') { %>
+<span class="rd-why">Confirm the return first before marking the deposit refunded.</span>
+<% } else if (row.action === 'expected') { %>
+<span class="rd-why">Expected only. Nothing was saved on an order, so it cannot be refunded or forfeited here.</span>
+<% } else if (row.refundSkip && row.action !== 'refunded' && row.action !== 'kept') { %>
+<span class="rd-why"><%= row.refundSkip %></span>
+<% } %>

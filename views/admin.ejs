@@ -4,6 +4,7 @@
   <%- include('partials/head', { title: 'Admin Panel — ' + settings.title, noindex: true }) %>
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-shell.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/css/admin-returns.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-settings-ui.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-orders.css?v=<%= assetV %>">
   <style>
@@ -521,7 +522,8 @@ function switchTab(name, nav) {
     // didn't send a Referer to redirect back to the edit/add page itself
     // (that page shows the full explanation; this is just so the toast here
     // isn't blank in that rarer case).
-    file_too_large:'games', bad_file_type:'games'
+    file_too_large:'games', bad_file_type:'games',
+    refund_marked:'returns', refund_confirm_first:'returns', refund_was_kept:'returns', refund_already_marked:'returns', refund_no_deposit:'returns', refund_missing_order:'returns', deposit_kept:'returns', deposit_keep_rejected:'returns'
   };
 
   // Where the owner actually was, if they just saved something from here.
@@ -560,6 +562,14 @@ function switchTab(name, nav) {
       psnCount('dates') ? 'updated ' + psnPlural(psnCount('dates'), 'date') : '',
       psnCount('info') ? 'got info for ' + psnPlural(psnCount('info'), 'game') : ''
     ].filter(Boolean).join(' · ') || 'nothing changed';
+    messages.refund_marked = '✅ Deposit marked refunded. This only records it.';
+    messages.refund_confirm_first = 'Confirm the return first before marking the deposit refunded.';
+    messages.refund_was_kept = 'Deposit was kept, so it cannot be marked refunded.';
+    messages.refund_already_marked = 'Already refunded.';
+    messages.refund_no_deposit = 'No recorded deposit on this order.';
+    messages.refund_missing_order = 'That order was not found.';
+    messages.deposit_kept = '✅ Deposit kept. It is no longer counted as owed.';
+    messages.deposit_keep_rejected = params.get('why') || 'Could not keep that deposit.';
     messages.loyalty_saved = '🎁 Loyalty offers saved';
     messages.payment_saved = '💳 Payment methods saved';
     messages.themes_saved = '🎨 Theme settings saved';

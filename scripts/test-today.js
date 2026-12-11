@@ -269,4 +269,18 @@ ok('missing traffic is a later-update placeholder, not a zero pretending to be G
   assert.strictEqual(t.traffic, null);
 });
 
+ok('a kept deposit is no longer counted as owed back', () => {
+  const t = today.buildToday({
+    now: NOW,
+    orders: [
+      { ref: 'PH-K1', state: 'closed', account_type: 'tr', deposit_due: 100, deposit_refunded: false, deposit_kept: true },
+      { ref: 'PH-K2', state: 'closed', account_type: 'tr', deposit_due: 100, deposit_refunded: false }
+    ]
+  });
+  assert.strictEqual(t.queues.deposits.count, 1);
+  assert.strictEqual(t.queues.deposits.amount, 100);
+  assert.strictEqual(t.lists.deposits[0].ref, 'PH-K2');
+  assert.strictEqual(t.kpis.depositsHeld.amount, 100);
+});
+
 console.log('\n' + passed + ' assertions passed\n');
