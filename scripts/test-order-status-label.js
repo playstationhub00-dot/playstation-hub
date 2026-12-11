@@ -22,6 +22,8 @@ ok('priority, a reservation and a pre-order each get their own label', () => {
 ok('removed, overdue and the everyday states stay readable', () => {
   assert.strictEqual(statusLabel({ state: 'awaiting_payment' }), 'Awaiting payment');
   assert.strictEqual(statusLabel({ state: 'closed' }), 'Completed');
+  assert.strictEqual(statusLabel({ state: 'closed', deposit_due: 100, deposit_refunded: false }), 'Send deposit back');
+  assert.strictEqual(statusLabel({ state: 'closed', deposit_due: 100, deposit_refunded: false, deposit_kept: true }), 'Completed');
   assert.strictEqual(statusLabel({ state: 'cancelled', priority_removed: { fee: 'kept' } }), 'Removed · ₱100 kept');
   assert.strictEqual(statusLabel({ state: 'cancelled', priority_removed: { fee: 'refunded' } }), 'Removed · ₱100 refunded');
   assert.strictEqual(statusLabel({ state: 'awaiting_return', end_date: '2020-01-01' }), 'Return overdue');

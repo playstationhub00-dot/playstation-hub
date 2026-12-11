@@ -1,0 +1,73 @@
+<%
+  const peso = n => '₱' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const mode = rdMode === 'line' ? 'line' : 'card';
+  const slotName = row.accountType === 'ps4' ? 'PS4 Primary' : 'Trophy';
+  const slotClass = row.accountType === 'ps4' ? 'ps4' : 'trophy';
+  const showReturnedOnFace = row.canMarkReturned && (row.action === 'overdue' || row.action === 'renting' || row.action === 'ending');
+  const goldReturn = row.action === 'overdue';
+%>
+<article class="rd-item <%= mode === 'line' ? 'rd-row' : 'rd-qa' %>"<%= rdHidden ? ' hidden' : '' %>
+  data-needs="<%= row.needs %>"
+  data-renting="<%= row.renting %>"
+  data-settled="<%= row.settled %>"
+  data-s="<%= row.search %>"
+  data-action="<%= row.action %>"
+  data-sel-id="<%= row.id %>"
+  data-name="<%= row.name %>"
+  data-ref="<%= row.ref %>"
+  data-customer="<%= row.customerId == null ? '' : row.customerId %>"
+  data-amount="<%= row.depositAmount %>"
+  data-refund-skip="<%= row.refundSkip %>"
+  data-return-skip="<%= row.returnSkip %>"
+  data-can-keep="<%= row.canKeep ? '1' : '' %>">
+  <% if (mode === 'card') { %>
+  <div class="rd-qa-h">
+    <label class="rd-ck"><input type="checkbox" data-no-dirty data-sel-id="<%= row.id %>" aria-label="Select <%= row.name %>"></label>
+    <b><%= row.name %></b>
+    <% if (row.ref) { %><span class="rd-ref"><%= row.ref %></span><% } else { %><span class="rd-ref">no order</span><% } %>
+  </div>
+  <div class="rd-qa-g"><%= row.game || '—' %> <span class="rd-slot rd-slot-<%= slotClass %>"><%= slotName %></span></div>
+  <div class="rd-qa-meta">
+    <% if (row.psn) { %><span>PSN <%= row.psn %></span><% } %>
+    <% if (row.messenger) { %><span>Messenger <%= row.messenger %></span><% } %>
+    <span><%= row.start || '—' %> → <%= row.end || '—' %></span>
+    <span><%= row.accountLabel || 'Account not linked' %></span>
+  </div>
+  <div class="rd-qa-d">
+    <%- include('returns-deposit', { row: row }) %>
+    <% if (row.chip) { %><span class="rd-badge rd-badge-<%= row.action %>"><%= row.chip %></span><% } %>
+    <% if (row.keptNote) { %><span class="rd-kept-note"><%= row.keptNote %></span><% } %>
+  </div>
+  <div class="rd-qa-a">
+    <div class="rd-primary">
+      <%- include('returns-primary', { row: row, showReturnedOnFace: showReturnedOnFace, goldReturn: goldReturn }) %>
+    </div>
+    <%- include('returns-side', { row: row, showReturnedOnFace: showReturnedOnFace }) %>
+  </div>
+  <% } else { %>
+  <label class="rd-ck"><input type="checkbox" data-no-dirty data-sel-id="<%= row.id %>" aria-label="Select <%= row.name %>"></label>
+  <div class="rd-nm">
+    <b><%= row.name %></b>
+    <% if (row.psn) { %><span class="rd-psn">PSN <%= row.psn %></span><% } %>
+    <% if (row.messenger) { %><span class="rd-psn">Messenger <%= row.messenger %></span><% } %>
+  </div>
+  <div class="rd-gm">
+    <%= row.game || '—' %> <span class="rd-slot rd-slot-<%= slotClass %>"><%= slotName %></span>
+    <div class="rd-sub"><%= row.start || '—' %> → <%= row.end || '—' %> · <%= row.ref || 'no order' %> · <%= row.accountLabel || 'Account not linked' %></div>
+  </div>
+  <div class="rd-st">
+    <%- include('returns-deposit', { row: row }) %>
+    <% if (row.chip) { %><span class="rd-badge rd-badge-<%= row.action %>"><%= row.chip %></span><% } %>
+    <% if (row.action === 'kept' || row.action === 'refunded') { %>
+      <span class="rd-badge <%= row.action === 'kept' ? 'rd-badge-kept' : 'rd-badge-refunded' %>"><%= row.action === 'kept' ? 'Kept / forfeited' : 'Refunded' %></span>
+    <% } %>
+    <% if (row.keptNote) { %><span class="rd-kept-note"><%= row.keptNote %></span><% } %>
+  </div>
+  <div class="rd-ac">
+    <div class="rd-primary">
+      <%- include('returns-primary', { row: row, showReturnedOnFace: showReturnedOnFace, goldReturn: goldReturn }) %>
+    </div>
+    <%- include('returns-side', { row: row, showReturnedOnFace: showReturnedOnFace }) %>
+  </div>
+  <% } %>
+</article>

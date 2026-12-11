@@ -6329,9 +6329,80 @@ app.post('/admin/online', requireAuth, (req, res) => {
 // with a deposit stays on the outstanding list until it is explicitly marked
 // paid here.
 app.post('/admin/orders/:ref/refunded', requireAuth, async (req, res) => {
-  await orders.markRefunded(req.params.ref);
   const back = req.body && req.body.return_to === 'returns' ? 'returns' : 'orders';
+  const order = await orders.getByRef(req.params.ref);
+  const decision = returnsLib.refundDecision(order);
+  if (!decision.ok) {
+    const code = decision.code === 'unconfirmed' ? 'refund_confirm_first'
+      : decision.code === 'kept' ? 'refund_was_kept'
+      : decision.code === 'refunded' ? 'refund_already_marked'
+      : decision.code === 'none' ? 'refund_no_deposit'
+      : 'refund_missing_order';
+    return res.redirect('/admin?tab=' + back + '&msg=' + code);
+  }
+  await orders.markRefunded(req.params.ref);
   res.redirect('/admin?tab=' + back + '&msg=refund_marked');
+});
+
+app.post('/admin/orders/:ref/deposit-keep', requireAuth, async (req, res) => {
+  const note = req.body && (req.body.reason || req.body.note);
+  const result = await orders.markKept(req.params.ref, note);
+  if (!result.ok) {
+    return res.redirect('/admin?tab=returns&msg=deposit_keep_rejected&why=' + encodeURIComponent(result.reason || 'Could not keep that deposit.'));
+  }
+  res.redirect('/admin?tab=returns&msg=deposit_kept');
+});
+
+function asIdList(value) {
+  const raw = Array.isArray(value) ? value : (value == null || value === '' ? [] : [value]);
+  const out = [];
+  raw.forEach(item => {
+    String(item == null ? '' : item).split(/[\s,]+/).forEach(part => {
+      const s = part.trim();
+      if (s) out.push(s);
+    });
+  });
+  return out;
+}
+
+app.post('/admin/returns/bulk-returned', requireAuth, async (req, res) => {
+  const ids = asIdList(req.body && req.body.ids);
+  const done = [];
+  const skipped = [];
+  for (const id of ids) {
+    const customer = getCustomer(id);
+    const reason = returnsLib.bulkReturnedSkip(customer);
+    const name = (customer && customer.customer_name) || ('Customer ' + id);
+    if (reason) {
+      skipped.push({ id, name, reason });
+      continue;
+    }
+    const updated = setCustomerStatus(id, 'done');
+    if (!updated) skipped.push({ id, name, reason: 'customer not found' });
+    else done.push({ id, name: updated.customer_name || name });
+  }
+  res.json({ done, skipped });
+});
+
+app.post('/admin/returns/bulk-refunded', requireAuth, async (req, res) => {
+  const refs = asIdList(req.body && req.body.refs);
+  const customers = getCustomers() || [];
+  const done = [];
+  const skipped = [];
+  for (const ref of refs) {
+    const order = await orders.getByRef(ref);
+    const reason = returnsLib.bulkRefundSkip(order, customers);
+    const linked = order && customers.find(c => c && (String(c.id) === String(order.customer_id) || c.order_ref === order.ref));
+    const name = (order && order.fb_name) || (linked && linked.customer_name) || String(ref);
+    if (reason) {
+      skipped.push({ ref: order ? order.ref : ref, name, reason });
+      continue;
+    }
+    const wrote = await orders.markRefunded(ref);
+    if (!wrote) skipped.push({ ref: order ? order.ref : ref, name, reason: 'could not update that order' });
+    else done.push({ ref: order.ref, name });
+  }
+  res.json({ done, skipped });
 });
 
 // Pushes the customer row's end date onto an order that never got it — an
@@ -7083,7 +7154,7 @@ app.get('/admin', requireAuth, async (req, res) => {
   });
   const gameRequestRows = await gameRequests.listForAdmin();
   const refundsOwed = (await orders.listByStates(['closed']))
-    .filter(o => (o.deposit_due || 0) > 0 && !o.deposit_refunded);
+    .filter(o => (o.deposit_due || 0) > 0 && !o.deposit_refunded && !o.deposit_kept);
   // Reservations a release just moved on to sign-in, still waiting for the
   // customer's code — the "🚀 Just released" group in Needs You. Each gets a
   // ready-to-paste "it's out" message; the link uses the same site address as
@@ -7741,7 +7812,8 @@ app.get('/admin', requireAuth, async (req, res) => {
     customers,
     accounts: getAccounts(),
     slotHistory: db.get('slot_history').value() || [],
-    expectedDeposit: Number((getSiteSettings().promo || {}).deposit) || 100
+    expectedDeposit: Number((getSiteSettings().promo || {}).deposit) || 100,
+    templates: (getSiteSettings().message_templates) || null
   });
   res.render('admin', { todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
   } catch (err) {
@@ -7799,7 +7871,7 @@ async function loadAdminNotifications() {
     }
   });
   const refundsOwed = (await orders.listByStates(['closed']))
-    .filter(o => (o.deposit_due || 0) > 0 && !o.deposit_refunded);
+    .filter(o => (o.deposit_due || 0) > 0 && !o.deposit_refunded && !o.deposit_kept);
   const negativeReviews = reviews
     .filter(r => r && r.private && !r.handled)
     .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
@@ -9412,10 +9484,9 @@ app.post('/admin/customers/:id/refund', requireAuth, asyncRoute(async (req, res)
   res.redirect(back);
 }));
 
-app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
-  const { status } = req.body;
-  const existing = getCustomer(req.params.id);
-  if (!existing) return res.redirect('/admin?tab=customers&msg=error');
+function setCustomerStatus(id, status) {
+  const existing = getCustomer(id);
+  if (!existing) return null;
   const wasActive = existing.status === 'renting' || existing.status === 'bought';
   const isActive = status === 'renting' || status === 'bought';
   const isUpcoming = String(existing.game_id).startsWith('upcoming_');
@@ -9433,13 +9504,19 @@ app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
   }
   // Free linked account slot(s) when customer is no longer active
   if (wasActive && !isActive) {
-    freeAccountSlotsForCustomer(parseInt(req.params.id), { how: 'returned' });
+    freeAccountSlotsForCustomer(parseInt(id), { how: 'returned' });
   } else if (wasActive && isActive && existing.status !== status) {
     // Toggling renting ↔ bought on the same linked slot — keep slot.status in sync
-    const linkedAssign = findAccountAssignmentForCustomer(parseInt(req.params.id));
+    const linkedAssign = findAccountAssignmentForCustomer(parseInt(id));
     if (linkedAssign) refreshAccountAssignment(linkedAssign, { customerName: existing.customer_name, endDate: existing.end_date, status });
   }
-  db.get('customers').find({ id: parseInt(req.params.id) }).assign({ status }).write();
+  db.get('customers').find({ id: parseInt(id) }).assign({ status }).write();
+  return existing;
+}
+
+app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
+  const existing = setCustomerStatus(req.params.id, req.body.status);
+  if (!existing) return res.redirect('/admin?tab=customers&msg=error');
   const back = req.body && req.body.return_to === 'returns' ? 'returns' : 'customers';
   res.redirect('/admin?tab=' + back + '&msg=customer_updated');
 });

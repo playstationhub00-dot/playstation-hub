@@ -1,0 +1,28 @@
+<button type="button" class="rd-btn rd-btn-sm rd-copy" data-act="copy">Copy Messenger reply</button>
+<button type="button" class="rd-btn rd-btn-sm rd-more" data-act="more" aria-label="More actions" aria-haspopup="menu">⋯</button>
+<textarea class="rd-reply" hidden readonly data-no-dirty><%= row.reply %></textarea>
+<div class="rd-pop" hidden>
+  <% if (row.emailMask && row.accountId != null) { %>
+    <span class="mask-value"><%= row.emailMask %></span>
+    <button type="button" class="mask-reveal rd-mi" data-mask-kind="account_email" data-mask-subject="<%= row.accountId %>">Reveal email<small><%= row.accountLabel %> · <%= row.emailMask %></small></button>
+  <% } else { %>
+    <button type="button" class="rd-mi rd-off" disabled>Reveal email<small><%= row.accountLabel ? 'No email stored on this account.' : 'No account is linked to this rental.' %></small></button>
+  <% } %>
+  <% if (row.canMarkReturned && !showReturnedOnFace) { %>
+  <form method="POST" action="/admin/customers/status/<%= row.customerId %>" data-confirm-kind="bulk" data-confirm-title="Mark this rental returned?" data-confirm-body="This marks the customer as done and frees the account slot. You can put them back to renting from Customers." data-confirm-ok="Mark returned">
+    <input type="hidden" name="status" value="done">
+    <input type="hidden" name="return_to" value="returns">
+    <button type="submit" class="rd-mi">Mark returned<small>Marks the customer done and frees the account slot.</small></button>
+  </form>
+  <% } %>
+  <% if (row.canKeep) { %>
+    <button type="button" class="rd-mi" data-act="keep">Keep / forfeit deposit…<small>For late or unreturned rentals. A reason is required.</small></button>
+  <% } else { %>
+    <button type="button" class="rd-mi rd-off" disabled>Keep / forfeit deposit…<small><%= row.keepSkip %></small></button>
+  <% } %>
+  <% if (row.ref) { %>
+    <button type="button" class="rd-mi" data-act="view" data-ref="<%= row.ref %>">View order<small><%= row.ref %></small></button>
+  <% } else { %>
+    <button type="button" class="rd-mi rd-off" disabled>View order<small>No order is linked to this rental.</small></button>
+  <% } %>
+</div>
