@@ -6330,17 +6330,19 @@ app.post('/admin/online', requireAuth, (req, res) => {
 // paid here.
 app.post('/admin/orders/:ref/refunded', requireAuth, async (req, res) => {
   const back = req.body && req.body.return_to === 'returns' ? 'returns' : 'orders';
+  const customers = getCustomers() || [];
   const order = await orders.getByRef(req.params.ref);
-  const decision = returnsLib.refundDecision(order);
+  const decision = returnsLib.refundDecision(order, customers);
   if (!decision.ok) {
     const code = decision.code === 'unconfirmed' ? 'refund_confirm_first'
+      : decision.code === 'still_renting' ? 'refund_return_first'
       : decision.code === 'kept' ? 'refund_was_kept'
       : decision.code === 'refunded' ? 'refund_already_marked'
       : decision.code === 'none' ? 'refund_no_deposit'
       : 'refund_missing_order';
     return res.redirect('/admin?tab=' + back + '&msg=' + code);
   }
-  await orders.markRefunded(req.params.ref);
+  await orders.markRefunded(req.params.ref, customers);
   res.redirect('/admin?tab=' + back + '&msg=refund_marked');
 });
 
@@ -6398,7 +6400,7 @@ app.post('/admin/returns/bulk-refunded', requireAuth, async (req, res) => {
       skipped.push({ ref: order ? order.ref : ref, name, reason });
       continue;
     }
-    const wrote = await orders.markRefunded(ref);
+    const wrote = await orders.markRefunded(ref, customers);
     if (!wrote) skipped.push({ ref: order ? order.ref : ref, name, reason: 'could not update that order' });
     else done.push({ ref: order.ref, name });
   }
