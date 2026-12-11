@@ -1,7 +1,6 @@
   <div class="tab-panel" id="tab-orders">
     <%- include('orders/strip') %>
-    <%- include('orders/needs-you') %>
-    <%- include('orders/ledger') %>
+    <%- include('orders/cards') %>
     <%
       const payChoices = (typeof markPaidChoices === 'function')
         ? markPaidChoices((settings && settings.payment_methods) || [])

@@ -140,44 +140,21 @@ async function main() {
   const login = await post('/admin/login', { password: TEST_PASSWORD });
   const cookie = (login.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
   const page = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
-  const start = page.indexOf('data-oq-group="bygame"');
-  assert.ok(start > 0, 'the By game board is on the Orders tab');
-  const board = page.slice(start, page.indexOf('oq-ledger-h', start));
-  const card = key => {
-    const i = board.indexOf('data-oq-card="' + key + '"');
-    if (i < 0) return '';
-    const next = board.indexOf('data-oq-card="', i + 10);
-    return board.slice(i, next > 0 ? next : undefined);
+  const slice = ref => {
+    const i = page.indexOf('data-ref="' + ref + '"');
+    assert.ok(i > 0, ref);
+    const next = page.indexOf('<article', i + 10);
+    return page.slice(i, next > 0 ? next : i + 8000);
   };
 
-  await okAsync('the old Follow-ups and Waitlist groups are replaced by the board', async () => {
+  await okAsync('each waiting person is one card in the right tab, with their own action', async () => {
     assert.ok(!page.includes('data-oq-group="followups"') && !page.includes('data-oq-group="waitlist"'));
-  });
-
-  await okAsync('cards with a free slot first (PS Plus Non-Trophy, Zzyzx Free Trophy), then most people', async () => {
-    assert.deepStrictEqual([...board.matchAll(/data-oq-card="([^"]+)"/g)].map(m => m[1]),
-      ['psplus|nt', '1|tr', '2|tr', 'psplus|tr', 'upcoming_7|tr']);
-  });
-
-  await okAsync('free-slot cards are tagged with the game page\'s and PS Plus\'s counts and start open', async () => {
-    assert.ok(card('1|tr').startsWith('data-oq-card="1|tr" open>'));
-    assert.ok(card('1|tr').includes('<span class="oq-card-free-tag">🟢 1 slot free</span>'));
-    assert.ok(card('psplus|nt').includes('<span class="oq-card-free-tag">🟢 2 slots free</span>'));
-  });
-
-  await okAsync('a full game, a full PS Plus type and a Coming Soon game get no tag and start folded', async () => {
-    for (const key of ['2|tr', 'psplus|tr', 'upcoming_7|tr']) {
-      assert.ok(card(key).startsWith('data-oq-card="' + key + '">'), key + ' folded');
-      assert.ok(!card(key).includes('oq-card-free-tag'), key + ' no tag');
-    }
-    assert.ok(card('2|tr').includes('<span class="oq-card-n">1 waiting · 1 didn&#39;t pay</span>'));
-    assert.ok(card('upcoming_7|tr').includes('<span class="oq-card-n">1 didn&#39;t pay · Coming Soon</span>'));
-  });
-
-  await okAsync('every person is in their card with their own buttons', async () => {
-    assert.ok(card('2|tr').includes('action="/admin/orders/PH-0502/slot-given"'));
-    assert.ok(card('2|tr').includes('action="/admin/orders/PH-0503/mark-paid"'));
-    assert.ok(card('psplus|nt').includes('action="/admin/orders/PH-0504/slot-given"'));
+    assert.ok(slice('PH-0501').includes('data-tab="line"'));
+    assert.ok(slice('PH-0502').includes('action="/admin/orders/PH-0502/slot-given"'));
+    assert.ok(slice('PH-0503').includes('data-tab="wait"'));
+    assert.ok(slice('PH-0503').includes('action="/admin/orders/PH-0503/mark-paid"'));
+    assert.ok(slice('PH-0504').includes('action="/admin/orders/PH-0504/slot-given"'));
+    assert.ok(slice('PH-0505').includes('data-tab="wait"'));
   });
 
   console.log('\n' + passed + ' assertions passed\n');

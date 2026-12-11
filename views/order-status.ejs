@@ -32,7 +32,9 @@
     closed:            { title: 'Rental complete',         sub: 'Thanks for renting with us!' },
     // The owner's "Slot given" closes a waiting-list entry the same way, but the
     // customer got their account — so it must not read as a refusal.
-    cancelled:         order.slot_given_at
+    cancelled:         order.priority_removed
+                         ? { title: 'Priority entry removed', sub: 'Your priority entry was removed from the line. You can join again anytime.' }
+                         : order.slot_given_at
                          ? { title: '✅ Slot given',          sub: 'You\'re all set — this waiting-list entry is closed.' }
                          : { title: 'Order cancelled',         sub: 'This order is no longer active.' },
     payment_rejected:  { title: 'Payment not confirmed',   sub: 'We couldn\'t match your payment. Please send proof again.' },

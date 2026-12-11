@@ -1,0 +1,225 @@
+<%
+  const view = (typeof orderCardsView !== 'undefined' && orderCardsView) || { tabs: [], panes: [], older: [], games: [], activeTab: 'needs', day: { created: 0, paid: 0, money: 0 }, paymongo: false };
+  const day = view.day || { created: 0, paid: 0, money: 0 };
+  const peso = n => '₱' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const handle = String((settings && settings.fb_page_username) || 'PlaystationHub00').replace(/[^A-Za-z0-9._]/g, '') || 'PlaystationHub00';
+  const enc = s => encodeURIComponent(s == null ? '' : String(s));
+  const period = typeof orderPeriod !== 'undefined' ? orderPeriod : '';
+  const years = typeof orderYears !== 'undefined' ? orderYears : [];
+  const periods = typeof orderPeriods !== 'undefined' ? orderPeriods : [];
+  const periodLabel = p => {
+    if (!p) return 'Last 3 months';
+    if (p === 'all') return 'All time';
+    if (/^\d{4}$/.test(p)) return p;
+    const parts = String(p).split('-');
+    if (parts.length < 2) return p;
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  };
+%>
+<section class="oc-totals" aria-label="Today's totals">
+  <div class="oc-tile"><small>New orders today</small><b><%= day.created %></b><span>since midnight, Philippines time</span></div>
+  <div class="oc-tile"><small>Paid today</small><b><%= day.paid %></b><span>payments confirmed</span></div>
+  <div class="oc-tile oc-tile-money"><small>Money in today</small><b><%= peso(day.money) %></b><span>includes refundable deposits</span></div>
+</section>
+
+<div class="oc-tools">
+  <div class="oc-search">
+    <span aria-hidden="true">🔎</span>
+    <input id="ocSearch" type="search" placeholder="Search name, ref or game" autocomplete="off" aria-label="Search orders" data-no-dirty value="<%= typeof orderQuery !== 'undefined' ? orderQuery : '' %>">
+    <button type="button" class="oc-clear" id="ocClear" hidden>Clear</button>
+  </div>
+  <button type="button" class="oc-btn" id="ocFiltersBtn" aria-expanded="false">Filters</button>
+</div>
+<div class="oc-filters" id="ocFilters">
+  <label>Order type
+    <select id="ocType" data-no-dirty data-ss-skip aria-label="Order type">
+      <option value="all">All types</option>
+      <option value="rental">Rentals</option>
+      <option value="purchase">Purchases</option>
+      <option value="reservation">Reservations and priority</option>
+    </select>
+  </label>
+  <label>Game
+    <select id="ocGame" data-no-dirty data-ss-skip aria-label="Game">
+      <option value="">All games</option>
+      <% (view.games || []).forEach(name => { %><option value="<%= name %>"><%= name %></option><% }) %>
+    </select>
+  </label>
+  <form method="GET" action="/admin" data-no-dirty>
+    <input type="hidden" name="tab" value="orders">
+    <label>Done tab shows
+      <select name="operiod" id="ocPeriod" data-no-dirty data-ss-skip aria-label="Period" onchange="this.form.submit()">
+        <option value="" <%= period === '' ? 'selected' : '' %>>Last 3 months</option>
+        <option value="all" <%= period === 'all' ? 'selected' : '' %>>All time</option>
+        <% years.forEach(y => { %><option value="<%= y %>" <%= period === y ? 'selected' : '' %>><%= y %></option><% }) %>
+        <% periods.forEach(p => { %><option value="<%= p %>" <%= period === p ? 'selected' : '' %>><%= periodLabel(p) %></option><% }) %>
+      </select>
+    </label>
+  </form>
+</div>
+<p class="oc-also" id="ocAlso" hidden></p>
+
+<nav class="oc-tabs" role="tablist" aria-label="Order groups">
+  <% (view.tabs || []).forEach(tab => { %>
+  <button type="button" class="oc-tab<%= tab.id === view.activeTab ? ' on' : '' %><%= tab.id === 'needs' && tab.count && tab.id !== view.activeTab ? ' hot' : '' %><%= tab.count ? '' : ' zero' %>" data-tab="<%= tab.id %>" role="tab" aria-selected="<%= tab.id === view.activeTab ? 'true' : 'false' %>">
+    <span><%= tab.label %></span><span class="n"><%= tab.count %></span>
+  </button>
+  <% }) %>
+</nav>
+
+<% (view.panes || []).forEach(pane => { %>
+<section class="oc-pane<%= pane.id === view.activeTab ? ' on' : '' %>" data-pane="<%= pane.id %>" <%= pane.id === view.activeTab ? '' : 'hidden' %>>
+  <% if (!pane.groups.length) { %>
+  <div class="oc-empty"><%= pane.id === 'needs' ? 'Nothing needs you right now.' : 'Nothing here.' %></div>
+  <% } else { %>
+  <label class="oc-pickall"><input type="checkbox" class="oc-pick-all" data-pane-pick="<%= pane.id %>" aria-label="Select all in this tab"> Select all <span class="oc-pick-n"><%= pane.count %></span> in this tab</label>
+  <% pane.groups.forEach(group => { %>
+  <h3 class="oc-grp" data-oq-group="<%= group.id %>"><%= group.label %> <span><%= group.cards.length %></span></h3>
+  <% group.cards.forEach(card => {
+    const odOrder = null;
+    const chat = card.psid
+      ? 'https://www.facebook.com/messages/t/' + card.psid
+      : 'http://m.me/' + handle + '?ref=' + enc(card.ref);
+  %>
+  <article class="oc t-<%= card.tab === 'needs' ? 'need' : card.tab %><%= card.proof ? ' has-thumb' : '' %><%= card.overdue || card.tone === 'er' ? ' bad' : '' %>"
+    data-ref="<%= card.ref %>" data-tab="<%= card.tab %>" data-group="<%= card.group %>" data-kind="<%= card.kind %>"
+    data-game="<%= card.game %>" data-q="<%= card.search %>"
+    data-reply="<%= enc(card.reply) %>" data-reply-alt="<%= enc(card.replyAlt) %>"
+    data-code="<%= card.qr %>" data-release="<%= enc(card.releaseMsg || '') %>"
+    data-bulk-cancel="<%= card.bulkCancel %>" data-bulk-cancel-why="<%= card.bulkCancelReason %>"
+    data-bulk-delete="<%= card.bulkDelete %>" data-bulk-delete-why="<%= card.bulkDeleteReason %>"
+    data-name="<%= card.name %>" data-priority="<%= card.priority ? '1' : '0' %>"
+    data-od-open="1" data-detail="<%= JSON.stringify(card.detail || {}) %>">
+    <label class="oc-ck"><input type="checkbox" class="oc-pick" aria-label="Select <%= card.ref %>"></label>
+    <div class="oc-body">
+      <div class="oc-top">
+        <span class="oc-name"><%= card.name %><% if (card.name) { %><%- include('../loyalty-badge', { name: card.name, rowId: card.customerId }) %><% } %></span>
+        <span class="oc-ref"><%= card.ref %></span>
+        <span class="oc-chip oc-chip-<%= card.tone %>"><%= card.chip %></span>
+        <time class="oc-age" datetime="<%= card.createdAt %>"><%= card.createdAt ? String(card.createdAt).slice(0, 16).replace('T', ' ') : '' %></time>
+      </div>
+      <div class="oc-line">
+        <span class="oc-game"><%= card.game %></span>
+        <span class="oc-slot oc-slot-<%= card.type %>"><%= card.typeLabel %></span>
+        <% if (card.plan) { %><span><%= card.plan %></span><% } %>
+        <b><%= card.amount %></b>
+      </div>
+      <% if (card.newSlot) { %>
+        <% if (card.newSlotShort) { %><span class="oq-newslot-flag">🆕 New slot</span>
+        <% } else if (pane.id === 'needs' && card.group === 'codes') { %><span class="oq-badge oq-badge-newslot">🆕 New slot needed — add a <%= card.typeLabel %> account for <%= card.game %></span>
+        <% } else { %><span class="oq-newslot-flag">🆕 New slot needed — add a <%= card.typeLabel %> account for <%= card.game %></span><% } %>
+      <% } %>
+      <div class="oc-ctx<%= card.overdue ? ' bad' : '' %>">
+        <% if (card.qr) { %><code><%= card.qr %></code><% } %>
+        <% if (card.qrExpires) { %><span class="oc-timer" data-expires="<%= card.qrExpires %>">--:--</span><% } %>
+        <% if (card.hold) { %><span><%= card.hold %></span><% } %>
+        <% if (card.reminded) { %><span class="rem-badge <%= card.reminded === 'last_call' ? 'rem-today' : 'rem-tomorrow' %>"><%= card.reminded === 'last_call' ? 'Last call' : 'Reminded' %></span><% } %>
+        <% if (card.overdue) { %><span>Return overdue<%= card.end ? ' · ended ' + card.end : '' %></span><% } %>
+        <% if (card.daysLeft != null && !card.overdue && card.tab === 'active' && card.plan !== 'Permanent') { %><span>Ends <%= card.end %> · <%= card.daysLeft %> days left</span><% } %>
+        <% if (card.proof) { %><span class="oc-shot-label">Screenshot</span><% } %>
+      </div>
+    </div>
+    <% if (card.proof) { %>
+    <button type="button" class="oc-thumb" data-proof="<%= card.proof %>" aria-label="Payment screenshot for <%= card.ref %>">
+      <img src="<%= card.proof %>" alt="Payment screenshot, TEST DATA">
+    </button>
+    <% } %>
+    <div class="oc-act">
+      <% if (card.main.post === 'payment-link') { %>
+      <button type="button" class="oc-btn oc-btn-gold oq-paylink" data-ref="<%= card.ref %>"><%= card.main.label %></button>
+      <% } else if (card.main.post) { %>
+      <form method="POST" action="/admin/orders/<%= card.ref %>/<%= card.main.post %>"
+        <% if (card.main.post === 'mark-paid') { %>data-mark-ref="<%= card.ref %>" data-mark-name="<%= card.name %>" data-mark-game="<%= card.game %>" data-mark-type="<%= card.typeLabel %>" data-mark-plan="<%= card.plan %>" data-mark-amount="<%= card.amount %>" data-mark-deposit="0"<% } %>
+        <% if (card.main.post === 'slot-given') { %>onsubmit="return confirm('Mark the slot as given to ' + <%= JSON.stringify(card.name) %> + ' (' + <%= JSON.stringify(card.ref) %> + ')?\n\nThey leave the line and the record is kept. A ₱100 priority fee stops counting as money — it\'s already in the rent you recorded.');"<% } %>>
+        <button type="submit" class="oc-btn oc-btn-gold"><%= card.main.label %></button>
+      </form>
+      <% } else if (card.main.extend) { %>
+      <button type="button" class="oc-btn oc-btn-gold cst-extend" data-id="<%= card.extend ? card.extend.id : '' %>" data-name="<%= card.extend ? card.extend.name : card.name %>" data-game="<%= card.extend ? card.extend.game : card.game %>" data-end="<%= card.extend ? card.extend.end : card.end %>" data-p7="<%= card.extend ? card.extend.p7 : 0 %>" data-p30="<%= card.extend ? card.extend.p30 : 0 %>" data-today="<%= card.extend ? card.extend.today : '' %>"><%= card.main.label %></button>
+      <% } else if (card.main.go) { %>
+      <button type="button" class="oc-btn oc-btn-gold" data-go-soon="1"><%= card.main.label %></button>
+      <% } else if (card.main.copy) { %>
+      <button type="button" class="oc-btn oc-btn-gold" data-copy="<%= card.main.copy %>"><%= card.main.label %></button>
+      <% } else { %>
+      <button type="button" class="oc-btn" data-open-detail="1"><%= card.main.label %></button>
+      <% } %>
+      <% if (!card.main.copy) { %>
+      <button type="button" class="oc-btn" data-copy="reply">Copy Messenger reply</button>
+      <% } %>
+      <details class="oc-more">
+        <summary class="oc-btn">More</summary>
+        <div class="oc-menu" role="menu">
+          <% let openedDanger = false; card.more.forEach(action => { %>
+          <% if (action.sep && !openedDanger) { openedDanger = true; %><hr><% } %>
+          <% if (action.post === 'delete') { %>
+          <form method="POST" action="/admin/orders/<%= card.ref %>/delete" data-confirm-title="Erase order <%= card.ref %> completely?" data-confirm-body="Its customer record and money go too. This cannot be undone." data-confirm-ok="Erase order">
+            <button type="submit" class="oc-menu-btn danger"><%= action.label %></button>
+          </form>
+          <% } else if (action.post === 'mark-paid') { %>
+          <form method="POST" action="/admin/orders/<%= card.ref %>/mark-paid" data-mark-ref="<%= card.ref %>" data-mark-name="<%= card.name %>" data-mark-game="<%= card.game %>" data-mark-type="<%= card.typeLabel %>" data-mark-plan="<%= card.plan %>" data-mark-amount="<%= card.amount %>" data-mark-deposit="0">
+            <button type="submit" class="oc-menu-btn"><%= action.label %></button>
+          </form>
+          <% } else if (action.post === 'rename') { %>
+          <form method="POST" action="/admin/orders/<%= card.ref %>/rename" class="oc-rename" data-no-dirty>
+            <input type="text" name="fb_name" value="<%= card.name %>" maxlength="80" aria-label="Name for <%= card.ref %>" data-no-dirty>
+            <button type="submit" class="oc-menu-btn"><%= action.label %></button>
+          </form>
+          <% } else if (action.post) { %>
+          <form method="POST" action="/admin/orders/<%= card.ref %>/<%= action.post %>"
+            <% if (action.post === 'cancel' && card.tab === 'wait') { %>onsubmit="return confirm('Cancel order ' + <%= JSON.stringify(card.ref) %> + '? The customer said no or never followed up. The record is kept, unlike Delete.');"<% } %>
+            <% if (action.post === 'cancel' && card.tab === 'line') { %>onsubmit="return confirm('Remove ' + <%= JSON.stringify(card.ref) %> + ' from the waiting list?');"<% } %>
+            <% if (action.post === 'priority-paid') { %>onsubmit="return confirm('Mark ' + <%= JSON.stringify(card.ref) %> + ' as priority paid?\n\nUse this when they sent the ₱100 outside the site. They move above everyone on a free entry, and the rest of the rent is still owed when a slot opens.');"<% } %>
+            <% if (action.post === 'undo-priority') { %>onsubmit="return confirm('Undo priority for ' + <%= JSON.stringify(card.ref) %> + '?\n\nThey go back to a free waiting-list entry, keeping their reference and their place in line. Use this if the ₱100 never actually arrived.');"<% } %>
+            <% if (action.post === 'reject') { %>onsubmit="return confirm('Send ' + <%= JSON.stringify(card.ref) %> + ' back? We could not find the payment.');"<% } %>>
+            <button type="submit" class="oc-menu-btn<%= action.danger ? ' danger' : '' %>"><%= action.label %></button>
+          </form>
+          <% } else if (action.id === 'delete-priority') { %>
+          <button type="button" class="oc-menu-btn danger" data-remove-priority="1"><%= action.label %></button>
+          <% } else if (action.copy) { %>
+          <button type="button" class="oc-menu-btn" data-copy="<%= action.copy %>"><%= action.label %></button>
+          <% } else if (action.href) { %>
+          <a class="oc-menu-btn" href="<%= action.href %>" target="_blank" rel="noopener"><%= action.label %></a>
+          <% } else if (action.chat) { %>
+          <a class="oc-menu-btn" href="<%= chat %>" target="_blank" rel="noopener"><%= action.label %></a>
+          <% } else if (action.details) { %>
+          <button type="button" class="oc-menu-btn" data-open-detail="1"><%= action.label %></button>
+          <% } %>
+          <% }) %>
+        </div>
+      </details>
+    </div>
+  </article>
+  <% }) %>
+  <% }) %>
+  <% } %>
+</section>
+<% }) %>
+
+<script type="application/json" id="ocOlder"><%- JSON.stringify(view.older || []).replace(/</g, '\\u003c') %></script>
+
+<div class="oc-bulk" id="ocBulk" role="region" aria-label="Selected orders">
+  <div class="oc-bulk-in">
+    <b><span id="ocBulkN">0</span> selected</b>
+    <button type="button" class="oc-btn" id="ocBulkCancel">Cancel selected</button>
+    <button type="button" class="oc-btn oc-btn-danger" id="ocBulkDelete">Delete selected</button>
+    <button type="button" class="oc-btn" id="ocBulkClear">Clear</button>
+  </div>
+</div>
+<form method="POST" action="/admin/orders/bulk-cancel" id="ocBulkCancelForm" hidden></form>
+<form method="POST" action="/admin/orders/bulk-delete" id="ocBulkDeleteForm" hidden></form>
+
+<div class="oc-modal" id="ocModal" hidden role="dialog" aria-modal="true" aria-labelledby="ocModalTitle">
+  <div class="oc-mbox">
+    <div class="oc-mhead"><h3 id="ocModalTitle"></h3><p id="ocModalSub"></p></div>
+    <div class="oc-mbody" id="ocModalBody"></div>
+    <div class="oc-mfoot">
+      <button type="button" class="oc-btn" id="ocModalCancel">Cancel</button>
+      <button type="button" class="oc-btn oc-btn-danger" id="ocModalOk" disabled>Confirm</button>
+    </div>
+  </div>
+</div>
+<div class="oc-lb" id="ocLb" hidden role="dialog" aria-modal="true" aria-label="Payment screenshot">
+  <button type="button" class="oc-btn" id="ocLbClose">Close</button>
+  <img id="ocLbImg" alt="Payment screenshot, TEST DATA">
+  <div class="oc-lb-cap" id="ocLbCap"></div>
+</div>
+<div class="oc-toast" id="ocToast" role="status"></div>

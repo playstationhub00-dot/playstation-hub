@@ -15,8 +15,7 @@ const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 const admin = fs.readFileSync(path.join(ROOT, 'views', 'admin.ejs'), 'utf8');
 const orderPage = fs.readFileSync(path.join(ROOT, 'views', 'order-status.ejs'), 'utf8');
 const customers = fs.readFileSync(path.join(ROOT, 'views', 'partials', 'admin', 'customers.ejs'), 'utf8');
-const ledger = fs.readFileSync(path.join(ROOT, 'views', 'partials', 'admin', 'orders', 'ledger.ejs'), 'utf8');
-const needsYou = fs.readFileSync(path.join(ROOT, 'views', 'partials', 'admin', 'orders', 'needs-you.ejs'), 'utf8');
+const cards = fs.readFileSync(path.join(ROOT, 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
 const settings = fs.readFileSync(path.join(ROOT, 'views', 'partials', 'admin', 'settings.ejs'), 'utf8');
 
 ok('server.js loads the loyalty library and builds one snapshot for the admin', () => {
@@ -59,8 +58,7 @@ ok('the admin has a Loyalty tab, and settings links there instead of repeating t
 
 ok('customer and order rows carry the reward badge', () => {
   assert.ok(customers.includes("include('loyalty-badge'"));
-  assert.ok(ledger.includes("include('../loyalty-badge'"));
-  assert.ok(needsYou.includes("include('../loyalty-badge'"));
+  assert.ok(cards.includes("include('../loyalty-badge'"));
 });
 
 console.log('\n' + passed + ' assertions passed\n');
