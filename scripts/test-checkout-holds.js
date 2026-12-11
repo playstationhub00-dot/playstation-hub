@@ -380,14 +380,16 @@ async function main() {
   // Admin login cookies are stored in Mongo. This test has no database, so
   // the ledger is rendered the same way the Orders tab includes it.
   const ejs = require('ejs');
-  const adminHtml = await ejs.renderFile(path.join(__dirname, '../views/partials/admin/orders/ledger.ejs'), {
+  const orderBoard = require('../lib/order-board');
+  const view = orderBoard.buildView([paidOrder, released, lineOrder], {
+    now: new Date(), period: 'all', paymongo: false, holds: require('../lib/holds')
+  });
+  const adminHtml = await ejs.renderFile(path.join(__dirname, '../views/partials/admin/orders/cards.ejs'), {
     orderPeriod: 'all',
     orderYears: ['2026'],
     orderPeriods: ['2026-11'],
-    ledgerStats: { total: 2, paidCount: 0, paidTotal: 0 },
-    ledgerGroups: [{ key: '2026-11', paidCount: 0, paidTotal: 0, orders: [paidOrder, released, lineOrder] }],
-    holdsLib: require('../lib/holds'),
-    reminderBadge: () => null
+    orderCardsView: view,
+    settings: {}
   });
   assert.ok(adminHtml.includes(after.json.ref));
   assert.ok(adminHtml.includes('gcash'));

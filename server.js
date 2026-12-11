@@ -29,6 +29,8 @@ const mask = require('./lib/mask');
 const revealLog = require('./lib/reveal-log');
 const markPaidMethod = require('./lib/mark-paid-method');
 const orderDetail = require('./lib/order-detail');
+const orderIncome = require('./lib/order-income');
+const orderBoard = require('./lib/order-board');
 const todayLib = require('./lib/today');
 const returnsLib = require('./lib/returns');
 const accountsViewLib = require('./lib/accounts-view');
@@ -6377,15 +6379,77 @@ app.post('/admin/orders/:ref/fix-purchase', requireAuth, async (req, res) => {
 // Takes the customer row with it for the same reason the Customers tab's
 // delete takes the order: the rental is recorded in both places, and removing
 // only one leaves its money counted on the other tab.
-app.post('/admin/orders/:ref/delete', requireAuth, async (req, res) => {
-  const ref = orders.parseOrderRef(req.params.ref);
-  const linked = ref
-    ? (getCustomers() || []).filter(c => c && c.order_ref === ref)
+// Hard delete. Paid priority entries are not erasable: the record has to stay
+// so a kept ₱100 still counts, and a refunded one is still visible as Removed.
+async function eraseOrder(ref) {
+  const clean = orders.parseOrderRef(ref);
+  const linked = clean
+    ? (getCustomers() || []).filter(c => c && c.order_ref === clean)
     : [];
   linked.forEach(c => removeCustomerRecord(c.id));
-  await orders.deleteOrder(req.params.ref);
+  await orders.deleteOrder(ref);
+}
+
+app.post('/admin/orders/:ref/delete', requireAuth, async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (order && order.state === 'reserved' && order.upgraded_from_waitlist) {
+    return res.redirect('/admin?tab=orders&msg=priority_no_erase');
+  }
+  await eraseOrder(req.params.ref);
   res.redirect('/admin?tab=orders&msg=order_deleted');
 });
+
+// Take a paid-priority entry out of the line and keep the record. The owner
+// says whether the ₱100 was refunded (stops counting) or kept (still income).
+// Coming Soon reservations and buy pre-orders share 'reserved' and are refused.
+app.post('/admin/orders/:ref/remove-priority', requireAuth, asyncRoute(async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (!order) return res.redirect('/admin?tab=orders&msg=order_stale');
+  if (!orderBoard.isPaidPriority(order)) {
+    return res.redirect('/admin?tab=orders&msg=order_bad_state');
+  }
+  const fee = String((req.body && req.body.fee) || '');
+  if (fee !== 'refunded' && fee !== 'kept') {
+    return res.redirect('/admin?tab=orders&msg=priority_fee_required');
+  }
+  const note = String((req.body && req.body.note) || '').trim().slice(0, 300);
+  const at = new Date().toISOString();
+  const r = await orders.transition(order.ref, 'cancelled', {
+    priority_removed: { fee, note, at }
+  });
+  if (!r) return res.redirect('/admin?tab=orders&msg=order_stale');
+  res.redirect('/admin?tab=orders&msg=priority_removed');
+}));
+
+// Delete selected. Paid priority rows become Removed (fee required). Unpaid,
+// free-line and plain cancelled rows are erased. Everything else is skipped.
+app.post('/admin/orders/bulk-delete', requireAuth, asyncRoute(async (req, res) => {
+  const refs = orderCleanup.parseRefs(req.body && req.body.refs);
+  if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');
+  const same = String((req.body && req.body.same_fee) || '');
+  let removed = 0;
+  let erased = 0;
+  let skipped = 0;
+  for (const ref of refs) {
+    const order = await orders.getByRef(ref);
+    const kind = orderBoard.bulkEraseKind(order);
+    if (kind === 'priority') {
+      const fee = String((req.body && (req.body['fee_' + ref] || req.body.same_fee)) || same);
+      if (fee !== 'refunded' && fee !== 'kept') { skipped++; continue; }
+      const note = String((req.body && req.body.note) || '').trim().slice(0, 300);
+      const r = await orders.transition(order.ref, 'cancelled', {
+        priority_removed: { fee, note, at: new Date().toISOString() }
+      });
+      if (r) removed++; else skipped++;
+    } else if (kind === 'erase') {
+      await eraseOrder(ref);
+      erased++;
+    } else {
+      skipped++;
+    }
+  }
+  res.redirect('/admin?tab=orders&msg=orders_bulk_deleted&n=' + erased + '&removed=' + removed + '&skipped=' + skipped);
+}));
 
 // Lightweight public index for the nav search box — small enough (~50 games) to ship
 // whole and filter client-side, so results appear with no per-keystroke round-trip.
@@ -7103,7 +7167,7 @@ app.get('/admin', requireAuth, async (req, res) => {
       }
     });
   }
-  const orderBoard = needsYouBoard.buildBoard({ waitlist: waitlistOrders, followUps: abandonedOrders, slotsFree: boardSlotsFree });
+  const needsBoard = needsYouBoard.buildBoard({ waitlist: waitlistOrders, followUps: abandonedOrders, slotsFree: boardSlotsFree });
   // Customers → Needs attention → Not paid yet: unpaid Quick Adds, oldest
   // first, each with a copy-ready reminder linking to their own order page
   // (where they can also pay). The link base matches the review asks.
@@ -7125,9 +7189,8 @@ app.get('/admin', requireAuth, async (req, res) => {
   // created_at-month attribution the orders ledger groups by, so the two
   // numbers can never disagree about which orders belong to the month.
   const thisMonthKey = new Date().toISOString().slice(0, 7);
-  const moneyThisMonth = paidPathOrders
-    .filter(o => orders.isPaid(o.state) && (o.created_at || '').slice(0, 7) === thisMonthKey)
-    .reduce((s, o) => s + (o.amount_due || 0) + (o.deposit_due || 0), 0);
+  const moneyThisMonth = orderIncome.sumIncome(paidPathOrders
+    .filter(o => orderIncome.countsAsIncome(o) && (o.created_at || '').slice(0, 7) === thisMonthKey));
   const allRecentOrders = paidPathOrders.filter(o => new Date(o.created_at) >= weekAgo);
   const startedCount = allRecentOrders.length;
   const completedCount = allRecentOrders.filter(o =>
@@ -7224,9 +7287,9 @@ app.get('/admin', requireAuth, async (req, res) => {
       ledgerGroups.push(g);
     }
     g.orders.push(o);
-    if (o.state !== 'waitlisted' && orders.isPaid(o.state)) {
+    if (orderIncome.countsAsIncome(o)) {
       g.paidCount++;
-      g.paidTotal += (o.amount_due || 0) + (o.deposit_due || 0);
+      g.paidTotal += orderIncome.incomeAmount(o);
     }
   });
   // Stat tiles. Scoped to the loaded period so they describe what is on screen,
@@ -7235,9 +7298,8 @@ app.get('/admin', requireAuth, async (req, res) => {
     needsYou: orderQueue.length,
     qrLive: orderQueue.filter(o => o.state === 'qr_pending').length,
     out: allOrders.filter(o => orders.OUT_STATES.includes(o.state)).length,
-    paidCount: ledgerOrders.filter(o => o.state !== 'waitlisted' && orders.isPaid(o.state)).length,
-    paidTotal: ledgerOrders.filter(o => o.state !== 'waitlisted' && orders.isPaid(o.state))
-      .reduce((s, o) => s + (o.amount_due || 0) + (o.deposit_due || 0), 0),
+    paidCount: ledgerOrders.filter(o => orderIncome.countsAsIncome(o)).length,
+    paidTotal: orderIncome.sumIncome(ledgerOrders.filter(o => orderIncome.countsAsIncome(o))),
     unpaid: ledgerOrders.filter(o => ['awaiting_payment', 'payment_rejected'].includes(o.state)).length,
     cancelled: ledgerOrders.filter(o => o.state === 'cancelled').length,
     total: ledgerOrders.length
@@ -7250,7 +7312,7 @@ app.get('/admin', requireAuth, async (req, res) => {
   const orderedSessionIds = new Set(sessionedOrders.map(o => o.session_id));
   const paidSessionIds = new Set(
     sessionedOrders
-      .filter(o => !orders.PAID_EXCLUDED_STATES.includes(o.state))
+      .filter(o => !orders.PAID_EXCLUDED_STATES.includes(o.state) || orderIncome.removedFee(o) === 'kept')
       .map(o => o.session_id)
   );
   const messageTaps = db.get('message_taps').value() || [];
@@ -7407,6 +7469,17 @@ app.get('/admin', requireAuth, async (req, res) => {
   customers.forEach(c => {
     if (!c || c.status !== 'renting') return;
     extendTiers[c.id] = extendTierFor(c, qaPromo);
+  });
+  const orderCardsView = orderBoard.buildView(allOrders, {
+    now: new Date(),
+    period: orderPeriod,
+    paymongo: paymongoMode !== 'none',
+    customers,
+    paymentMethods: (getSiteSettings().payment_methods) || [],
+    extendTiers,
+    today: todayManila,
+    holds: holdsLib,
+    reminderBadge: paymentReminders.reminderBadge
   });
   // The Full-price toggle needs the undiscounted number alongside the promo
   // one, off the same helpers with the discount flags switched off rather
@@ -7670,7 +7743,7 @@ app.get('/admin', requireAuth, async (req, res) => {
     slotHistory: db.get('slot_history').value() || [],
     expectedDeposit: Number((getSiteSettings().promo || {}).deposit) || 100
   });
-  res.render('admin', { todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
+  res.render('admin', { todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
   } catch (err) {
     // Behind requireAuth, so the detail is only ever shown to the owner.
     // It is deliberately the real message and stack: a generic "something

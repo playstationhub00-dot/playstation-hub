@@ -416,17 +416,20 @@ run.push(() => check('the module loads', () => {
   }));
 
   rest.push(() => check('the Didn\'t pay row wears a reminder badge', () => {
-    const file = path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'ledger.ejs');
+    const file = path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs');
     const reminded = order({
       payment_reminders: { last_call: { status: 'sent', sent_at: NOW.toISOString() } }
     });
+    const orderBoard = require('../lib/order-board');
+    const view = orderBoard.buildView([reminded, order({ ref: 'PH-0309' })], {
+      now: NOW, period: 'all', paymongo: false, reminderBadge: pr.reminderBadge
+    });
     const html = ejs.render(fs.readFileSync(file, 'utf8'), {
-      ledgerGroups: [{ key: '2026-09', paidCount: 0, paidTotal: 0, orders: [reminded, order({ ref: 'PH-0309' })] }],
-      orderPeriod: '2026-09',
+      orderCardsView: view,
+      orderPeriod: 'all',
       orderPeriods: ['2026-09'],
       orderYears: ['2026'],
-      ledgerStats: { paidCount: 0, paidTotal: 0, total: 2 },
-      reminderBadge: pr.reminderBadge
+      settings: {}
     }, { filename: file });
     assert.ok(html.includes('Last call'), html.slice(html.indexOf('PH-0301'), html.indexOf('PH-0301') + 500));
     const other = html.slice(html.indexOf('PH-0309'), html.indexOf('PH-0309') + 400);

@@ -5,6 +5,7 @@
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-shell.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/admin-settings-ui.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/css/admin-orders.css?v=<%= assetV %>">
   <style>
     /* ── App shell: fixed full-height sidebar + fluid content ──
        The content area is deliberately unconstrained (no max-width): this is a
@@ -593,6 +594,10 @@ function switchTab(name, nav) {
     const bulkSkipped = psnCount('skipped');
     messages.orders_bulk_cancelled = '🚫 Cancelled ' + psnPlural(bulkN, 'order') + '.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped — they changed meanwhile.' : '');
     messages.orders_bulk_none = 'Nothing was selected.';
+    messages.priority_removed = 'Priority entry removed from the line. The record stays in Done.';
+    messages.priority_fee_required = 'Choose whether the ₱100 was refunded or kept.';
+    messages.priority_no_erase = 'Paid priority entries stay on record. Use Delete paid priority so you can say whether the ₱100 was refunded or kept.';
+    messages.orders_bulk_deleted = 'Deleted ' + (parseInt(params.get('n'), 10) || 0) + ', removed ' + (parseInt(params.get('removed'), 10) || 0) + ' priority ' + ((parseInt(params.get('removed'), 10) || 0) === 1 ? 'entry' : 'entries') + (parseInt(params.get('skipped'), 10) ? '. ' + params.get('skipped') + ' skipped.' : '.');
     const text = (messages[msg] || '').replace('{summary}', psnSummary.charAt(0).toUpperCase() + psnSummary.slice(1));
     if (text) {
       const toast = document.createElement('div');

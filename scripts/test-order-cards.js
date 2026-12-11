@@ -1,0 +1,381 @@
+// Run: node scripts/test-order-cards.js
+//
+// Orders cards: every state lands in one tab, one main button, Delete paid
+// priority only for a real ₱100 entry, and that route refuses Coming Soon and
+// pre-orders. Kept ₱100 stays in the income totals. Refunded does not. The
+// entry leaves the queue. Hard delete refuses paid priority.
+const assert = require('assert');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const board = require('../lib/order-board');
+const income = require('../lib/order-income');
+const today = require('../lib/today');
+const dashboard = require('../lib/dashboard');
+const funnel = require('../lib/funnel');
+const traffic = require('../lib/traffic');
+const queue = require('../lib/queue');
+const { statusLabel } = require('../lib/order-status-label');
+
+let passed = 0;
+function ok(desc, fn) { fn(); passed++; console.log('  ok - ' + desc); }
+
+const base = (ref, state, extra) => Object.assign({
+  ref, state, fb_name: 'Ana Cruz', game_title: 'Tekken 8', game_id: 1, account_type: 'nt',
+  days: 30, amount_due: 349, deposit_due: 0, created_at: '2026-11-01T02:00:00.000Z',
+  state_history: [{ state, at: '2026-11-01T02:00:00.000Z' }]
+}, extra || {});
+
+const ALL = [
+  base('PH-1', 'verifying_payment'),
+  base('PH-1b', 'verifying_payment', { is_reservation: true, upcoming_game_id: 9, game_title: 'Soon Game' }),
+  base('PH-2', 'qr_pending'),
+  base('PH-3', 'verifying_return', { deposit_due: 100 }),
+  base('PH-4', 'closed', { deposit_due: 100, deposit_refunded: false }),
+  base('PH-5', 'awaiting_payment'),
+  base('PH-6', 'payment_rejected'),
+  base('PH-7', 'awaiting_payment', { customer_id: 4, settle_state: 'active' }),
+  base('PH-8', 'awaiting_payment', { upgraded_from_waitlist: true, is_reservation: true, amount_due: 100 }),
+  base('PH-9', 'waitlisted', { is_waitlist: true, amount_due: 0 }),
+  base('PH-10', 'reserved', { upgraded_from_waitlist: true, amount_due: 100, remaining_due: 249 }),
+  base('PH-11', 'reserved', { upcoming_game_id: 9, is_reservation: true, game_title: 'Soon Game' }),
+  base('PH-12', 'reserved', { is_buy: true, upcoming_game_id: 9, is_reservation: true, game_title: 'Soon Game' }),
+  base('PH-13', 'awaiting_qr'),
+  base('PH-14', 'awaiting_qr', { released_at: '2026-11-02T00:00:00.000Z' }),
+  base('PH-15', 'active'),
+  base('PH-16', 'active', { is_buy: true, days: null }),
+  base('PH-17', 'awaiting_return', { end_date: '2020-01-01' }),
+  base('PH-18', 'closed', { deposit_due: 0 }),
+  base('PH-19', 'cancelled'),
+  base('PH-20', 'cancelled', { slot_given_at: '2026-11-02T00:00:00.000Z' }),
+  base('PH-21', 'cancelled', { priority_removed: { fee: 'refunded', note: 'internal', at: '2026-11-02T00:00:00.000Z' }, amount_due: 100 }),
+  base('PH-22', 'cancelled', { priority_removed: { fee: 'kept', note: 'internal', at: '2026-11-02T00:00:00.000Z' }, amount_due: 100, paid_at: '2026-11-04T02:00:00.000Z', created_at: '2026-11-04T01:00:00.000Z' })
+];
+
+ok('every state lands in exactly one tab', () => {
+  const seen = {};
+  ALL.forEach(o => {
+    const tab = board.tabOf(o);
+    assert.ok(board.TAB_IDS.includes(tab), o.ref + ' ' + tab);
+    seen[o.state] = true;
+  });
+  ['awaiting_payment', 'verifying_payment', 'payment_rejected', 'awaiting_qr', 'qr_pending', 'active', 'awaiting_return', 'verifying_return', 'closed', 'reserved', 'waitlisted', 'cancelled']
+    .forEach(state => assert.ok(seen[state], state));
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-4')), 'needs');
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-18')), 'done');
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-10')), 'line');
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-11')), 'line');
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-17')), 'active');
+  assert.strictEqual(board.tabOf(ALL.find(o => o.ref === 'PH-21')), 'done');
+});
+
+ok('one main button per state', () => {
+  const ctx = { paymongo: true };
+  const label = ref => board.mainAction(ALL.find(o => o.ref === ref), ctx).label;
+  assert.strictEqual(label('PH-1'), 'Confirm payment');
+  assert.strictEqual(label('PH-1b'), 'Confirm reservation');
+  assert.strictEqual(label('PH-2'), 'Signed them in');
+  assert.strictEqual(label('PH-3'), 'Confirm return');
+  assert.strictEqual(label('PH-4'), 'Deposit sent back');
+  assert.strictEqual(label('PH-5'), 'Send payment link');
+  assert.strictEqual(label('PH-6'), 'Send payment link');
+  assert.strictEqual(label('PH-7'), 'Confirm payment');
+  assert.strictEqual(label('PH-8'), 'Mark ₱100 paid');
+  assert.strictEqual(label('PH-9'), 'Give slot');
+  assert.strictEqual(label('PH-10'), 'Give slot');
+  assert.strictEqual(label('PH-11'), 'Go to release');
+  assert.strictEqual(label('PH-12'), 'Go to release');
+  assert.strictEqual(label('PH-13'), 'Copy "send your QR"');
+  assert.strictEqual(label('PH-14'), 'Copy "it\'s out" message');
+  assert.strictEqual(label('PH-15'), 'Extend rental');
+  assert.strictEqual(label('PH-16'), 'Copy review request');
+  assert.strictEqual(label('PH-17'), 'Extend rental');
+  assert.strictEqual(label('PH-18'), 'Copy review request');
+  assert.strictEqual(label('PH-19'), 'View details');
+  assert.strictEqual(label('PH-20'), 'View details');
+  assert.strictEqual(label('PH-21'), 'View details');
+  assert.strictEqual(board.mainAction(ALL.find(o => o.ref === 'PH-5'), { paymongo: false }).label, 'Copy payment reminder');
+});
+
+ok('Delete paid priority is only on a reserved upgraded entry, and Erase is not', () => {
+  ALL.forEach(o => {
+    const ids = board.moreActions(o, { paymongo: true }).map(m => m.id);
+    if (o.ref === 'PH-10') {
+      assert.ok(ids.includes('delete-priority'), 'priority');
+      assert.ok(!ids.includes('erase'), 'no erase on paid priority');
+    } else {
+      assert.ok(!ids.includes('delete-priority'), o.ref);
+    }
+  });
+  assert.strictEqual(board.isPaidPriority(ALL.find(o => o.ref === 'PH-11')), false);
+  assert.strictEqual(board.isPaidPriority(ALL.find(o => o.ref === 'PH-12')), false);
+  const removed = board.moreActions(ALL.find(o => o.ref === 'PH-21'), {});
+  assert.deepStrictEqual(removed.map(m => m.id), ['details', 'chat']);
+});
+
+ok('chips come from the shared label, including Removed', () => {
+  assert.strictEqual(statusLabel(ALL.find(o => o.ref === 'PH-1')), 'Check payment');
+  assert.strictEqual(statusLabel(ALL.find(o => o.ref === 'PH-10')), '⭐ Priority');
+  assert.strictEqual(statusLabel(ALL.find(o => o.ref === 'PH-21')), 'Removed · ₱100 refunded');
+  assert.strictEqual(statusLabel(ALL.find(o => o.ref === 'PH-22')), 'Removed · ₱100 kept');
+  assert.strictEqual(statusLabel(ALL.find(o => o.ref === 'PH-17')), 'Return overdue');
+  assert.ok(!/credit card|debit card|card payment/i.test(ALL.map(o => statusLabel(o)).join(' ')));
+});
+
+ok('refunded drops the ₱100 from income and kept keeps it', () => {
+  const refunded = ALL.find(o => o.ref === 'PH-21');
+  const kept = ALL.find(o => o.ref === 'PH-22');
+  assert.strictEqual(income.countsAsIncome(refunded), false);
+  assert.strictEqual(income.incomeAmount(refunded), 0);
+  assert.strictEqual(income.countsAsIncome(kept), true);
+  assert.strictEqual(income.incomeAmount(kept), 100);
+  assert.strictEqual(income.sumIncome([refunded, kept, base('PH-X', 'cancelled', { amount_due: 100 })]), 100);
+  const mix = dashboard.paymentMix([kept, refunded, base('PH-Y', 'active', { amount_due: 50, payment_method: 'gcash', created_at: '2026-11-04T01:00:00.000Z' })], { from: '2026-11-01', to: '2026-11-30' });
+  const keptRow = mix.find(row => row.orders.some(o => o.ref === 'PH-22'));
+  assert.ok(keptRow, 'kept fee is in the payment mix');
+  assert.strictEqual(keptRow.amount, 100);
+  assert.ok(!mix.some(row => row.orders.some(o => o.ref === 'PH-21')));
+  const dead = funnel.deathPoints([refunded, kept]);
+  const cancelled = dead.find(row => row.state === 'cancelled');
+  assert.strictEqual(cancelled.count, 2);
+  assert.strictEqual(cancelled.value, 100);
+  const day = today.orderDayTotals([
+    kept,
+    refunded,
+    base('PH-N', 'awaiting_payment', { created_at: '2026-11-04T01:00:00.000Z', is_waitlist: false }),
+    base('PH-W', 'waitlisted', { created_at: '2026-11-04T01:00:00.000Z', is_waitlist: true, amount_due: 0 })
+  ], new Date('2026-11-04T05:30:00.000Z'));
+  assert.strictEqual(day.created, 2);
+  assert.strictEqual(day.paid, 1);
+  assert.strictEqual(day.money, 100);
+  const camps = traffic.campaignsFor(
+    [{ sessionId: 'abc', rows: [{ utm_campaign: 'launch', session_id: 'abc' }] }],
+    [Object.assign({}, kept, { session_id: 'abc' })]
+  );
+  assert.strictEqual(camps[0].revenue, 100);
+  const dropped = traffic.campaignsFor(
+    [{ sessionId: 'abc', rows: [{ utm_campaign: 'launch', session_id: 'abc' }] }],
+    [Object.assign({}, refunded, { session_id: 'abc' })]
+  );
+  assert.strictEqual(dropped[0].revenue, 0);
+});
+
+ok('a removed priority leaves the queue and the people behind move up', () => {
+  const rows = [
+    { ref: 'PH-A', state: 'reserved', upgraded_from_waitlist: true, account_type: 'nt', game_id: 1, created_at: '2026-05-20T00:00:00.000Z', fb_name: 'Ada' },
+    { ref: 'PH-B', state: 'waitlisted', account_type: 'nt', game_id: 1, created_at: '2026-05-21T00:00:00.000Z', fb_name: 'Ben' },
+    { ref: 'PH-C', state: 'waitlisted', account_type: 'nt', game_id: 1, created_at: '2026-05-22T00:00:00.000Z', fb_name: 'Cai' }
+  ];
+  const before = queue.buildQueue(rows, new Date('2026-06-01T00:00:00.000Z')).nt.map(r => r.ref + '#' + r.position);
+  assert.deepStrictEqual(before, ['PH-A#1', 'PH-B#2', 'PH-C#3']);
+  rows[0].state = 'cancelled';
+  rows[0].priority_removed = { fee: 'kept', note: '', at: '2026-06-01T00:00:00.000Z' };
+  const after = queue.buildQueue(rows, new Date('2026-06-01T00:00:00.000Z')).nt.map(r => r.ref + '#' + r.position);
+  assert.deepStrictEqual(after, ['PH-B#1', 'PH-C#2']);
+});
+
+ok('search matches name, ref and game, and replies never mention card payment', () => {
+  const o = base('PH-77', 'active', { fb_name: 'Maria Santos', game_title: 'Final Fantasy' });
+  assert.strictEqual(board.matchesQuery(o, 'maria'), true);
+  assert.strictEqual(board.matchesQuery(o, 'PH-77'), true);
+  assert.strictEqual(board.matchesQuery(o, 'fantasy'), true);
+  assert.strictEqual(board.matchesQuery(o, 'tekken'), false);
+  const blob = ALL.map(order => board.replyText(order, false) + '\n' + board.replyText(order, true)).join('\n');
+  assert.ok(!/credit card|debit card|card payment|\bvisa\b|\bmastercard\b/i.test(blob), blob.match(/card/i));
+  assert.ok(blob.includes('GCash'));
+  assert.ok(blob.includes('QR Ph'));
+});
+
+ok('bulk delete asks for the priority fee and skips paid, active, Coming Soon and removed', () => {
+  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-10')), 'priority');
+  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-5')), 'erase');
+  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-9')), 'erase');
+  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-19')), 'erase');
+  ['PH-11', 'PH-12', 'PH-15', 'PH-17', 'PH-21', 'PH-1'].forEach(ref => {
+    assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === ref)), 'skip', ref);
+  });
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-10')), 'skip');
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-7')), 'skip');
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-5')), 'cancel');
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-9')), 'cancel');
+});
+
+console.log('\n' + passed + ' unit checks passed\n');
+
+const PORT = 4677;
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'order-cards-'));
+const TEST_PASSWORD = 'throwaway-' + Math.random().toString(36).slice(2);
+fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
+  admin_password: TEST_PASSWORD,
+  site_settings: { fb_page_username: 'PlaystationHub00', promo: { enabled: false, discounts: { 7: 0, 30: 0 }, deposit: 100 }, payment_methods: [{ key: 'gcash', label: 'GCash', enabled: true }] },
+  games: [{ id: 1, title: 'Zzyzx Line', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, non_trophy_slots: 0, trophy_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 }],
+  upcoming: [{ id: 7, title: 'Zzyzx Soon', platform: 'PS5', release_date: '2099-01-01', non_trophy_slots: 1, trophy_slots: 1 }]
+}));
+process.env.PORT = String(PORT);
+process.env.DATA_DIR = DATA_DIR;
+process.env.MONGODB_URI = '';
+
+function matches(doc, filter) {
+  return Object.keys(filter || {}).every(k => {
+    const want = filter[k];
+    if (want && typeof want === 'object' && !Array.isArray(want)) {
+      if ('$in' in want) return want.$in.includes(doc[k]);
+      if ('$exists' in want) return (doc[k] !== undefined) === want.$exists;
+      return false;
+    }
+    return doc[k] === want;
+  });
+}
+function cursor(rows) {
+  const c = {
+    sort(spec) {
+      const [k, dir] = Object.entries(spec)[0];
+      rows = rows.slice().sort((a, b) => String(a[k] || '').localeCompare(String(b[k] || '')) * dir);
+      return c;
+    },
+    limit(n) { rows = rows.slice(0, n); return c; },
+    async toArray() { return rows.map(r => JSON.parse(JSON.stringify(r))); },
+    async next() { return rows[0] ? JSON.parse(JSON.stringify(rows[0])) : null; }
+  };
+  return c;
+}
+const docs = [];
+const ordersCol = {
+  async findOne(f) { const d = docs.find(x => matches(x, f)); return d ? JSON.parse(JSON.stringify(d)) : null; },
+  find(f) { return cursor(docs.filter(x => matches(x, f))); },
+  async insertOne(d) { docs.push(JSON.parse(JSON.stringify(d))); },
+  async updateOne(f, u) {
+    const d = docs.find(x => matches(x, f));
+    if (!d) return { matchedCount: 0 };
+    Object.assign(d, u.$set || {});
+    Object.keys(u.$push || {}).forEach(k => { d[k] = (d[k] || []).concat([u.$push[k]]); });
+    return { matchedCount: 1 };
+  },
+  async deleteOne(f) {
+    const i = docs.findIndex(x => matches(x, f));
+    if (i < 0) return { deletedCount: 0 };
+    docs.splice(i, 1);
+    return { deletedCount: 1 };
+  },
+  async updateMany() { return { matchedCount: 0 }; },
+  async findOneAndUpdate() { return null; },
+  async countDocuments() { return docs.length; }
+};
+const emptyCol = {
+  async findOne() { return null; }, find() { return cursor([]); }, async insertOne() {},
+  async updateOne() { return { matchedCount: 0 }; }, async deleteOne() { return { deletedCount: 0 }; },
+  async updateMany() { return { matchedCount: 0 }; }, async findOneAndUpdate() { return null; }, async countDocuments() { return 0; }
+};
+function entry(ref, state, extra) {
+  return Object.assign({
+    ref, state, fb_name: 'Zzyzx ' + ref, game_id: 1, game_title: 'Zzyzx Line', account_type: 'nt', days: 30,
+    amount_due: 100, deposit_due: 0, created_at: '2026-11-20T00:00:00.000Z', url_key: 'k' + ref,
+    state_history: [{ state, at: '2026-11-20T00:00:00.000Z' }]
+  }, extra || {});
+}
+docs.push(
+  entry('PH-2001', 'reserved', { upgraded_from_waitlist: true, paid_at: '2026-10-02T00:00:00.000Z', session_id: 'abc' }),
+  entry('PH-2002', 'waitlisted', { amount_due: 0, is_waitlist: true, created_at: '2026-11-21T00:00:00.000Z' }),
+  entry('PH-2003', 'reserved', { upcoming_game_id: 7, game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, amount_due: 899 }),
+  entry('PH-2004', 'reserved', { is_buy: true, upcoming_game_id: 7, game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, amount_due: 1999 }),
+  entry('PH-2005', 'active', { amount_due: 799 }),
+  entry('PH-2006', 'reserved', { upgraded_from_waitlist: true, fb_name: 'Second Priority', created_at: '2026-11-22T00:00:00.000Z' })
+);
+const byRef = ref => docs.find(d => d.ref === ref);
+
+function call(method, p, { headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: 'localhost', port: PORT, path: p, method, headers: Object.assign({ 'User-Agent': 'Mozilla/5.0 test', 'X-Forwarded-Proto': 'https' }, headers), timeout: 20000 }, res => {
+      let out = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { out += c; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: out }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+const post = (p, o, headers) => call('POST', p, { headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, headers || {}), body: new URLSearchParams(o).toString() });
+
+async function main() {
+  const sessionStore = require('../lib/session-store');
+  sessionStore.createStore = () => {
+    const store = new (require('express-session').MemoryStore)();
+    store.ensureIndexes = async () => false;
+    return store;
+  };
+  require('../server.js');
+  const orders = require('../lib/orders');
+  orders.init(() => ({ collection: name => (name === 'orders' ? ordersCol : emptyCol) }));
+  orders.expireStaleQrs = async () => {};
+  orders.advanceEndedRentals = async () => {};
+  const deadline = Date.now() + 15000;
+  let up = false;
+  while (Date.now() < deadline) {
+    try { await call('GET', '/admin/login'); up = true; break; } catch (e) { await new Promise(r => setTimeout(r, 200)); }
+  }
+  assert.ok(up, 'server did not come up');
+  const login = await post('/admin/login', { password: TEST_PASSWORD });
+  const cookie = (login.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+  const admin = (p, o) => post(p, o || {}, { Cookie: cookie });
+
+  let r = await admin('/admin/orders/PH-2003/remove-priority', { fee: 'refunded' });
+  assert.ok(/order_bad_state/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-2003').state, 'reserved');
+  r = await admin('/admin/orders/PH-2004/remove-priority', { fee: 'kept' });
+  assert.ok(/order_bad_state/.test(r.headers.location || ''), 'pre-order');
+  assert.strictEqual(byRef('PH-2004').state, 'reserved');
+  r = await admin('/admin/orders/PH-2001/remove-priority', {});
+  assert.ok(/priority_fee_required/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-2001').state, 'reserved');
+  r = await admin('/admin/orders/PH-2001/delete', {});
+  assert.ok(/priority_no_erase/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(byRef('PH-2001'), 'paid priority was not erased');
+
+  const before = queue.buildQueue(docs, new Date('2026-12-01T00:00:00.000Z')).nt.map(row => row.ref);
+  assert.ok(before.indexOf('PH-2001') < before.indexOf('PH-2002'));
+  r = await admin('/admin/orders/PH-2001/remove-priority', { fee: 'kept', note: 'owner only' });
+  assert.ok(/priority_removed/.test(r.headers.location || ''), r.headers.location);
+  const removed = byRef('PH-2001');
+  assert.strictEqual(removed.state, 'cancelled');
+  assert.strictEqual(removed.priority_removed.fee, 'kept');
+  assert.strictEqual(removed.priority_removed.note, 'owner only');
+  assert.ok(removed.state_history.some(h => h.state === 'cancelled'));
+  const after = queue.buildQueue(docs, new Date('2026-12-01T00:00:00.000Z')).nt.map(row => row.ref);
+  assert.ok(!after.includes('PH-2001'));
+  assert.ok(after.indexOf('PH-2002') < before.indexOf('PH-2002'));
+  assert.strictEqual(income.incomeAmount(removed), 100);
+
+  r = await call('POST', '/admin/orders/bulk-delete', {
+    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'refs=PH-2006&refs=PH-2005&refs=PH-2002&fee_PH-2006=refunded'
+  });
+  assert.ok(/orders_bulk_deleted/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-2006').state, 'cancelled');
+  assert.strictEqual(byRef('PH-2006').priority_removed.fee, 'refunded');
+  assert.strictEqual(income.incomeAmount(byRef('PH-2006')), 0);
+  assert.ok(byRef('PH-2005'), 'active order skipped');
+  assert.strictEqual(byRef('PH-2005').state, 'active');
+  assert.ok(!byRef('PH-2002'), 'free line entry erased');
+
+  const page = (await call('GET', '/order/PH-2001?k=' + byRef('PH-2001').url_key)).body;
+  assert.ok(page.includes('Priority entry removed'));
+  assert.ok(!page.includes('owner only'));
+  const adminPage = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
+  assert.ok(adminPage.includes('Delete paid priority'));
+  assert.ok(adminPage.includes('data-no-dirty'));
+  assert.ok(!/credit card|debit card|card payment/i.test(adminPage));
+  console.log('  ok - routes refuse the wrong orders, keep a kept fee, and drop a refunded one');
+  passed++;
+  console.log('\n' + passed + ' checks passed\n');
+  try { fs.rmSync(DATA_DIR, { recursive: true, force: true }); } catch (e) {}
+  process.exit(0);
+}
+
+main().catch(e => {
+  console.error(e);
+  try { fs.rmSync(DATA_DIR, { recursive: true, force: true }); } catch (err) {}
+  process.exit(1);
+});

@@ -112,249 +112,408 @@
   // ── Page wiring ──────────────────────────────────────────────────────────
   if (typeof document === 'undefined' || !document.getElementById) return;
 
-  function toArray(list) { return Array.prototype.slice.call(list); }
-
-  function readJson(kind, key) {
-    try {
-      var store = kind === 'session' ? window.sessionStorage : window.localStorage;
-      return JSON.parse(store.getItem(key) || 'null');
-    } catch (e) { return null; }
-  }
-
-  function writeJson(kind, key, value) {
-    try {
-      var store = kind === 'session' ? window.sessionStorage : window.localStorage;
-      store.setItem(key, JSON.stringify(value));
-    } catch (e) { /* storage blocked: state just won't persist */ }
-  }
-
-  // Closes every other open ⋯ menu when one opens, and closes any open one
-  // when the click lands outside all of them.
-  document.addEventListener('click', function (e) {
-    var clickedMore = e.target.closest && e.target.closest('.oq-more');
-    toArray(document.querySelectorAll('.oq-more[open]')).forEach(function (d) {
-      if (d !== clickedMore) d.open = false;
-    });
-  });
-
-  // Page-wide on purpose: the dashboard overview renders an .oq-timer too and
-  // has no loop of its own.
-  function tick() {
-    toArray(document.querySelectorAll('.oq-timer')).forEach(function (el) {
-      var left = new Date(el.getAttribute('data-expires')).getTime() - Date.now();
-      if (left <= 0) { el.textContent = 'expired'; el.classList.add('oq-timer-dead'); return; }
-      var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
-      el.textContent = m + ':' + String(s).padStart(2, '0') + ' left';
-    });
-  }
-
-  function formatAges() {
-    toArray(document.querySelectorAll('.oq-ab-age')).forEach(function (el) {
-      var ms = Date.now() - new Date(el.getAttribute('data-created')).getTime();
-      var mins = Math.floor(ms / 60000);
-      if (mins < 60) { el.textContent = mins + 'm ago'; return; }
-      var hrs = Math.floor(mins / 60);
-      if (hrs < 24) { el.textContent = hrs + 'h ago'; return; }
-      el.textContent = Math.floor(hrs / 24) + 'd ago';
-    });
-  }
-
-  // Re-applies the owner's own open/closed choice per Needs You group; a
-  // group they never touched keeps the default the template rendered.
-  function initGroups() {
-    var saved = normalizeGroups(readJson('local', GROUPS_KEY));
-    toArray(document.querySelectorAll('details[data-oq-group]')).forEach(function (d) {
-      var key = d.getAttribute('data-oq-group');
-      if (Object.prototype.hasOwnProperty.call(saved, key)) d.open = saved[key];
-      d.addEventListener('toggle', function () {
-        var cur = normalizeGroups(readJson('local', GROUPS_KEY));
-        cur[key] = d.open;
-        writeJson('local', GROUPS_KEY, cur);
-      });
-    });
-  }
-
-  // "Cancel selected": the row checkboxes all belong to #oqBulkForm (their
-  // form attribute), so ticking them is all the form needs. This keeps the bar,
-  // its count and each card's "Select all" box in step with the ticks.
-  function initBulk() {
-    var form = document.getElementById('oqBulkForm');
-    if (!form) return;
-    var label = document.getElementById('oqBulkN');
-    function picks(root) { return toArray((root || document).querySelectorAll('input.oq-pick')); }
-    function ticked() { return picks().filter(function (p) { return p.checked; }).length; }
-    function update() {
-      var n = ticked();
-      form.hidden = n === 0;
-      if (label) label.textContent = bulkLabel(n);
-      toArray(document.querySelectorAll('details[data-oq-card]')).forEach(function (card) {
-        var all = card.querySelector('input.oq-pick-all');
-        if (!all) return;
-        var mine = picks(card);
-        var on = mine.filter(function (p) { return p.checked; }).length;
-        all.checked = mine.length > 0 && on === mine.length;
-        all.indeterminate = on > 0 && on < mine.length;
-      });
-    }
-    document.addEventListener('change', function (e) {
-      var t = e.target;
-      if (!t || !t.classList) return;
-      if (t.classList.contains('oq-pick-all')) {
-        var card = t.closest('details[data-oq-card]');
-        if (card) picks(card).forEach(function (p) { p.checked = t.checked; });
-      }
-      if (t.classList.contains('oq-pick') || t.classList.contains('oq-pick-all')) update();
-    });
-    var clear = document.getElementById('oqBulkClear');
-    if (clear) {
-      clear.addEventListener('click', function () {
-        picks().forEach(function (p) { p.checked = false; });
-        update();
-      });
-    }
-    form.addEventListener('submit', function (e) {
-      var n = ticked();
-      if (!n || !window.confirm(bulkConfirm(n))) e.preventDefault();
-    });
-    // A reload can bring ticks back; show the bar for them.
-    update();
-  }
-
-  // Each By game card re-opens or folds the way the owner last left it; a
-  // card they never touched keeps the template's default (open when a slot
-  // is free).
-  function initCards() {
-    var saved = normalizeCards(readJson('local', CARDS_KEY));
-    toArray(document.querySelectorAll('details[data-oq-card]')).forEach(function (d) {
-      var key = d.getAttribute('data-oq-card');
-      if (Object.prototype.hasOwnProperty.call(saved, key)) d.open = saved[key];
-      d.addEventListener('toggle', function () {
-        var cur = normalizeCards(readJson('local', CARDS_KEY));
-        cur[key] = d.open;
-        writeJson('local', CARDS_KEY, normalizeCards(cur));
-      });
-    });
-  }
-
-  var focusLedger = null;
-
-  function initLedger() {
-    var table = document.getElementById('oqLedger');
-    var search = document.getElementById('oqSearch');
-    var typeSel = document.getElementById('oqType');
-    var gameSel = document.getElementById('oqGame');
-    var panel = document.getElementById('tab-orders');
-    if (!table || !search || !typeSel || !panel) return;
-
-    var state = normalizeLedgerState(readJson('session', LEDGER_KEY));
-    var page = 1;
-
-    function apply() {
-      var game = gameSel ? gameSel.value : '';
-      var matched = [];
-      toArray(table.querySelectorAll('tr.oq-lr')).forEach(function (r) {
-        var match = rowMatches({
-          g: r.getAttribute('data-g') || '',
-          t: r.getAttribute('data-t') || '',
-          s: r.getAttribute('data-s') || ''
-        }, state);
-        if (match && game && (r.getAttribute('data-game') || '') !== game) match = false;
-        if (match) matched.push(r);
-        else r.hidden = true;
-      });
-      var windowed = paginate(matched.length, page, PAGE_SIZE);
-      page = windowed.page;
-      matched.forEach(function (r, i) {
-        r.hidden = i < windowed.start || i >= windowed.end;
-      });
-      // A month header with every row filtered out is noise, so hide it too.
-      toArray(table.querySelectorAll('tr.oq-grp')).forEach(function (h) {
-        var n = h.nextElementSibling, any = false;
-        while (n && !n.classList.contains('oq-grp')) {
-          if (n.classList.contains('oq-lr') && !n.hidden) { any = true; break; }
-          n = n.nextElementSibling;
-        }
-        h.hidden = !any;
-      });
-      toArray(panel.querySelectorAll('.oq-chip')).forEach(function (c) {
-        c.classList.toggle('oq-chip-on', c.getAttribute('data-g') === state.chip);
-      });
-      var wrap = document.getElementById('oqLedgerWrap');
-      var none = document.getElementById('oqNoMatch');
-      if (wrap) wrap.hidden = matched.length === 0;
-      if (none) none.hidden = matched.length !== 0;
-      var range = document.getElementById('oqPagerRange');
-      var pager = document.getElementById('oqPager');
-      var prev = document.getElementById('oqPagerPrev');
-      var next = document.getElementById('oqPagerNext');
-      if (pager) pager.hidden = matched.length === 0;
-      if (range) {
-        range.textContent = matched.length
-          ? ('Showing ' + (windowed.start + 1) + '–' + windowed.end + ' of ' + matched.length)
-          : '';
-      }
-      if (prev) prev.disabled = windowed.page <= 1;
-      if (next) next.disabled = windowed.page >= windowed.pages;
-      writeJson('session', LEDGER_KEY, state);
-    }
-
-    search.value = state.q;
-    typeSel.value = state.type;
-    search.addEventListener('input', function () { page = 1; state.q = search.value; apply(); });
-    typeSel.addEventListener('change', function () { page = 1; state.type = typeSel.value; apply(); });
-    if (gameSel) gameSel.addEventListener('change', function () { page = 1; apply(); });
-    var prevBtn = document.getElementById('oqPagerPrev');
-    var nextBtn = document.getElementById('oqPagerNext');
-    if (prevBtn) prevBtn.addEventListener('click', function () { page -= 1; apply(); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { page += 1; apply(); });
-    panel.addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var chip = t.closest('.oq-chip');
-      if (chip && panel.contains(chip)) { page = 1; state.chip = chip.getAttribute('data-g'); apply(); return; }
-      if (t.closest('[data-oq-clear]')) {
-        e.preventDefault();
-        page = 1;
-        state = normalizeLedgerState(null);
-        search.value = '';
-        typeSel.value = 'all';
-        if (gameSel) gameSel.value = '';
-        apply();
-      }
-    });
-    var byGame = document.getElementById('oqByGameJump');
-    if (byGame) {
-      byGame.addEventListener('click', function () {
-        var board = document.querySelector('details[data-oq-group="bygame"]');
-        if (!board) return;
-        board.open = true;
-        board.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    }
-    apply();
-    focusLedger = function (chip) {
-      if (CHIPS.indexOf(chip) === -1) return;
-      page = 1;
-      state.chip = chip;
-      apply();
-    };
-  }
-
-  window.oqFocus = function (opts) {
-    opts = opts || {};
-    if (opts.group) {
-      var g = document.querySelector('details[data-oq-group="' + opts.group + '"]');
-      if (g) {
-        g.open = true;
-        if (!opts.chip && g.scrollIntoView) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-    if (opts.chip && focusLedger) focusLedger(opts.chip);
-    if (opts.chip) {
-      var ledger = document.getElementById('oqLedger');
-      if (ledger && ledger.scrollIntoView) ledger.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+  var CHIP_TAB = {
+    signin: { tab: 'needs', group: 'codes' },
+    review: { tab: 'needs', group: 'pay' },
+    verify: { tab: 'needs', group: 'ret' },
+    out: { tab: 'active', group: 'out' },
+    unpaid: { tab: 'wait', group: 'site' },
+    reserved: { tab: 'line', group: 'pri' },
+    line: { tab: 'line', group: 'free' },
+    paid: { tab: 'done', group: 'ok' },
+    cancelled: { tab: 'done', group: 'can' }
   };
+
+  var selected = {};
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function toArray(list) { return Array.prototype.slice.call(list || []); }
+  function cards() { return toArray(document.querySelectorAll('article.oc')); }
+  function decode(s) { try { return decodeURIComponent(s || ''); } catch (e) { return s || ''; } }
+
+  function showTab(id) {
+    toArray(document.querySelectorAll('.oc-tab')).forEach(function (btn) {
+      var on = btn.getAttribute('data-tab') === id;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    toArray(document.querySelectorAll('.oc-pane')).forEach(function (pane) {
+      var on = pane.getAttribute('data-pane') === id;
+      pane.classList.toggle('on', on);
+      if (on) pane.removeAttribute('hidden'); else pane.setAttribute('hidden', '');
+    });
+  }
+
+  function currentTab() {
+    var on = document.querySelector('.oc-tab.on');
+    return on ? on.getAttribute('data-tab') : 'needs';
+  }
+
+  function query() {
+    var input = $('ocSearch');
+    return input ? String(input.value || '').trim().toLowerCase() : '';
+  }
+
+  function olderHits(q) {
+    if (!q) return [];
+    var node = $('ocOlder');
+    if (!node) return [];
+    var rows = [];
+    try { rows = JSON.parse(node.textContent || '[]'); } catch (e) { rows = []; }
+    return rows.filter(function (row) {
+      return String(row.q || (row.name + ' ' + row.ref + ' ' + row.game)).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function cardMatches(card, q, type, game) {
+    if (type && type !== 'all' && card.getAttribute('data-kind') !== type) return false;
+    if (game && card.getAttribute('data-game') !== game) return false;
+    if (!q) return true;
+    return String(card.getAttribute('data-q') || '').indexOf(q) !== -1;
+  }
+
+  function applyFilters() {
+    var q = query();
+    var type = $('ocType') ? $('ocType').value : 'all';
+    var game = $('ocGame') ? $('ocGame').value : '';
+    var tab = currentTab();
+    var counts = {};
+    cards().forEach(function (card) {
+      var match = cardMatches(card, q, type, game);
+      var inTab = card.getAttribute('data-tab') === tab;
+      card.hidden = !(match && inTab);
+      if (match) {
+        var t = card.getAttribute('data-tab');
+        counts[t] = (counts[t] || 0) + 1;
+      }
+      var box = card.querySelector('.oc-pick');
+      if (box) box.checked = !!selected[card.getAttribute('data-ref')];
+      card.classList.toggle('sel', !!selected[card.getAttribute('data-ref')]);
+    });
+    toArray(document.querySelectorAll('.oc-tab')).forEach(function (btn) {
+      var id = btn.getAttribute('data-tab');
+      var n = btn.querySelector('.n');
+      if (!n) return;
+      if (!n.getAttribute('data-base')) n.setAttribute('data-base', n.textContent);
+      var filtering = !!(q || (type && type !== 'all') || game);
+      n.textContent = filtering ? String(counts[id] || 0) : n.getAttribute('data-base');
+    });
+    toArray(document.querySelectorAll('.oc-pane')).forEach(function (pane) {
+      var id = pane.getAttribute('data-pane');
+      var visible = toArray(pane.querySelectorAll('article.oc')).filter(function (c) { return !c.hidden; });
+      toArray(pane.querySelectorAll('.oc-grp')).forEach(function (grp) {
+        var any = false;
+        var el = grp.nextElementSibling;
+        while (el && !el.classList.contains('oc-grp') && !el.classList.contains('oc-pickall')) {
+          if (el.classList && el.classList.contains('oc') && !el.hidden) any = true;
+          el = el.nextElementSibling;
+        }
+        grp.hidden = !any;
+      });
+      var empty = pane.querySelector('.oc-empty');
+      if (!visible.length) {
+        if (!empty) {
+          empty = document.createElement('div');
+          empty.className = 'oc-empty';
+          pane.appendChild(empty);
+        }
+        empty.hidden = false;
+        empty.textContent = q ? 'No orders in this tab match that search.' : (id === 'needs' ? 'Nothing needs you right now.' : 'Nothing here.');
+      } else if (empty) empty.hidden = true;
+      var pick = pane.querySelector('.oc-pick-all');
+      if (pick) {
+        var label = pick.parentNode;
+        if (label) label.hidden = !visible.length;
+        pick.checked = visible.length > 0 && visible.every(function (c) { return !!selected[c.getAttribute('data-ref')]; });
+      }
+      var n = pane.querySelector('.oc-pick-n');
+      if (n) n.textContent = String(visible.length);
+    });
+    var also = $('ocAlso');
+    var clear = $('ocClear');
+    if (clear) clear.hidden = !q;
+    if (also) {
+      if (!q && type === 'all' && !game) { also.hidden = true; also.textContent = ''; }
+      else {
+        var bits = [];
+        toArray(document.querySelectorAll('.oc-tab')).forEach(function (btn) {
+          var id = btn.getAttribute('data-tab');
+          if (id === tab) return;
+          var n = counts[id] || 0;
+          if (n) bits.push('<button type="button" data-goto-tab="' + id + '">' + btn.querySelector('span').textContent + ' (' + n + ')</button>');
+        });
+        var old = olderHits(q);
+        var html = '';
+        if (bits.length) html += 'Also found in: ' + bits.join(' · ');
+        if (old.length) {
+          html += (html ? ' ' : '') + 'Older orders hidden: <button type="button" id="ocAllTime">Search all time</button>';
+        }
+        also.innerHTML = html;
+        also.hidden = !html;
+      }
+    }
+    renderBulk();
+  }
+
+  function renderBulk() {
+    var n = Object.keys(selected).length;
+    var bar = $('ocBulk');
+    var num = $('ocBulkN');
+    if (num) num.textContent = String(n);
+    if (bar) bar.classList.toggle('show', n > 0);
+  }
+
+  function selectedCards() {
+    return cards().filter(function (card) { return selected[card.getAttribute('data-ref')]; });
+  }
+
+  function toast(title, sub) {
+    var el = $('ocToast');
+    if (!el) return;
+    el.innerHTML = '';
+    el.appendChild(document.createTextNode(title));
+    if (sub) {
+      var small = document.createElement('small');
+      small.textContent = sub;
+      el.appendChild(small);
+    }
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function copyText(text) {
+    function done() { toast('Copied'); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      done();
+    }
+  }
+
+  function closeModal() {
+    var modal = $('ocModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function openModal(opts) {
+    var modal = $('ocModal');
+    if (!modal) return;
+    $('ocModalTitle').textContent = opts.title || '';
+    $('ocModalSub').textContent = opts.sub || '';
+    $('ocModalBody').innerHTML = opts.body || '';
+    var ok = $('ocModalOk');
+    ok.textContent = opts.ok || 'Confirm';
+    ok.disabled = opts.okDisabled !== false;
+    ok.className = 'oc-btn ' + (opts.danger === false ? 'oc-btn-gold' : 'oc-btn-danger');
+    modal.hidden = false;
+    modal._run = opts.run || function () {};
+    if (opts.bind) opts.bind(modal);
+  }
+
+  function listHtml(title, rows, kind) {
+    if (!rows.length) return '';
+    var h = '<div class="oc-lst ' + kind + '"><h5>' + title + ' · ' + rows.length + '</h5>';
+    rows.forEach(function (row) {
+      h += '<div class="oc-lst-row"><div class="who"><b>' + escapeHtml(row.name || row.ref) + '</b> <span class="oc-ref">' + escapeHtml(row.ref) + '</span>';
+      if (row.why) h += '<small>' + escapeHtml(row.why) + '</small>';
+      h += '</div>' + (row.extra || '') + '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function rowOf(card, why) {
+    return { ref: card.getAttribute('data-ref'), name: card.getAttribute('data-name'), why: why || '' };
+  }
+
+  function openCancel() {
+    var chosen = selectedCards();
+    var go = [];
+    var skip = [];
+    chosen.forEach(function (card) {
+      if (card.getAttribute('data-bulk-cancel') === 'cancel') go.push(rowOf(card));
+      else skip.push(rowOf(card, card.getAttribute('data-bulk-cancel-why')));
+    });
+    openModal({
+      title: 'Cancel selected?',
+      sub: 'Unpaid orders and free line entries are cancelled. The records stay.',
+      ok: 'Cancel ' + go.length,
+      okDisabled: !go.length,
+      body: listHtml('Will be cancelled', go, 'go') + listHtml('Skipped, not changed', skip, 'skip'),
+      run: function () {
+        var form = $('ocBulkCancelForm');
+        if (!form || !go.length) return;
+        form.innerHTML = '';
+        go.forEach(function (row) {
+          var input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'refs';
+          input.value = row.ref;
+          form.appendChild(input);
+        });
+        form.submit();
+      }
+    });
+  }
+
+  function feePair(ref) {
+    return '<div class="oc-mini" data-fee-for="' + escapeHtml(ref) + '">' +
+      '<label data-fee="refunded"><input type="radio" name="fee-' + escapeHtml(ref) + '" value="refunded"> Refunded</label>' +
+      '<label data-fee="kept"><input type="radio" name="fee-' + escapeHtml(ref) + '" value="kept"> Kept</label></div>';
+  }
+
+  function openDelete() {
+    var chosen = selectedCards();
+    var priority = [];
+    var erase = [];
+    var skip = [];
+    chosen.forEach(function (card) {
+      var kind = card.getAttribute('data-bulk-delete');
+      if (kind === 'priority') priority.push(rowOf(card));
+      else if (kind === 'erase') erase.push(rowOf(card));
+      else skip.push(rowOf(card, card.getAttribute('data-bulk-delete-why')));
+    });
+    var priRows = priority.map(function (row) {
+      row.extra = feePair(row.ref);
+      return row;
+    });
+    var same = priority.length > 1
+      ? '<div class="oc-lst ask"><h5>Same answer for all</h5><div class="oc-lst-row"><div class="who">Use one answer for every ₱100</div>' + feePair('__all') + '</div></div>'
+      : '';
+    openModal({
+      title: 'Delete selected?',
+      sub: 'Paid priority entries stay on record as Removed. Other rows in the first list are erased.',
+      ok: 'Delete',
+      okDisabled: true,
+      body: same + listHtml('Paid priority: was the ₱100 refunded or kept?', priRows, 'ask') + listHtml('Deleted for good', erase, 'go') + listHtml('Skipped, not changed', skip, 'skip'),
+      bind: function (modal) {
+        function answers() {
+          var out = {};
+          var all = modal.querySelector('[data-fee-for="__all"] input:checked');
+          priority.forEach(function (row) {
+            var own = modal.querySelector('[data-fee-for="' + row.ref + '"] input:checked');
+            out[row.ref] = (own && own.value) || (all && all.value) || '';
+          });
+          return out;
+        }
+        function sync() {
+          var map = answers();
+          var ready = priority.every(function (row) { return map[row.ref] === 'refunded' || map[row.ref] === 'kept'; });
+          $('ocModalOk').disabled = !(ready && (priority.length || erase.length));
+          modal.querySelectorAll('.oc-mini label').forEach(function (label) {
+            var input = label.querySelector('input');
+            label.classList.toggle('on', !!(input && input.checked));
+            label.classList.toggle('ref', !!(input && input.checked && input.value === 'refunded'));
+          });
+        }
+        modal.addEventListener('change', sync);
+        sync();
+        modal._answers = answers;
+      },
+      run: function () {
+        var form = $('ocBulkDeleteForm');
+        var modal = $('ocModal');
+        if (!form) return;
+        var map = modal._answers ? modal._answers() : {};
+        form.innerHTML = '';
+        function add(name, value) {
+          var input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          input.value = value;
+          form.appendChild(input);
+        }
+        priority.forEach(function (row) { add('refs', row.ref); add('fee_' + row.ref, map[row.ref]); });
+        erase.forEach(function (row) { add('refs', row.ref); });
+        form.submit();
+      }
+    });
+  }
+
+  function openRemove(card) {
+    var ref = card.getAttribute('data-ref');
+    var name = card.getAttribute('data-name') || ref;
+    openModal({
+      title: 'Delete paid priority?',
+      sub: 'Was the ₱100 priority fee refunded or kept? This is the priority fee, not the rental deposit.',
+      ok: 'Remove from the line',
+      okDisabled: true,
+      body: '<div class="oc-choice"><label data-pick="refunded"><input type="radio" name="onefee" value="refunded"><b>Refunded</b><span>The ₱100 stops counting as income.</span></label><label data-pick="kept"><input type="radio" name="onefee" value="kept"><b>Kept</b><span>The ₱100 stays counted as income.</span></label></div><label class="oc-note">Note (optional)<input type="text" id="ocPriNote" maxlength="300" data-no-dirty placeholder="Only you see this"></label><p class="oc-after" id="ocPriAfter">Pick one. Nothing is selected yet.</p>',
+      bind: function (modal) {
+        function sync() {
+          var picked = modal.querySelector('input[name="onefee"]:checked');
+          $('ocModalOk').disabled = !picked;
+          modal.querySelectorAll('.oc-choice label').forEach(function (label) {
+            label.classList.toggle('on', label.getAttribute('data-pick') === (picked && picked.value));
+          });
+          var after = $('ocPriAfter');
+          if (after) after.textContent = picked ? ('Done → Removed · ₱100 ' + picked.value) : 'Pick one. Nothing is selected yet.';
+        }
+        modal.addEventListener('change', sync);
+      },
+      run: function () {
+        var picked = document.querySelector('#ocModal input[name="onefee"]:checked');
+        if (!picked) return;
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/admin/orders/' + encodeURIComponent(ref) + '/remove-priority';
+        function add(name, value) {
+          var input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          input.value = value;
+          form.appendChild(input);
+        }
+        add('fee', picked.value);
+        add('note', ($('ocPriNote') && $('ocPriNote').value) || '');
+        document.body.appendChild(form);
+        form.submit();
+      }
+    });
+  }
+
+  function ageText(iso) {
+    var t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    var min = Math.round((Date.now() - t) / 60000);
+    if (min < 1) return 'just now';
+    if (min < 60) return min + 'm ago';
+    var hr = Math.round(min / 60);
+    if (hr < 48) return hr + 'h ago';
+    return Math.round(hr / 24) + 'd ago';
+  }
+
+  function tick() {
+    toArray(document.querySelectorAll('.oc-timer')).forEach(function (el) {
+      var end = Date.parse(el.getAttribute('data-expires') || '');
+      if (!isFinite(end)) return;
+      var left = Math.max(0, end - Date.now());
+      var s = Math.round(left / 1000);
+      var m = Math.floor(s / 60);
+      var r = s % 60;
+      el.textContent = (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+      el.classList.toggle('dead', left <= 0);
+    });
+    toArray(document.querySelectorAll('.oc-age')).forEach(function (el) {
+      var label = ageText(el.getAttribute('datetime'));
+      if (label) el.textContent = label;
+    });
+  }
 
   function parseDetail(row) {
     var raw = row.getAttribute('data-detail');
@@ -368,18 +527,13 @@
   }
 
   function initDrawer() {
-    var drawer = document.getElementById('oqDrawer');
-    var panel = document.getElementById('tab-orders');
+    var drawer = $('oqDrawer');
+    var panel = $('tab-orders');
     if (!drawer || !panel) return;
-    var actions = drawer.querySelector('[data-od-actions]');
-    var history = drawer.querySelector('[data-od-history]');
-
     function close() {
       drawer.hidden = true;
       drawer.setAttribute('aria-hidden', 'true');
-      toArray(panel.querySelectorAll('.od-row-on')).forEach(function (r) { r.classList.remove('od-row-on'); });
     }
-
     function open(row) {
       var detail = parseDetail(row);
       if (!detail) return;
@@ -398,58 +552,28 @@
       fillText(drawer, '[data-od-total]', detail.total);
       fillText(drawer, '[data-od-deposit]', detail.deposit);
       fillText(drawer, '[data-od-method]', detail.method);
+      fillText(drawer, '[data-od-status]', detail.status);
       fillText(drawer, '[data-od-slot]', detail.slot);
-      fillText(drawer, '[data-od-note]', detail.note || 'No note');
-      var status = drawer.querySelector('[data-od-status]');
-      if (status) {
-        status.innerHTML = '';
-        var badge = document.createElement('span');
-        badge.className = 'adm-badge adm-badge-in';
-        badge.textContent = detail.status || '';
-        status.appendChild(badge);
-      }
+      fillText(drawer, '[data-od-note]', detail.note);
       var paidRow = drawer.querySelector('[data-od-paidto-row]');
-      var paid = drawer.querySelector('[data-od-paidto]');
-      var reveal = drawer.querySelector('[data-od-reveal]');
-      if (paidRow && paid && reveal) {
-        if (detail.paidToMask && detail.paidToReveal) {
-          paid.textContent = detail.paidToMask;
-          paid.removeAttribute('data-revealed');
-          delete paid.dataset.mask;
-          reveal.setAttribute('data-mask-subject', detail.paidToReveal);
-          paidRow.hidden = false;
-        } else {
-          paid.textContent = '';
-          reveal.setAttribute('data-mask-subject', '');
-          paidRow.hidden = true;
-        }
+      if (paidRow) {
+        paidRow.hidden = !detail.paidToMask;
+        fillText(drawer, '[data-od-paidto]', detail.paidToMask || '');
+        var reveal = drawer.querySelector('[data-od-reveal]');
+        if (reveal) reveal.setAttribute('data-mask-subject', detail.ref || '');
       }
+      var history = drawer.querySelector('[data-od-history]');
       if (history) {
         history.innerHTML = '';
-        var items = detail.history && detail.history.length ? detail.history : [{ label: detail.status || 'Recorded', at: '' }];
-        items.forEach(function (h) {
+        (detail.history || []).forEach(function (h) {
           var li = document.createElement('li');
-          var name = document.createElement('b');
-          name.textContent = h.label || 'Updated';
-          li.appendChild(name);
-          if (h.at) {
-            var when = document.createElement('span');
-            var dt = new Date(h.at);
-            when.textContent = isNaN(dt.getTime()) ? h.at : dt.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-            li.appendChild(when);
-          }
+          li.textContent = (h.label || '') + (h.at ? ' · ' + h.at : '');
           history.appendChild(li);
         });
       }
+      var actions = drawer.querySelector('[data-od-actions]');
       if (actions) {
         actions.innerHTML = '';
-        var src = row.querySelector('.oq-lact') || row.querySelector('.oq-actions');
-        if (src) {
-          var clone = src.cloneNode(true);
-          toArray(clone.querySelectorAll('[id]')).forEach(function (el) { el.removeAttribute('id'); });
-          toArray(clone.querySelectorAll('input.oq-pick, .oq-pick-all')).forEach(function (el) { el.remove(); });
-          actions.appendChild(clone);
-        }
         if (detail.extend && detail.extend.id) {
           var ext = document.createElement('button');
           ext.type = 'button';
@@ -465,97 +589,184 @@
           actions.appendChild(ext);
         }
       }
-      toArray(panel.querySelectorAll('.od-row-on')).forEach(function (r) { r.classList.remove('od-row-on'); });
-      row.classList.add('od-row-on');
       drawer.hidden = false;
       drawer.setAttribute('aria-hidden', 'false');
-      var closeBtn = drawer.querySelector('[data-od-close]');
-      if (closeBtn && closeBtn.focus) closeBtn.focus();
     }
-
     panel.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
-      if (t.closest('button, a, input, select, textarea, label, summary, form')) return;
-      var row = t.closest('[data-od-open]');
+      if (t.closest('button, a, input, select, textarea, label, summary, form, .oc-act, .oc-ck')) return;
+      var row = t.closest('article.oc[data-od-open]');
       if (!row || !panel.contains(row)) return;
       open(row);
     });
-    panel.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      var row = e.target && e.target.closest ? e.target.closest('tr[data-od-open]') : null;
-      if (!row || e.target !== row) return;
-      e.preventDefault();
-      open(row);
+    panel.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest && e.target.closest('[data-open-detail]');
+      if (!btn || !panel.contains(btn)) return;
+      var row = btn.closest('article.oc');
+      if (row) open(row);
     });
     drawer.addEventListener('click', function (e) {
       if (e.target && e.target.closest && e.target.closest('[data-od-close]')) close();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || drawer.hidden) return;
-      var confirmEl = document.getElementById('admConfirm');
-      if (confirmEl && !confirmEl.hidden) return;
-      close();
+      if (e.key === 'Escape') {
+        if ($('ocModal') && !$('ocModal').hidden) { closeModal(); return; }
+        if ($('ocLb') && !$('ocLb').hidden) { $('ocLb').hidden = true; return; }
+        if (!drawer.hidden) close();
+      }
     });
   }
 
-  // "💳 Payment link" — asks the server for a fresh PayMongo checkout session
-  // for this order, then copies the URL, falling back to a visible textarea
-  // where the clipboard API is refused (plain http).
+  function init() {
+    var root = $('tab-orders');
+    if (!root) return;
+    tick();
+    setInterval(tick, 1000);
+    var search = $('ocSearch');
+    if (search) search.addEventListener('input', applyFilters);
+    var clear = $('ocClear');
+    if (clear) clear.addEventListener('click', function () { if (search) search.value = ''; applyFilters(); });
+    ['ocType', 'ocGame'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('change', applyFilters);
+    });
+    var filtersBtn = $('ocFiltersBtn');
+    if (filtersBtn) filtersBtn.addEventListener('click', function () {
+      var box = $('ocFilters');
+      if (!box) return;
+      var open = box.classList.toggle('open');
+      filtersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    root.addEventListener('click', function (e) {
+      var tab = e.target && e.target.closest && e.target.closest('.oc-tab');
+      if (tab && root.contains(tab)) { showTab(tab.getAttribute('data-tab')); applyFilters(); }
+      var goto = e.target && e.target.closest && e.target.closest('[data-goto-tab]');
+      if (goto) { showTab(goto.getAttribute('data-goto-tab')); applyFilters(); }
+      if (e.target && e.target.id === 'ocAllTime') {
+        var params = new URLSearchParams(window.location.search);
+        params.set('tab', 'orders');
+        params.set('operiod', 'all');
+        if (query()) params.set('oq', query());
+        window.location = '/admin?' + params.toString();
+      }
+      var copy = e.target && e.target.closest && e.target.closest('[data-copy]');
+      if (copy && root.contains(copy)) {
+        var card = copy.closest('article.oc');
+        if (!card) return;
+        var which = copy.getAttribute('data-copy');
+        var text = which === 'code' ? (card.getAttribute('data-code') || '')
+          : which === 'alt' ? decode(card.getAttribute('data-reply-alt'))
+          : which === 'release' ? decode(card.getAttribute('data-release'))
+          : decode(card.getAttribute('data-reply'));
+        if (which === 'release' && !text) text = decode(card.getAttribute('data-reply'));
+        copyText(text);
+      }
+      var proof = e.target && e.target.closest && e.target.closest('[data-proof]');
+      if (proof) {
+        var lb = $('ocLb');
+        if (!lb) return;
+        $('ocLbImg').src = proof.getAttribute('data-proof');
+        var cap = proof.closest('article.oc');
+        $('ocLbCap').textContent = cap ? (cap.getAttribute('data-name') + ' · ' + cap.getAttribute('data-ref')) : 'Payment screenshot';
+        lb.hidden = false;
+      }
+      var soon = e.target && e.target.closest && e.target.closest('[data-go-soon]');
+      if (soon) {
+        if (typeof window.switchTab === 'function') window.switchTab('games', 'games');
+        if (window.gmActivateSubtab) window.gmActivateSubtab('soon');
+      }
+      var remove = e.target && e.target.closest && e.target.closest('[data-remove-priority]');
+      if (remove) {
+        var card = remove.closest('article.oc');
+        if (card) openRemove(card);
+      }
+    });
+    root.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.classList) return;
+      if (t.classList.contains('oc-pick')) {
+        var card = t.closest('article.oc');
+        if (!card) return;
+        var ref = card.getAttribute('data-ref');
+        if (t.checked) selected[ref] = 1; else delete selected[ref];
+        card.classList.toggle('sel', !!selected[ref]);
+        renderBulk();
+        applyFilters();
+      }
+      if (t.classList.contains('oc-pick-all')) {
+        var pane = t.closest('.oc-pane');
+        if (!pane) return;
+        toArray(pane.querySelectorAll('article.oc')).forEach(function (card) {
+          if (card.hidden) return;
+          var ref = card.getAttribute('data-ref');
+          if (t.checked) selected[ref] = 1; else delete selected[ref];
+        });
+        applyFilters();
+      }
+    });
+    var bulkCancel = $('ocBulkCancel');
+    var bulkDelete = $('ocBulkDelete');
+    var bulkClear = $('ocBulkClear');
+    if (bulkCancel) bulkCancel.addEventListener('click', openCancel);
+    if (bulkDelete) bulkDelete.addEventListener('click', openDelete);
+    if (bulkClear) bulkClear.addEventListener('click', function () { selected = {}; applyFilters(); });
+    var modalCancel = $('ocModalCancel');
+    var modalOk = $('ocModalOk');
+    if (modalCancel) modalCancel.addEventListener('click', closeModal);
+    if (modalOk) modalOk.addEventListener('click', function () {
+      var modal = $('ocModal');
+      if (modal && modal._run) modal._run();
+    });
+    var lbClose = $('ocLbClose');
+    if (lbClose) lbClose.addEventListener('click', function () { $('ocLb').hidden = true; });
+    if (search && /[?&]oq=/.test(window.location.search)) {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('oq')) search.value = params.get('oq');
+    }
+    applyFilters();
+    initDrawer();
+  }
+
+  window.oqFocus = function (opts) {
+    opts = opts || {};
+    var mapped = CHIP_TAB[opts.chip] || {};
+    var tab = mapped.tab || (opts.group === 'now' ? 'needs' : '');
+    if (tab) showTab(tab);
+    applyFilters();
+    var group = mapped.group;
+    if (opts.group && opts.group !== 'now' && !mapped.group) group = opts.group;
+    if (group) {
+      var g = document.querySelector('.oc-pane.on [data-oq-group="' + group + '"]') || document.querySelector('[data-oq-group="' + group + '"]');
+      if (g && g.scrollIntoView) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   document.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('.oq-paylink');
     if (!btn) return;
     var original = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '… creating link';
+    btn.textContent = 'Creating link…';
     fetch('/admin/orders/' + encodeURIComponent(btn.getAttribute('data-ref')) + '/payment-link', { method: 'POST' })
       .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
       .then(function (res) {
         btn.disabled = false;
         if (!res.ok || !res.body.ok) {
-          btn.textContent = res.body && res.body.reason === 'stale' ? '⚠ already paid/stale' : '⚠ failed — retry';
+          btn.textContent = res.body && res.body.reason === 'stale' ? 'Already paid' : 'Could not create the link';
           setTimeout(function () { btn.textContent = original; }, 2500);
           return;
         }
-        var url = res.body.url;
-        function flashDone() {
-          btn.textContent = '✅ Copied — paste in Messenger';
-          setTimeout(function () { btn.textContent = original; }, 2500);
-        }
-        function fallback() {
-          var ta = document.createElement('textarea');
-          ta.value = url;
-          ta.style.cssText = 'position:fixed;left:1rem;right:1rem;bottom:1rem;height:4rem;z-index:9999;font-size:0.8rem;';
-          document.body.appendChild(ta);
-          ta.select();
-          var copied = false;
-          try { copied = document.execCommand('copy'); } catch (err) { copied = false; }
-          if (copied) { ta.remove(); flashDone(); }
-          else { btn.textContent = '⬇ copy from the box'; setTimeout(function () { ta.remove(); btn.textContent = original; }, 15000); }
-        }
-        if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText(url).then(flashDone).catch(fallback);
-        } else {
-          fallback();
-        }
+        copyText(res.body.url);
+        btn.textContent = 'Copied — paste in Messenger';
+        setTimeout(function () { btn.textContent = original; }, 2500);
       })
       .catch(function () {
         btn.disabled = false;
-        btn.textContent = '⚠ failed — retry';
+        btn.textContent = 'Could not create the link';
         setTimeout(function () { btn.textContent = original; }, 2500);
       });
   });
-
-  function init() {
-    tick();
-    setInterval(tick, 1000);
-    formatAges();
-    initGroups();
-    initCards();
-    initBulk();
-    initLedger();
-    initDrawer();
-  }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
