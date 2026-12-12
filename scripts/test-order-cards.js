@@ -100,6 +100,111 @@ ok('one main button per state', () => {
   assert.strictEqual(board.mainAction(ALL.find(o => o.ref === 'PH-5'), { paymongo: false }).label, 'Copy payment reminder');
 });
 
+ok('confirm payment opens the order modal only for a single rental or purchase', () => {
+  const ctx = { paymongo: true };
+  const act = ref => board.mainAction(ALL.find(o => o.ref === ref), ctx);
+  assert.strictEqual(act('PH-1').label, 'Confirm payment');
+  assert.strictEqual(act('PH-1').confirmOrder, true);
+  assert.strictEqual(act('PH-1').post, undefined);
+  assert.strictEqual(act('PH-1c').label, 'Confirm payment');
+  assert.strictEqual(act('PH-1c').confirmOrder, true);
+  assert.strictEqual(act('PH-1b').label, 'Confirm reservation');
+  assert.strictEqual(act('PH-1b').post, 'advance');
+  assert.ok(!act('PH-1b').confirmOrder);
+
+  const unpaid = base('PH-1u', 'verifying_payment', { customer_id: 9, settle_state: 'active' });
+  assert.strictEqual(board.mainAction(unpaid, ctx).label, 'Confirm payment');
+  assert.strictEqual(board.mainAction(unpaid, ctx).post, 'advance');
+  assert.ok(!board.mainAction(unpaid, ctx).confirmOrder);
+  const settleOnly = base('PH-1s', 'verifying_payment', { settle_state: 'active' });
+  assert.strictEqual(board.mainAction(settleOnly, ctx).post, 'advance');
+
+  const basket = base('PH-1m', 'verifying_payment', { items: [{ game_id: 1 }, { game_id: 2 }] });
+  assert.strictEqual(board.mainAction(basket, ctx).post, 'advance');
+  assert.ok(!board.mainAction(basket, ctx).confirmOrder);
+  const oneLine = base('PH-1n', 'verifying_payment', { items: [{ game_id: 1, game_title: 'Tekken 8' }] });
+  assert.strictEqual(board.mainAction(oneLine, ctx).confirmOrder, true);
+
+  const rent = board.confirmOrderPayload(ALL.find(o => o.ref === 'PH-1'));
+  assert.strictEqual(rent.ref, 'PH-1');
+  assert.strictEqual(rent.fb_name, 'Ana Cruz');
+  assert.strictEqual(rent.is_buy, 'renting');
+  assert.strictEqual(rent.game_id, 1);
+  assert.strictEqual(rent.account_type, 'nt');
+  assert.strictEqual(rent.days, 30);
+  assert.strictEqual(rent.amount_due, 349);
+  assert.strictEqual(rent.deposit_due, 0);
+  const custom = base('PH-1x', 'verifying_payment', {
+    days: 10, amount_due: 220, deposit_due: 100, payment_method: 'gcash', notes: 'voucher', account_type: 'tr'
+  });
+  const cp = board.confirmOrderPayload(custom);
+  assert.strictEqual(cp.days, 10);
+  assert.strictEqual(cp.amount_due, 220);
+  assert.strictEqual(cp.deposit_due, 100);
+  assert.strictEqual(cp.payment_method, 'gcash');
+  assert.strictEqual(cp.notes, 'voucher');
+  assert.strictEqual(cp.account_type, 'tr');
+  const buy = board.confirmOrderPayload(ALL.find(o => o.ref === 'PH-1c'));
+  assert.strictEqual(buy.is_buy, 'bought');
+  assert.strictEqual(buy.days, null);
+  assert.strictEqual(board.confirmOrderPayload(ALL.find(o => o.ref === 'PH-1b')), null);
+  assert.strictEqual(board.confirmOrderPayload(basket), null);
+
+  const card = board.cardModel(ALL.find(o => o.ref === 'PH-1'), ctx, {});
+  assert.strictEqual(card.main.confirmOrder, true);
+  assert.strictEqual(card.confirmPayload.ref, 'PH-1');
+  assert.strictEqual(card.confirmPayload.is_buy, 'renting');
+
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
+  assert.ok(cards.includes('card.main.confirmOrder'));
+  assert.ok(cards.includes('data-confirm-order='));
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8');
+  assert.ok(js.includes('data-confirm-order'));
+  assert.ok(js.includes('qaOpenConfirmOrder'));
+  const qa = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'quick-add.ejs'), 'utf8');
+  assert.ok(qa.includes('window.qaOpenConfirmOrder'));
+  assert.ok(qa.includes('window.qaOpen = function'));
+  assert.ok(qa.includes('/confirm-activate'));
+  assert.ok(qa.includes('Confirm payment + get message'));
+  assert.ok(qa.includes('Assign slot & activate — '));
+  assert.ok(qa.includes('Assign slot + get message'));
+  assert.ok(qa.includes('id="qaAddAnother"'));
+  assert.ok(qa.includes('id="qaForm"') && /id="qaForm"[^>]*data-no-dirty/.test(qa));
+});
+
+ok('waiting for sign-in keeps its copy button and offers assign slot in More', () => {
+  const ctx = { paymongo: true };
+  const unnamed = base('PH-QR', 'awaiting_qr', { fb_name: '', days: 30, amount_due: 599, payment_method: 'gcash' });
+  const main = board.mainAction(unnamed, ctx);
+  assert.strictEqual(main.label, 'Copy "send your QR"');
+  assert.strictEqual(main.copy, 'reply');
+  assert.ok(!main.confirmOrder);
+  const released = base('PH-QRr', 'awaiting_qr', { released_at: '2026-12-01T00:00:00.000Z' });
+  assert.strictEqual(board.mainAction(released, ctx).label, 'Copy "it\'s out" message');
+  const more = board.moreActions(unnamed, ctx);
+  assert.strictEqual(more[0].id, 'assign-slot');
+  assert.strictEqual(more[0].label, 'Assign slot & activate…');
+  assert.strictEqual(more[0].confirmOrder, true);
+  assert.strictEqual(board.moreActions(released, ctx)[0].id, 'assign-slot');
+  const basket = base('PH-QRm', 'awaiting_qr', { items: [{ game_id: 1 }, { game_id: 2 }] });
+  assert.ok(!board.moreActions(basket, ctx).some(a => a.id === 'assign-slot'));
+  assert.strictEqual(board.canAssignAndActivate(basket), false);
+  const unpaid = base('PH-QRu', 'verifying_payment', { customer_id: 4, settle_state: 'active' });
+  assert.strictEqual(board.canAssignAndActivate(unpaid), false);
+  assert.strictEqual(board.canConfirmActivate(unpaid), false);
+  const payload = board.confirmOrderPayload(unnamed);
+  assert.strictEqual(payload.ref, 'PH-QR');
+  assert.strictEqual(payload.state, 'awaiting_qr');
+  assert.strictEqual(payload.fb_name, '');
+  assert.strictEqual(payload.days, 30);
+  assert.strictEqual(payload.amount_due, 599);
+  const card = board.cardModel(unnamed, ctx, {});
+  assert.strictEqual(card.confirmPayload.state, 'awaiting_qr');
+  assert.strictEqual(card.main.label, 'Copy "send your QR"');
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
+  assert.ok(cards.includes('action.confirmOrder'));
+});
+
 ok('Delete paid priority is only on a reserved upgraded entry, and Erase is not', () => {
   ALL.forEach(o => {
     const ids = board.moreActions(o, { paymongo: true }).map(m => m.id);
@@ -420,6 +525,7 @@ const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'order-cards-'));
 const TEST_PASSWORD = 'throwaway-' + Math.random().toString(36).slice(2);
 fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
   admin_password: TEST_PASSWORD,
+  nextCustomerId: 900,
   site_settings: { fb_page_username: 'PlaystationHub00', promo: { enabled: false, discounts: { 7: 0, 30: 0 }, deposit: 100 }, payment_methods: [{ key: 'gcash', label: 'GCash', enabled: true }] },
   games: [
     { id: 1, title: 'Zzyzx Line', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 1, non_trophy_slots: 0, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
@@ -427,7 +533,9 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 41, title: 'Zzyzx Already Done', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 4, non_trophy_slots: 0, trophy_slots: 7, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 42, title: 'PlayStation Plus', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 5, non_trophy_slots: 1, trophy_slots: 2, ps4_primary_slots: 1, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 44, title: 'Zzyzx Basket', platform: 'PS5', genre: 'Action', cover_image: '', renters: 2, available_slots: 2, non_trophy_slots: 1, trophy_slots: 1, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
-    { id: 45, title: 'Zzyzx Primary', platform: 'PS4', genre: 'Action', cover_image: '', renters: 1, available_slots: 0, non_trophy_slots: 0, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 }
+    { id: 45, title: 'Zzyzx Primary', platform: 'PS4', genre: 'Action', cover_image: '', renters: 1, available_slots: 0, non_trophy_slots: 0, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 50, title: 'Zzyzx Confirm', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 5, non_trophy_slots: 4, trophy_slots: 3, ps4_primary_slots: 1, nt_price_7d: 199, nt_price_30d: 599, tr_price_7d: 349, tr_price_30d: 899 },
+    { id: 51, title: 'Zzyzx Confirm Buy', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 2, non_trophy_slots: 2, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 199, nt_price_30d: 599, buy_nt_price: 1500 }
   ],
   upcoming: [{ id: 7, title: 'Zzyzx Soon', platform: 'PS5', release_date: '2099-01-01', non_trophy_slots: 1, trophy_slots: 1 }],
   psplus_slots: { nt_slots: 9, tr_slots: 8, ps4_slots: 7 },
@@ -440,7 +548,8 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 506, customer_name: 'TEST DATA Unlinked', game_id: 44, game_title: 'Zzyzx Basket', account_type: 'nt', status: 'renting', order_ref: 'PH-3106', price: 349, payments: [{ amount: 349, date: '2026-10-02', kind: 'rental' }] },
     { id: 507, customer_name: 'TEST DATA Already Free', game_id: 41, game_title: 'Zzyzx Already Done', account_type: 'tr', status: 'done', order_ref: 'PH-3106', price: 399, payments: [{ amount: 399, date: '2026-08-01', kind: 'rental' }] },
     { id: 508, customer_name: 'TEST DATA Plus', game_id: 'psplus', game_title: 'PlayStation Plus', account_type: 'tr', status: 'renting', order_ref: 'PH-3107', price: 399, payments: [{ amount: 399, date: '2026-10-03', kind: 'rental' }] },
-    { id: 509, customer_name: 'TEST DATA Primary', game_id: 45, game_title: 'Zzyzx Primary', account_type: 'ps4', status: 'renting', order_ref: 'PH-3110', price: 449, payments: [{ amount: 449, date: '2026-10-04', kind: 'rental' }] }
+    { id: 509, customer_name: 'TEST DATA Primary', game_id: 45, game_title: 'Zzyzx Primary', account_type: 'ps4', status: 'renting', order_ref: 'PH-3110', price: 449, payments: [{ amount: 449, date: '2026-10-04', kind: 'rental' }] },
+    { id: 510, customer_name: 'TEST DATA Reserved', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'nt', status: 'reservation', order_ref: 'PH-4402', order_key: 'k4402', price: 899, days: 30, payments: [{ amount: 899, date: '2026-10-01', kind: 'reservation' }] }
   ],
   accounts: [
     { id: 11, label: 'TEST slot 501', game_ids: [40], slots: { trophy: { enabled: true, status: 'rented', renter_id: 501, renter_name: 'TEST DATA Renter', start: '2026-10-01', end: '2026-11-01' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
@@ -448,7 +557,10 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 13, label: 'TEST slot 504', game_ids: [44], slots: { trophy: { enabled: true, status: 'rented', renter_id: 504, renter_name: 'TEST DATA Basket Rent', start: '2026-10-02', end: '2026-11-02' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 14, label: 'TEST slot 506', game_ids: [44], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'rented', renter_id: 506, renter_name: 'TEST DATA Unlinked', start: '2026-10-02', end: '2026-11-02' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 15, label: 'TEST slot 509', game_ids: [45], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'rented', renter_id: 509, renter_name: 'TEST DATA Primary', start: '2026-10-04', end: '2026-11-04' } } },
-    { id: 16, label: 'TEST slot 508', game_ids: [42], slots: { trophy: { enabled: true, status: 'rented', renter_id: 508, renter_name: 'TEST DATA Plus', start: '2026-10-03', end: '2026-11-03' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } }
+    { id: 16, label: 'TEST slot 508', game_ids: [42], slots: { trophy: { enabled: true, status: 'rented', renter_id: 508, renter_name: 'TEST DATA Plus', start: '2026-10-03', end: '2026-11-03' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 50, label: 'TEST confirm slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 60, label: 'TEST taken slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'rented', renter_id: 499, renter_name: 'Already In', start: '2026-10-01', end: '2026-11-01' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 70, label: 'TEST waiting slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } }
   ]
 }));
 process.env.PORT = String(PORT);
@@ -536,7 +648,21 @@ docs.push(
   entry('PH-3107', 'active', { fb_name: 'TEST DATA Plus', customer_id: 508, is_psplus: true, game_id: 'psplus', game_title: 'PlayStation Plus', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 0 }),
   entry('PH-3109', 'verifying_return', { fb_name: 'TEST DATA Proof', return_proof: '/uploads/keep-return.webp', deposit_due: 100, account_type: 'tr' }),
   entry('PH-3110', 'awaiting_return', { fb_name: 'TEST DATA Primary', customer_id: 509, game_id: 45, game_title: 'Zzyzx Primary', account_type: 'ps4', days: 30, amount_due: 449, deposit_due: 100, deposit_refunded: false, end_date: '2020-06-01' }),
-  entry('PH-3111', 'active', { fb_name: 'TEST DATA All Buy', is_buy: false, days: 30, amount_due: 2000, items: [{ is_buy: true, game_title: 'One' }, { is_buy: true, game_title: 'Two' }] })
+  entry('PH-3111', 'active', { fb_name: 'TEST DATA All Buy', is_buy: false, days: 30, amount_due: 2000, items: [{ is_buy: true, game_title: 'One' }, { is_buy: true, game_title: 'Two' }] }),
+  entry('PH-4301', 'verifying_payment', { fb_name: 'TEST DATA Confirm', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 10, amount_due: 280, deposit_due: 0, payment_method: 'gcash', notes: 'promo week', url_key: 'k4301' }),
+  entry('PH-4302', 'verifying_payment', { fb_name: 'TEST DATA Buyer Confirm', game_id: 51, game_title: 'Zzyzx Confirm Buy', account_type: 'nt', is_buy: true, days: null, amount_due: 1500, deposit_due: 0, payment_method: 'gcash', url_key: 'k4302' }),
+  entry('PH-4303', 'verifying_payment', { fb_name: 'TEST DATA Soon', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, upcoming_game_id: 7, amount_due: 899, url_key: 'k4303' }),
+  entry('PH-4304', 'verifying_payment', { fb_name: 'TEST DATA Unpaid QA', settle_state: 'active', amount_due: 349, url_key: 'k4304' }),
+  entry('PH-4305', 'verifying_payment', { fb_name: 'TEST DATA Basket', amount_due: 700, items: [{ game_id: 50, game_title: 'Zzyzx Confirm' }, { game_id: 51, game_title: 'Zzyzx Confirm Buy' }], url_key: 'k4305' }),
+  entry('PH-4306', 'verifying_payment', { fb_name: 'TEST DATA Linked', customer_id: 501, amount_due: 349, url_key: 'k4306' }),
+  entry('PH-4307', 'verifying_payment', { fb_name: 'TEST DATA Plus Confirm', is_psplus: true, game_id: 'psplus', game_title: 'PS Plus Deluxe', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, payment_method: 'gcash', url_key: 'k4307' }),
+  entry('PH-4308', 'verifying_payment', { fb_name: 'TEST DATA Trophy', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'tr', days: 7, amount_due: 349, deposit_due: 80, payment_method: 'gcash', url_key: 'k4308' }),
+  entry('PH-4309', 'verifying_payment', { fb_name: 'TEST DATA Switch', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 7, amount_due: 199, deposit_due: 0, payment_method: 'gcash', url_key: 'k4309' }),
+  entry('PH-4310', 'verifying_payment', { fb_name: 'TEST DATA Taken', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 7, amount_due: 199, deposit_due: 0, payment_method: 'gcash', url_key: 'k4310' }),
+  entry('PH-4401', 'awaiting_qr', { fb_name: '', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 30, amount_due: 599, deposit_due: 0, payment_method: 'gcash', paid_at: '2026-11-01T00:00:00.000Z', url_key: 'k4401' }),
+  entry('PH-4402', 'awaiting_qr', { fb_name: 'TEST DATA Reserved', customer_id: 510, game_id: 50, game_title: 'Zzyzx Soon', account_type: 'nt', days: 30, amount_due: 899, deposit_due: 0, payment_method: 'gcash', paid_at: '2026-10-02T00:00:00.000Z', is_reservation: true, released_at: '2026-12-01T00:00:00.000Z', url_key: 'k4402' }),
+  entry('PH-4403', 'awaiting_qr', { fb_name: 'TEST DATA Already', customer_id: 501, game_id: 40, game_title: 'Zzyzx Trophy Return', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, payment_method: 'gcash', paid_at: '2026-10-01T00:00:00.000Z', url_key: 'k4403' }),
+  entry('PH-4404', 'awaiting_qr', { fb_name: 'TEST DATA Basket Wait', amount_due: 700, items: [{ game_id: 50, game_title: 'Zzyzx Confirm' }, { game_id: 51, game_title: 'Zzyzx Confirm Buy' }], url_key: 'k4404' })
 );
 const byRef = ref => docs.find(d => d.ref === ref);
 
@@ -632,6 +758,31 @@ async function main() {
   const rentalCard = cardChunk(beforeDelete, 'PH-2010');
   const buyCard = cardChunk(beforeDelete, 'PH-2011');
   assert.ok(rentalCard.includes('data-bulk-delete="erase"'), rentalCard);
+  assert.ok(rentalCard.includes('data-confirm-order='), rentalCard);
+  assert.ok(rentalCard.includes('&#34;ref&#34;:&#34;PH-2010&#34;'), rentalCard);
+  assert.ok(rentalCard.includes('&#34;fb_name&#34;:&#34;Tester&#34;'), rentalCard);
+  assert.ok(rentalCard.includes('&#34;is_buy&#34;:&#34;renting&#34;'), rentalCard);
+  assert.ok(rentalCard.includes('&#34;amount_due&#34;:349'), rentalCard);
+  assert.ok(!rentalCard.includes('/admin/orders/PH-2010/advance'), rentalCard);
+  assert.ok(buyCard.includes('data-confirm-order='), buyCard);
+  assert.ok(buyCard.includes('&#34;is_buy&#34;:&#34;bought&#34;'), buyCard);
+  assert.ok(!buyCard.includes('/admin/orders/PH-2011/advance'), buyCard);
+  const waitCard = cardChunk(beforeDelete, 'PH-2013');
+  assert.ok(waitCard.includes('data-copy="reply"'), waitCard);
+  assert.ok(waitCard.includes('Copy &#34;send your QR&#34;'), waitCard);
+  assert.ok(waitCard.includes('Assign slot &amp; activate'), waitCard);
+  assert.ok(waitCard.includes('data-confirm-order='), waitCard);
+  assert.ok(waitCard.includes('&#34;state&#34;:&#34;awaiting_qr&#34;'), waitCard);
+  const soonCard = cardChunk(beforeDelete, 'PH-4303');
+  assert.ok(soonCard.includes('Confirm reservation'), soonCard);
+  assert.ok(soonCard.includes('/admin/orders/PH-4303/advance'), soonCard);
+  assert.ok(!soonCard.includes('data-confirm-order'), soonCard);
+  const unpaidCard = cardChunk(beforeDelete, 'PH-4304');
+  assert.ok(unpaidCard.includes('/admin/orders/PH-4304/advance'), unpaidCard);
+  assert.ok(!unpaidCard.includes('data-confirm-order'), unpaidCard);
+  const basketCard = cardChunk(beforeDelete, 'PH-4305');
+  assert.ok(basketCard.includes('/admin/orders/PH-4305/advance'), basketCard);
+  assert.ok(!basketCard.includes('data-confirm-order'), basketCard);
   assert.ok(buyCard.includes('data-bulk-delete="erase"'), buyCard);
   assert.ok(buyCard.includes('data-chip="Check payment"'), buyCard);
   assert.ok(buyCard.includes('data-plan="Permanent"'), buyCard);
@@ -786,6 +937,384 @@ async function main() {
   assert.strictEqual(gameRow(42).trophy_slots, 3);
   assert.strictEqual(gameRow(42).available_slots, 5);
   assert.deepStrictEqual(shop().psplus_slots, { nt_slots: 9, tr_slots: 8, ps4_slots: 7 });
+
+  function manilaToday() {
+    return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+  function plusDays(ymd, n) {
+    const p = ymd.split('-').map(Number);
+    const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    dt.setUTCDate(dt.getUTCDate() + n);
+    return dt.toISOString().slice(0, 10);
+  }
+  const postJson = (p, obj, headers) => call('POST', p, {
+    headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, headers || { Cookie: cookie }),
+    body: JSON.stringify(obj)
+  });
+  const start = manilaToday();
+  const rentBody = {
+    customer_name: 'TEST DATA Confirm',
+    game_id: 50,
+    account_type: 'nt',
+    mode: 'rent',
+    days: 10,
+    start_date: start,
+    end_date: plusDays(start, 10),
+    price: 250,
+    method: 'gcash',
+    account_assign: '50:non_trophy',
+    notes: 'promo week'
+  };
+  const orderCount = docs.length;
+  const slotsBefore = {
+    available: gameRow(50).available_slots,
+    renters: gameRow(50).renters,
+    nt: gameRow(50).non_trophy_slots,
+    tr: gameRow(50).trophy_slots
+  };
+  const buySlots = { available: gameRow(51).available_slots, nt: gameRow(51).non_trophy_slots, renters: gameRow(51).renters };
+  const plusBefore = { tr: gameRow(42).trophy_slots, available: gameRow(42).available_slots, singleton: Object.assign({}, shop().psplus_slots) };
+
+  let denied = await postJson('/admin/orders/PH-4301/confirm-activate', rentBody, {});
+  assert.strictEqual(denied.status, 401);
+  assert.strictEqual(byRef('PH-4301').state, 'verifying_payment');
+
+  let missing = await postJson('/admin/orders/PH-9998/confirm-activate', rentBody);
+  assert.strictEqual(missing.status, 404);
+  assert.ok(JSON.parse(missing.body).error);
+
+  let reserved = await postJson('/admin/orders/PH-4303/confirm-activate', rentBody);
+  assert.strictEqual(reserved.status, 400, reserved.body);
+  assert.strictEqual(byRef('PH-4303').state, 'verifying_payment');
+  let unpaid = await postJson('/admin/orders/PH-4304/confirm-activate', rentBody);
+  assert.strictEqual(unpaid.status, 400, unpaid.body);
+  assert.strictEqual(byRef('PH-4304').state, 'verifying_payment');
+  let multi = await postJson('/admin/orders/PH-4305/confirm-activate', rentBody);
+  assert.strictEqual(multi.status, 400, multi.body);
+  assert.strictEqual(byRef('PH-4305').state, 'verifying_payment');
+  let linked = await postJson('/admin/orders/PH-4306/confirm-activate', rentBody);
+  assert.strictEqual(linked.status, 409, linked.body);
+  assert.strictEqual(byRef('PH-4306').state, 'verifying_payment');
+
+  let taken = await postJson('/admin/orders/PH-4310/confirm-activate', Object.assign({}, rentBody, { account_assign: '60:non_trophy', customer_name: 'TEST DATA Taken' }));
+  assert.strictEqual(taken.status, 409, taken.body);
+  assert.ok(/no longer open/i.test(JSON.parse(taken.body).error));
+  assert.strictEqual(byRef('PH-4310').state, 'verifying_payment');
+  assert.strictEqual(slotOf(60, 'non_trophy').status, 'rented');
+  assert.strictEqual(slotOf(60, 'non_trophy').renter_id, 499);
+  assert.ok(!shop().customers.some(c => c.order_ref === 'PH-4310'));
+
+  let bad = await postJson('/admin/orders/PH-4301/confirm-activate', Object.assign({}, rentBody, { customer_name: '  ' }));
+  assert.strictEqual(bad.status, 400, bad.body);
+  assert.strictEqual(byRef('PH-4301').state, 'verifying_payment');
+
+  let activated = await postJson('/admin/orders/PH-4301/confirm-activate', rentBody);
+  assert.strictEqual(activated.status, 200, activated.body);
+  const act = JSON.parse(activated.body);
+  assert.strictEqual(act.ok, true);
+  assert.strictEqual(act.ref, 'PH-4301');
+  assert.strictEqual(act.paid, true);
+  assert.strictEqual(act.total, 250);
+  assert.ok(act.url.includes('/order/PH-4301?k=k4301'), act.url);
+  assert.ok(act.summary.includes('TEST DATA Confirm'));
+  assert.ok(act.summary.includes('Zzyzx Confirm'));
+  assert.ok(act.message.includes('TEST DATA Confirm'), act.message);
+  assert.ok(act.message.includes('Zzyzx Confirm'), act.message);
+  assert.ok(act.message.includes('10'), act.message);
+  assert.strictEqual(docs.filter(d => d.ref === 'PH-4301').length, 1);
+  assert.strictEqual(docs.length, orderCount);
+  const live = byRef('PH-4301');
+  assert.strictEqual(live.state, 'active');
+  assert.strictEqual(live.fb_name, 'TEST DATA Confirm');
+  assert.strictEqual(live.game_id, 50);
+  assert.strictEqual(live.game_title, 'Zzyzx Confirm');
+  assert.strictEqual(live.account_type, 'nt');
+  assert.strictEqual(live.is_buy, false);
+  assert.strictEqual(live.days, 10);
+  assert.strictEqual(live.start_date, start);
+  assert.strictEqual(live.end_date, plusDays(start, 10));
+  assert.strictEqual(live.amount_due, 250);
+  assert.strictEqual(live.deposit_due, 0);
+  assert.strictEqual(live.payment_method, 'gcash');
+  assert.ok(live.paid_at);
+  const made = shop().customers.filter(c => c.order_ref === 'PH-4301');
+  assert.strictEqual(made.length, 1);
+  assert.strictEqual(live.customer_id, made[0].id);
+  assert.strictEqual(made[0].customer_name, 'TEST DATA Confirm');
+  assert.strictEqual(made[0].game_id, 50);
+  assert.strictEqual(made[0].days, 10);
+  assert.strictEqual(made[0].account_type, 'nt');
+  assert.strictEqual(made[0].status, 'renting');
+  assert.strictEqual(made[0].price, 250);
+  assert.strictEqual(made[0].start_date, start);
+  assert.strictEqual(made[0].end_date, plusDays(start, 10));
+  assert.strictEqual(made[0].notes, 'promo week');
+  assert.strictEqual(made[0].order_key, 'k4301');
+  assert.strictEqual(made[0].payments.length, 1);
+  assert.strictEqual(made[0].payments[0].kind, 'rent');
+  assert.strictEqual(made[0].payments[0].amount, 250);
+  assert.strictEqual(made[0].payments[0].date, start);
+  assert.strictEqual(gameRow(50).available_slots, slotsBefore.available - 1);
+  assert.strictEqual(gameRow(50).renters, slotsBefore.renters + 1);
+  assert.strictEqual(gameRow(50).non_trophy_slots, slotsBefore.nt - 1);
+  assert.strictEqual(gameRow(50).trophy_slots, slotsBefore.tr);
+  assert.strictEqual(slotOf(50, 'non_trophy').status, 'rented');
+  assert.strictEqual(slotOf(50, 'non_trophy').renter_id, made[0].id);
+  assert.strictEqual(slotOf(50, 'non_trophy').renter_name, 'TEST DATA Confirm');
+  assert.strictEqual(slotOf(50, 'trophy').status, 'open');
+
+  let again = await postJson('/admin/orders/PH-4301/confirm-activate', rentBody);
+  assert.strictEqual(again.status, 409, again.body);
+  assert.ok(/already confirmed|changed state/i.test(JSON.parse(again.body).error));
+  assert.strictEqual(shop().customers.filter(c => c.order_ref === 'PH-4301').length, 1);
+  assert.strictEqual(gameRow(50).available_slots, slotsBefore.available - 1);
+  assert.strictEqual(gameRow(50).non_trophy_slots, slotsBefore.nt - 1);
+  assert.strictEqual(docs.filter(d => d.ref === 'PH-4301').length, 1);
+
+  let bought = await postJson('/admin/orders/PH-4302/confirm-activate', {
+    customer_name: 'TEST DATA Buyer Confirm',
+    game_id: 51,
+    account_type: 'nt',
+    mode: 'buy',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 1500,
+    method: 'gcash',
+    notes: ''
+  });
+  assert.strictEqual(bought.status, 200, bought.body);
+  const buyAct = JSON.parse(bought.body);
+  assert.strictEqual(buyAct.ok, true);
+  assert.strictEqual(buyAct.total, 1500);
+  assert.ok(buyAct.message.includes('TEST DATA Buyer Confirm'), buyAct.message);
+  assert.ok(/yours to keep|all yours/i.test(buyAct.message), buyAct.message);
+  assert.strictEqual(byRef('PH-4302').state, 'active');
+  assert.strictEqual(byRef('PH-4302').is_buy, true);
+  assert.strictEqual(byRef('PH-4302').days, null);
+  assert.strictEqual(byRef('PH-4302').end_date, '');
+  assert.strictEqual(byRef('PH-4302').deposit_due, 0);
+  assert.strictEqual(byRef('PH-4302').amount_due, 1500);
+  const buyer = shop().customers.find(c => c.order_ref === 'PH-4302');
+  assert.ok(buyer);
+  assert.strictEqual(buyer.status, 'bought');
+  assert.strictEqual(buyer.days, null);
+  assert.strictEqual(buyer.end_date, '');
+  assert.strictEqual(buyer.price, 1500);
+  assert.strictEqual(buyer.payments[0].kind, 'purchase');
+  assert.strictEqual(buyer.notes, 'Web order PH-4302');
+  assert.strictEqual(byRef('PH-4302').customer_id, buyer.id);
+  assert.strictEqual(gameRow(51).available_slots, buySlots.available);
+  assert.strictEqual(gameRow(51).non_trophy_slots, buySlots.nt);
+  assert.strictEqual(gameRow(51).renters, buySlots.renters);
+  assert.strictEqual(docs.filter(d => d.ref === 'PH-4302').length, 1);
+
+  let kept = await postJson('/admin/orders/PH-4308/confirm-activate', {
+    customer_name: 'TEST DATA Trophy',
+    game_id: 50,
+    account_type: 'tr',
+    mode: 'rent',
+    days: 7,
+    start_date: start,
+    end_date: plusDays(start, 7),
+    price: 349,
+    method: 'gcash',
+    account_assign: '50:trophy'
+  });
+  assert.strictEqual(kept.status, 200, kept.body);
+  assert.strictEqual(JSON.parse(kept.body).total, 429);
+  assert.strictEqual(byRef('PH-4308').deposit_due, 80);
+  assert.strictEqual(byRef('PH-4308').state, 'active');
+  assert.strictEqual(gameRow(50).trophy_slots, slotsBefore.tr - 1);
+  assert.strictEqual(gameRow(50).available_slots, slotsBefore.available - 2);
+  assert.strictEqual(slotOf(50, 'trophy').status, 'rented');
+  assert.strictEqual(slotOf(50, 'trophy').renter_name, 'TEST DATA Trophy');
+
+  let switched = await postJson('/admin/orders/PH-4309/confirm-activate', {
+    customer_name: 'TEST DATA Switch',
+    game_id: 50,
+    account_type: 'tr',
+    mode: 'rent',
+    days: 7,
+    start_date: start,
+    end_date: plusDays(start, 7),
+    price: 199,
+    method: 'gcash'
+  });
+  assert.strictEqual(switched.status, 200, switched.body);
+  assert.strictEqual(byRef('PH-4309').account_type, 'tr');
+  assert.strictEqual(byRef('PH-4309').deposit_due, 100);
+  assert.strictEqual(JSON.parse(switched.body).total, 299);
+  assert.strictEqual(gameRow(50).trophy_slots, slotsBefore.tr - 2);
+
+  let plus = await postJson('/admin/orders/PH-4307/confirm-activate', {
+    customer_name: 'TEST DATA Plus Confirm',
+    game_id: 'psplus',
+    game_title: 'PS Plus Deluxe',
+    account_type: 'tr',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 399,
+    method: 'gcash'
+  });
+  assert.strictEqual(plus.status, 200, plus.body);
+  const plusAct = JSON.parse(plus.body);
+  assert.strictEqual(plusAct.total, 499);
+  assert.ok(plusAct.message.includes('PS Plus Deluxe') || plusAct.message.includes('PlayStation Plus'), plusAct.message);
+  assert.strictEqual(byRef('PH-4307').state, 'active');
+  assert.strictEqual(byRef('PH-4307').is_psplus, true);
+  assert.strictEqual(byRef('PH-4307').deposit_due, 100);
+  const plusCust = shop().customers.find(c => c.order_ref === 'PH-4307');
+  assert.ok(plusCust);
+  assert.strictEqual(plusCust.game_id, 'psplus');
+  assert.strictEqual(plusCust.status, 'renting');
+  assert.strictEqual(byRef('PH-4307').customer_id, plusCust.id);
+  assert.strictEqual(gameRow(42).trophy_slots, plusBefore.tr - 1);
+  assert.strictEqual(gameRow(42).available_slots, plusBefore.available);
+  assert.deepStrictEqual(shop().psplus_slots, plusBefore.singleton);
+  assert.strictEqual(docs.filter(d => d.ref === 'PH-4307').length, 1);
+  let plusAgain = await postJson('/admin/orders/PH-4307/confirm-activate', {
+    customer_name: 'TEST DATA Plus Confirm', game_id: 'psplus', account_type: 'tr', mode: 'rent', days: 30,
+    start_date: start, end_date: plusDays(start, 30), price: 399, method: 'gcash'
+  });
+  assert.strictEqual(plusAgain.status, 409);
+  assert.strictEqual(gameRow(42).trophy_slots, plusBefore.tr - 1);
+  assert.strictEqual(shop().customers.filter(c => c.order_ref === 'PH-4307').length, 1);
+
+  const reservedPay = JSON.stringify(cust(510).payments);
+  const slotsAtWait = {
+    available: gameRow(50).available_slots,
+    renters: gameRow(50).renters,
+    nt: gameRow(50).non_trophy_slots,
+    tr: gameRow(50).trophy_slots
+  };
+  let already = await postJson('/admin/orders/PH-4403/confirm-activate', {
+    customer_name: 'TEST DATA Already',
+    game_id: 40,
+    account_type: 'tr',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 399,
+    method: 'gcash'
+  });
+  assert.strictEqual(already.status, 409, already.body);
+  assert.strictEqual(byRef('PH-4403').state, 'awaiting_qr');
+  assert.strictEqual(cust(501).status, 'done');
+  assert.strictEqual(shop().customers.filter(c => c.order_ref === 'PH-4403').length, 0);
+
+  let basketWait = await postJson('/admin/orders/PH-4404/confirm-activate', {
+    customer_name: 'TEST DATA Basket Wait',
+    game_id: 50,
+    account_type: 'nt',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 700,
+    method: 'gcash'
+  });
+  assert.strictEqual(basketWait.status, 400, basketWait.body);
+  assert.strictEqual(byRef('PH-4404').state, 'awaiting_qr');
+
+  let released = await postJson('/admin/orders/PH-4402/confirm-activate', {
+    customer_name: 'TEST DATA Now Active',
+    game_id: 50,
+    account_type: 'nt',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 899,
+    method: 'gcash',
+    account_assign: '70:trophy',
+    notes: 'released reservation'
+  });
+  assert.strictEqual(released.status, 200, released.body);
+  const rel = JSON.parse(released.body);
+  assert.strictEqual(rel.ok, true);
+  assert.strictEqual(rel.ref, 'PH-4402');
+  assert.ok(rel.message.includes('TEST DATA Now Active'), rel.message);
+  assert.strictEqual(byRef('PH-4402').state, 'active');
+  assert.strictEqual(byRef('PH-4402').fb_name, 'TEST DATA Now Active');
+  assert.strictEqual(byRef('PH-4402').paid_at, '2026-10-02T00:00:00.000Z');
+  assert.strictEqual(byRef('PH-4402').customer_id, 510);
+  assert.strictEqual(shop().customers.filter(c => c.id === 510).length, 1);
+  assert.strictEqual(shop().customers.filter(c => c.order_ref === 'PH-4402').length, 1);
+  assert.strictEqual(cust(510).status, 'renting');
+  assert.strictEqual(cust(510).customer_name, 'TEST DATA Now Active');
+  assert.strictEqual(cust(510).game_id, 50);
+  assert.strictEqual(cust(510).game_title, 'Zzyzx Confirm');
+  assert.strictEqual(cust(510).account_type, 'nt');
+  assert.strictEqual(cust(510).days, 30);
+  assert.strictEqual(cust(510).start_date, start);
+  assert.strictEqual(cust(510).end_date, plusDays(start, 30));
+  assert.strictEqual(cust(510).notes, 'released reservation');
+  assert.strictEqual(cust(510).price, 899);
+  assert.strictEqual(JSON.stringify(cust(510).payments), reservedPay);
+  assert.strictEqual(gameRow(50).available_slots, slotsAtWait.available);
+  assert.strictEqual(gameRow(50).renters, slotsAtWait.renters);
+  assert.strictEqual(gameRow(50).non_trophy_slots, slotsAtWait.nt);
+  assert.strictEqual(gameRow(50).trophy_slots, slotsAtWait.tr);
+  assert.strictEqual(slotOf(70, 'trophy').status, 'rented');
+  assert.strictEqual(slotOf(70, 'trophy').renter_id, 510);
+  assert.strictEqual(slotOf(70, 'trophy').renter_name, 'TEST DATA Now Active');
+
+  let named = await postJson('/admin/orders/PH-4401/confirm-activate', {
+    customer_name: 'TEST DATA Named',
+    game_id: 50,
+    account_type: 'nt',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 599,
+    method: 'gcash',
+    account_assign: '70:non_trophy'
+  });
+  assert.strictEqual(named.status, 200, named.body);
+  const namedBody = JSON.parse(named.body);
+  assert.strictEqual(namedBody.ref, 'PH-4401');
+  assert.ok(namedBody.message.includes('TEST DATA Named'), namedBody.message);
+  assert.strictEqual(byRef('PH-4401').state, 'active');
+  assert.strictEqual(byRef('PH-4401').fb_name, 'TEST DATA Named');
+  assert.strictEqual(byRef('PH-4401').paid_at, '2026-11-01T00:00:00.000Z');
+  assert.strictEqual(byRef('PH-4401').game_id, 50);
+  assert.strictEqual(docs.filter(d => d.ref === 'PH-4401').length, 1);
+  const namedRows = shop().customers.filter(c => c.order_ref === 'PH-4401');
+  assert.strictEqual(namedRows.length, 1);
+  assert.strictEqual(byRef('PH-4401').customer_id, namedRows[0].id);
+  assert.strictEqual(namedRows[0].customer_name, 'TEST DATA Named');
+  assert.strictEqual(namedRows[0].status, 'renting');
+  assert.strictEqual(namedRows[0].price, 599);
+  assert.strictEqual(namedRows[0].payments.length, 1);
+  assert.strictEqual(namedRows[0].payments[0].kind, 'rent');
+  assert.strictEqual(namedRows[0].payments[0].amount, 599);
+  assert.strictEqual(gameRow(50).available_slots, slotsAtWait.available - 1);
+  assert.strictEqual(gameRow(50).renters, slotsAtWait.renters + 1);
+  assert.strictEqual(gameRow(50).non_trophy_slots, slotsAtWait.nt - 1);
+  assert.strictEqual(gameRow(50).trophy_slots, slotsAtWait.tr);
+  assert.strictEqual(slotOf(70, 'non_trophy').status, 'rented');
+  assert.strictEqual(slotOf(70, 'non_trophy').renter_id, namedRows[0].id);
+  let namedAgain = await postJson('/admin/orders/PH-4401/confirm-activate', {
+    customer_name: 'TEST DATA Named',
+    game_id: 50,
+    account_type: 'nt',
+    mode: 'rent',
+    days: 30,
+    start_date: start,
+    end_date: plusDays(start, 30),
+    price: 599,
+    method: 'gcash',
+    account_assign: '70:ps4_primary'
+  });
+  assert.strictEqual(namedAgain.status, 409, namedAgain.body);
+  assert.strictEqual(shop().customers.filter(c => c.order_ref === 'PH-4401').length, 1);
+  assert.strictEqual(gameRow(50).available_slots, slotsAtWait.available - 1);
+  assert.strictEqual(slotOf(70, 'ps4_primary').status, 'open');
 
   const page = (await call('GET', '/order/PH-2001?k=' + byRef('PH-2001').url_key)).body;
   assert.ok(page.includes('Priority entry removed'));

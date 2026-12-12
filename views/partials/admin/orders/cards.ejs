@@ -129,6 +129,8 @@
     <div class="oc-act">
       <% if (card.main.post === 'payment-link') { %>
       <button type="button" class="oc-btn oc-btn-gold oq-paylink" data-ref="<%= card.ref %>"><%= card.main.label %></button>
+      <% } else if (card.main.confirmOrder) { %>
+      <button type="button" class="oc-btn oc-btn-gold" data-confirm-order="<%= JSON.stringify(card.confirmPayload || {}) %>"><%= card.main.label %></button>
       <% } else if (card.main.post) { %>
       <form method="POST" action="/admin/orders/<%= card.ref %>/<%= card.main.post %>"
         <% if (card.main.post === 'mark-paid') { %>data-mark-ref="<%= card.ref %>" data-mark-name="<%= card.name %>" data-mark-game="<%= card.game %>" data-mark-type="<%= card.typeLabel %>" data-mark-plan="<%= card.plan %>" data-mark-amount="<%= card.amount %>" data-mark-deposit="0"<% } %>
@@ -152,7 +154,9 @@
         <div class="oc-menu" role="menu">
           <% let openedDanger = false; card.more.forEach(action => { %>
           <% if (action.sep && !openedDanger) { openedDanger = true; %><hr><% } %>
-          <% if (action.post === 'delete') { %>
+          <% if (action.confirmOrder) { %>
+          <button type="button" class="oc-menu-btn" data-confirm-order="<%= JSON.stringify(card.confirmPayload || {}) %>"><%= action.label %></button>
+          <% } else if (action.post === 'delete') { %>
           <form method="POST" action="/admin/orders/<%= card.ref %>/delete" data-confirm-title="Erase order <%= card.ref %> completely?" data-confirm-body="Its customer record and money go too. This cannot be undone." data-confirm-ok="Erase order">
             <button type="submit" class="oc-menu-btn danger"><%= action.label %></button>
           </form>

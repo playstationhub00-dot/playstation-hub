@@ -529,4 +529,139 @@ ok('a purchase does not preview the loyalty discount', () => {
   assert.ok(!f.el('qaPriceBox').innerHTML.includes('1,949'));
 });
 
+ok('confirm payment prefills Quick Add and normal Quick Add still opens blank', () => {
+  const f = loadForm();
+  assert.strictEqual(typeof f.win.qaOpenConfirmOrder, 'function');
+  assert.ok(src.includes('/confirm-activate'));
+  assert.ok(src.includes('Confirm payment + get message'));
+  assert.ok(src.includes('id="qaAddAnother"'));
+  assert.ok(/id="qaForm"[^>]*data-no-dirty/.test(src));
+  assert.ok(src.includes("el('qaAddAnother').hidden = !!confirmRef"));
+
+  f.el('qaGame').options = [{ value: '12', textContent: 'Astro Bot' }];
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4242',
+    fb_name: 'TEST DATA Renter',
+    is_buy: 'bought',
+    game_id: 12,
+    account_type: 'tr',
+    days: 10,
+    amount_due: 220,
+    deposit_due: 0,
+    payment_method: 'gcash',
+    notes: 'voucher'
+  });
+  assert.strictEqual(f.el('qaIcon').textContent, '✅');
+  assert.strictEqual(f.el('qaTitle').textContent, 'Confirm payment — PH-4242');
+  assert.strictEqual(f.el('qaName').value, 'TEST DATA Renter');
+  assert.strictEqual(f.el('qaStBought').checked, true);
+  assert.strictEqual(f.el('qaStRent').checked, false);
+  assert.strictEqual(f.el('qaStDone').disabled, true);
+  assert.strictEqual(f.el('qaGame').value, '12');
+  assert.strictEqual(f.el('qaType').value, 'tr');
+  assert.strictEqual(f.el('qaPriceOverride').value, '220');
+  assert.strictEqual(f.el('qaNotes').value, 'voucher');
+  assert.strictEqual(f.el('qaMethod').value, 'gcash');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Confirm payment + get message');
+  assert.strictEqual(f.el('qaEndDate').value, '');
+  const manila = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  assert.strictEqual(f.el('qaStart').value, manila);
+
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4243',
+    fb_name: 'Ana Cruz',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 10,
+    amount_due: 251,
+    payment_method: 'gcash'
+  });
+  assert.strictEqual(f.el('qaTitle').textContent, 'Confirm payment — PH-4243');
+  assert.strictEqual(f.el('qaStRent').checked, true);
+  assert.strictEqual(f.el('qaStBought').checked, false);
+  assert.strictEqual(f.el('qaStDone').disabled, true);
+  assert.strictEqual(f.el('qaDays').value, 'custom');
+  assert.strictEqual(f.el('qaCustomDays').value, '10');
+  assert.strictEqual(f.el('qaCustomDays').hidden, false);
+  assert.strictEqual(f.el('qaStart').value, manila);
+  const end = new Date(Date.parse(manila + 'T00:00:00Z') + 10 * 86400000).toISOString().slice(0, 10);
+  assert.strictEqual(f.el('qaEndDate').value, end);
+  assert.strictEqual(f.el('qaPriceOverride').value, '251');
+
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4245',
+    fb_name: 'Monthly',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 7,
+    amount_due: 199
+  });
+  assert.strictEqual(f.el('qaDays').value, '7');
+  assert.strictEqual(f.el('qaCustomDays').hidden, true);
+
+  f.el('qaGame').options = [{ value: '12', textContent: 'Astro Bot' }];
+  f.el('qaGame').appendChild = function (opt) { this.options.push(opt); };
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4244',
+    fb_name: 'Plus Person',
+    is_buy: 'renting',
+    game_id: 'psplus',
+    is_psplus: true,
+    game_title: 'PS Plus Deluxe',
+    account_type: 'nt',
+    days: 30,
+    amount_due: 399
+  });
+  assert.ok(f.el('qaGame').options.some(o => o.value === 'psplus' && o.textContent === 'PS Plus Deluxe'));
+  assert.strictEqual(f.el('qaGame').value, 'psplus');
+  assert.strictEqual(f.el('qaDays').value, '30');
+
+  const priced = { value: '12', textContent: 'Astro Bot', dataset: { nt7: '199', nt30: '599', nt7f: '249', nt30f: '699', tr7: '349', tr30: '899' } };
+  f.el('qaGame').options = [priced];
+  f.el('qaGame').selectedOptions = [priced];
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-0525',
+    state: 'awaiting_qr',
+    fb_name: '',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 30,
+    amount_due: 349,
+    payment_method: 'gcash'
+  });
+  assert.strictEqual(f.el('qaTitle').textContent, 'Assign slot & activate — PH-0525');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Assign slot + get message');
+  assert.strictEqual(f.el('qaName').value, '');
+  assert.strictEqual(f.el('qaDays').value, '30');
+  assert.strictEqual(f.el('qaPriceOverride').value, '349');
+  assert.ok(src.includes("el('qaName').focus()"));
+
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4242',
+    state: 'verifying_payment',
+    fb_name: 'TEST DATA Renter',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 7,
+    amount_due: 199
+  });
+  assert.strictEqual(f.el('qaTitle').textContent, 'Confirm payment — PH-4242');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Confirm payment + get message');
+
+  f.win.qaOpen();
+  assert.ok(f.el('qaOverlay').classList.contains('open'));
+  assert.strictEqual(f.el('qaTitle').textContent, 'Quick Add — customer & order');
+  assert.strictEqual(f.el('qaIcon').textContent, '⚡');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Create + get message');
+  assert.strictEqual(f.el('qaName').value, '');
+  assert.strictEqual(f.el('qaStDone').disabled, false);
+  assert.strictEqual(f.el('qaPriceOverride').value, '');
+  assert.strictEqual(f.el('qaNotes').value, '');
+  assert.strictEqual(f.el('qaStRent').checked, true);
+});
+
 console.log('\n' + passed + ' assertions passed\n');

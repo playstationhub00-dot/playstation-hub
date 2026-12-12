@@ -37,6 +37,7 @@ const wrappedRoutes = [
   `app.post('/admin/orders/:ref/priority-paid', requireAuth, asyncRoute(async (req, res) => {`,
   `app.post('/admin/orders/:ref/undo-priority', requireAuth, asyncRoute(async (req, res) => {`,
   `app.post('/admin/orders/:ref/cancel', requireAuth, asyncRoute(async (req, res) => {`,
+  `app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (req, res) => {`,
 ];
 
 console.log('\nasyncRoute() helper');
@@ -45,7 +46,7 @@ ok('server.js defines asyncRoute', () => {
   assert.ok(/function asyncRoute\(fn\)/.test(src), 'no `function asyncRoute(fn)` found in server.js');
 });
 
-console.log('\nall 18 order routes are wrapped');
+console.log('\nevery listed order route is wrapped');
 
 for (const line of wrappedRoutes) {
   ok('wrapped: ' + line.slice(0, 60) + (line.length > 60 ? '…' : ''), () => {

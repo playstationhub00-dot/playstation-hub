@@ -5718,6 +5718,208 @@ app.post('/order/:ref/return-proof', uploadOrderFile.single('proof'), asyncRoute
 }));
 
 // ── Owner queue actions ───────────────────────────────────────────────────
+// Confirm payment (verifying_payment) or assign a slot to an order that is
+// already paid and waiting for a sign-in code (awaiting_qr). Updates THAT
+// order (never a second one), creates or updates the customer row, assigns
+// the slot, and returns the message to copy. Unreleased reservations, unpaid
+// Quick Adds, and multi-item baskets stay on /advance.
+app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (!order) return res.status(404).json({ ok: false, error: 'Order not found.' });
+  if (order.state !== 'verifying_payment' && order.state !== 'awaiting_qr') {
+    return res.status(409).json({ ok: false, error: 'This order was already confirmed or changed state. Refresh the page.' });
+  }
+  // A linked customer that is already a live rental or a finished one must not
+  // be created again. A reservation row (a released Coming Soon order waiting
+  // for its sign-in) is updated in place instead.
+  let existingCustomer = null;
+  if (order.customer_id) {
+    existingCustomer = getCustomer(order.customer_id);
+    if (!existingCustomer || existingCustomer.status !== 'reservation') {
+      return res.status(409).json({ ok: false, error: 'This order was already confirmed or changed state. Refresh the page.' });
+    }
+  }
+  if (order.state === 'verifying_payment' && (order.is_reservation || order.upcoming_game_id)) {
+    return res.status(400).json({ ok: false, error: 'Coming Soon reservations are confirmed from the order card.' });
+  }
+  if (quickAddSettle.isOwnerRecordedUnpaid(order)) {
+    return res.status(400).json({ ok: false, error: 'Unpaid Quick Add orders are settled from the order card.' });
+  }
+  if (Array.isArray(order.items) && order.items.length > 1) {
+    return res.status(400).json({ ok: false, error: 'Basket orders are confirmed from the order card.' });
+  }
+
+  const b = req.body || {};
+  const name = String(b.customer_name || '').trim();
+  if (!name) return res.status(400).json({ ok: false, error: 'Enter the customer name.' });
+
+  const gameIdRaw = String(b.game_id == null ? '' : b.game_id).trim();
+  const isPsplus = gameIdRaw === 'psplus';
+  const game = isPsplus ? null : getGame(gameIdRaw);
+  if (!isPsplus && !game) return res.status(400).json({ ok: false, error: 'Pick a game.' });
+  const gameTitle = isPsplus
+    ? (String(b.game_title || order.game_title || 'PS Plus Deluxe').trim() || 'PS Plus Deluxe')
+    : game.title;
+  const gameId = isPsplus ? 'psplus' : game.id;
+
+  const type = ['nt', 'tr', 'ps4'].includes(b.account_type) ? b.account_type : null;
+  if (!type) return res.status(400).json({ ok: false, error: 'Pick an account type.' });
+
+  const mode = b.mode === 'buy' ? 'buy' : (b.mode === 'rent' ? 'rent' : null);
+  if (!mode) return res.status(400).json({ ok: false, error: 'Pick rent or buy.' });
+  const isBuy = mode === 'buy';
+
+  let days = null;
+  if (!isBuy) {
+    days = b.days === 'custom' ? (parseInt(b.custom_days, 10) || 0) : (parseInt(b.days, 10) || 0);
+    if (days < 1) return res.status(400).json({ ok: false, error: 'Enter how many days.' });
+  }
+
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start_date || '')) ? String(b.start_date) : '';
+  if (!startDate) return res.status(400).json({ ok: false, error: 'Pick a start date.' });
+  let endDate = '';
+  if (!isBuy) {
+    endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.end_date || '')) ? String(b.end_date) : '';
+    if (!endDate) {
+      endDate = new Date(Date.parse(startDate + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+    }
+  }
+
+  const priceRaw = b.price != null && String(b.price).trim() !== '' ? b.price : b.amount_due;
+  const amountDue = parseInt(priceRaw, 10);
+  if (!Number.isFinite(amountDue) || amountDue < 0) {
+    return res.status(400).json({ ok: false, error: 'Enter a price of 0 or more.' });
+  }
+  const method = String(b.method || b.payment_method || '').trim().slice(0, 20);
+  if (!method) return res.status(400).json({ ok: false, error: 'Pick a payment method.' });
+
+  const existingDeposit = Number(order.deposit_due) || 0;
+  let depositDue = 0;
+  if (!isBuy && type !== 'nt') {
+    if (existingDeposit > 0) depositDue = existingDeposit;
+    else {
+      const promoDep = (getSiteSettings().promo || {}).deposit;
+      const fallback = promoDep != null && promoDep !== '' ? Number(promoDep) : 100;
+      depositDue = Number.isFinite(fallback) ? fallback : 100;
+    }
+  }
+
+  const assign = String(b.account_assign || '').trim();
+  if (assign && !slotIsOpen(assign)) {
+    return res.status(409).json({ ok: false, error: 'That account slot is no longer open. Pick another slot.' });
+  }
+
+  try {
+    const saved = await orders.transition(order.ref, 'active', {
+      fb_name: name,
+      game_id: gameId,
+      game_title: gameTitle,
+      account_type: type,
+      is_buy: isBuy,
+      is_psplus: isPsplus,
+      days: isBuy ? null : days,
+      start_date: startDate,
+      end_date: isBuy ? '' : endDate,
+      amount_due: amountDue,
+      deposit_due: depositDue,
+      payment_method: method,
+      paid_at: order.paid_at || new Date().toISOString()
+    });
+    if (!saved) {
+      return res.status(409).json({ ok: false, error: 'Order state changed before saving. Refresh and try again.' });
+    }
+
+    const notes = String(b.notes || '').trim() || ('Web order ' + order.ref);
+    const customerFields = {
+      customer_name: name,
+      game_id: isPsplus ? 'psplus' : gameId,
+      game_title: gameTitle,
+      days: isBuy ? null : days,
+      account_type: type,
+      start_date: startDate,
+      end_date: isBuy ? '' : endDate,
+      status: isBuy ? 'bought' : 'renting',
+      notes
+    };
+    let customerId;
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+      db.get('customers').find({ id: customerId }).assign(customerFields).write();
+    } else {
+      customerId = newCustomerId();
+      db.get('customers').push(Object.assign({
+        id: customerId,
+        price: amountDue,
+        order_ref: order.ref,
+        order_key: order.url_key,
+        created_at: new Date().toISOString(),
+        payments: amountDue > 0 ? [{
+          amount: amountDue,
+          date: startDate,
+          kind: isBuy ? 'purchase' : 'rent'
+        }] : []
+      }, customerFields)).write();
+      await orders.setCustomerId(order.ref, customerId);
+    }
+
+    if (!existingCustomer && !isBuy) {
+      if (isPsplus) {
+        const psplusGame = getGames().find(g => g.title && (g.title.toLowerCase().includes('ps plus') || g.title.toLowerCase().includes('playstation plus')));
+        if (psplusGame) {
+          if (type === 'tr') adjustTrophySlots(psplusGame.id, -1);
+          else if (type === 'ps4') adjustPs4Slots(psplusGame.id, -1);
+          else adjustNtSlots(psplusGame.id, -1);
+        } else {
+          const psplusSlots = getPsplusSlots();
+          const key = type === 'tr' ? 'tr_slots' : type === 'ps4' ? 'ps4_slots' : 'nt_slots';
+          db.set('psplus_slots.' + key, Math.max(0, (psplusSlots[key] || 0) - 1)).write();
+        }
+      } else if (game) {
+        db.get('games').find({ id: game.id }).assign({
+          available_slots: Math.max(0, (game.available_slots || 0) - 1),
+          renters: (game.renters || 0) + 1
+        }).write();
+        if (type === 'tr') adjustTrophySlots(game.id, -1);
+        else if (type === 'ps4') adjustPs4Slots(game.id, -1);
+        else adjustNtSlots(game.id, -1);
+      }
+    }
+
+    if (assign) {
+      applyAccountAssignment(assign, {
+        customerId,
+        customerName: name,
+        status: isBuy ? 'bought' : 'renting',
+        endDate: isBuy ? '' : endDate,
+        history: { how: 'new' }
+      });
+    }
+
+    const settings = getSiteSettings();
+    const promo = settings.promo || {};
+    const customerRow = db.get('customers').find({ id: customerId }).value();
+    const message = templates.renderFor(isBuy ? 'purchase' : 'confirmation', customerRow, settings.message_templates, {
+      deposit: promo.deposit != null ? promo.deposit : 100,
+      lateFeePerDay: promo.late_fee_per_day != null ? promo.late_fee_per_day : 20
+    });
+
+    res.json({
+      ok: true,
+      ref: order.ref,
+      url: SITE_URL + '/order/' + order.ref + '?k=' + order.url_key,
+      total: amountDue + depositDue,
+      paid: true,
+      summary: [name, gameTitle, TYPE_LABELS_SHORT[type] || type,
+        isBuy ? 'Purchase' : days + ' days',
+        '\u20b1' + (amountDue + depositDue)].join(' \u00b7 '),
+      message
+    });
+  } catch (e) {
+    console.error('[confirm-activate]', e.message);
+    res.status(500).json({ ok: false, error: 'Could not save that — try again.' });
+  }
+}));
+
 // One generic advance handler: each of the three owner states has exactly one
 // forward move, so the button never has to say which state it is moving to.
 // Only these three appear in the queue; every other transition is driven by
