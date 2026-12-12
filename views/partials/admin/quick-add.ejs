@@ -17,7 +17,7 @@
     </div>
 
     <!-- ── FORM ── -->
-    <form class="qa-body" id="qaForm" data-no-loading="1">
+    <form class="qa-body" id="qaForm" data-no-loading="1" data-no-dirty>
       <div class="qa-err" id="qaErr" hidden></div>
 
       <div class="qa-l">Customer</div>
@@ -188,7 +188,7 @@
         <input type="hidden" name="signed_in" id="qaSignedInVal" value="yes">
 
         <label class="qa-sub" style="margin-top:0.55rem;">Notes
-          <input class="qa-in" type="text" name="notes" placeholder="e.g. paid via GCash, follow up Friday">
+          <input class="qa-in" type="text" name="notes" id="qaNotes" placeholder="e.g. paid via GCash, follow up Friday" data-no-dirty>
         </label>
       </details>
 
@@ -219,7 +219,7 @@
       <button type="button" class="qa-btn qa-gold" id="qaCopyMsg" onclick="qaCopy('msg', this)">📋 Copy message</button>
       <button type="button" class="qa-btn qa-ghost" onclick="qaCopy('url', this)">Copy order link</button>
       <span class="qa-grow"></span>
-      <button type="button" class="qa-btn qa-ghost" onclick="qaReset()">Add another</button>
+      <button type="button" class="qa-btn qa-ghost" id="qaAddAnother" onclick="qaReset()">Add another</button>
       <button type="button" class="qa-btn qa-ghost" onclick="qaDoneClose()">Done</button>
     </div>
 
@@ -238,10 +238,18 @@
   var loyaltyStatus = null;
   var loyaltyTimer = null;
   var loyaltySeq = 0;
+  // Set only while Confirm payment is open for one existing order. Normal
+  // Quick Add (qaOpen) leaves this null, so that path is unchanged.
+  var confirmRef = null;
 
   function el(id) { return document.getElementById(id); }
 
+  function manilaToday() {
+    return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+
   window.qaOpen = function () {
+    confirmRef = null;
     el('qaOverlay').classList.add('open');
     qaReset();
     setTimeout(function () { el('qaName').focus(); }, 50);
@@ -251,7 +259,7 @@
   // from the success screen reloads rather than leaving old numbers on screen.
   window.qaDoneClose = function () { window.location.reload(); };
 
-  window.qaReset = function () {
+  function qaBlankForm() {
     el('qaForm').reset();
     el('qaForm').hidden = false;
     el('qaFootForm').hidden = false;
@@ -260,14 +268,108 @@
     el('qaErr').hidden = true;
     el('qaIcon').textContent = '⚡';
     el('qaTitle').textContent = 'Quick Add — customer & order';
+    el('qaSubmit').textContent = 'Create + get message';
     el('qaCustomDays').hidden = true;
+    el('qaCustomDays').value = '';
     el('qaStart').value = new Date().toISOString().slice(0, 10);
+    el('qaName').value = '';
+    el('qaPriceOverride').value = '';
+    el('qaDays').value = '30';
+    el('qaStRent').checked = true;
+    el('qaStBought').checked = false;
+    el('qaStDone').checked = false;
     el('qaStRent').disabled = false;
     el('qaStDone').disabled = false;
+    if (el('qaNotes')) el('qaNotes').value = '';
+    if (el('qaAddAnother')) el('qaAddAnother').hidden = false;
     el('qaUpcomingNote').hidden = true;
     qaPaidChanged(); qaStatusChanged();
+    qaSyncSelects();
     loyaltyStatus = null;
     qaApplyLoyaltyStatus(null);
+  }
+
+  // form.reset() clears the visible searchable-select text without going
+  // through the value setter that keeps that text in sync. Writing the value
+  // back runs that setter so Game, Slot and the rest show what is selected.
+  function qaSyncSelects() {
+    ['qaGame', 'qaType', 'qaDays', 'qaSlot', 'qaMethod'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.value = node.value;
+    });
+  }
+
+  window.qaReset = function () {
+    confirmRef = null;
+    qaBlankForm();
+  };
+
+  function qaEnsureGameOption(data) {
+    var game = el('qaGame');
+    var id = data.game_id != null && String(data.game_id) !== '' ? String(data.game_id) : '';
+    if (data.is_psplus && !id) id = 'psplus';
+    if (!id) return;
+    var opts = game.options ? Array.prototype.slice.call(game.options) : [];
+    var chosen = null;
+    for (var i = 0; i < opts.length; i++) {
+      if (String(opts[i].value) === id) chosen = opts[i];
+    }
+    if (!chosen && (data.is_psplus || id === 'psplus')) {
+      var opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = data.game_title || 'PS Plus Deluxe';
+      if (opt.dataset) opt.dataset.psplus = '1';
+      if (typeof game.appendChild === 'function') game.appendChild(opt);
+      chosen = opt;
+    }
+    game.value = id;
+    var current = game.selectedOptions && game.selectedOptions[0];
+    if (chosen && (!current || String(current.value) !== id)) {
+      try { game.selectedOptions = [chosen]; } catch (e) { /* live DOM keeps the option .value selected */ }
+    }
+  }
+
+  function qaFillConfirm(data) {
+    var buy = data.is_buy === true || data.is_buy === 'bought' || data.is_buy === 'buy' || data.is_buy === 1 || data.is_buy === '1';
+    el('qaIcon').textContent = '✅';
+    el('qaTitle').textContent = 'Confirm payment — ' + (data.ref || '');
+    el('qaSubmit').textContent = 'Confirm payment + get message';
+    el('qaName').value = data.fb_name || '';
+    el('qaStRent').checked = !buy;
+    el('qaStBought').checked = buy;
+    el('qaStDone').checked = false;
+    el('qaStDone').disabled = true;
+    qaEnsureGameOption(data);
+    if (data.account_type) el('qaType').value = data.account_type;
+    if (!buy) {
+      var n = parseInt(data.days, 10);
+      if (n === 7 || n === 30) {
+        el('qaDays').value = String(n);
+        el('qaCustomDays').value = '';
+      } else if (n > 0) {
+        el('qaDays').value = 'custom';
+        el('qaCustomDays').value = String(n);
+      }
+    }
+    if (data.amount_due != null && data.amount_due !== '') el('qaPriceOverride').value = String(data.amount_due);
+    if (data.payment_method) el('qaMethod').value = String(data.payment_method);
+    if (el('qaNotes')) el('qaNotes').value = data.notes || '';
+    el('qaStart').value = manilaToday();
+    qaStatusChanged();
+    el('qaStDone').disabled = true;
+    if (!el('qaSlot').value) el('qaSlot').value = '';
+    qaSyncSelects();
+  }
+
+  // Confirm payment for one existing order. Same form as Quick Add, prefilled,
+  // and it updates that order instead of creating another one.
+  window.qaOpenConfirmOrder = function (orderData) {
+    var data = orderData || {};
+    confirmRef = String(data.ref || '');
+    el('qaOverlay').classList.add('open');
+    qaBlankForm();
+    qaFillConfirm(data);
+    setTimeout(function () { el('qaName').focus(); }, 50);
   };
 
   // Is this a sale? One question the rest of the form hangs off.
@@ -302,7 +404,7 @@
 
     // Renting stays available on an unreleased game — it means "reserve" —
     // so the labels say which of the two things each button now records.
-    el('qaStDone').disabled = upcoming;
+    el('qaStDone').disabled = upcoming || !!confirmRef;
     var rentLabel = document.querySelector('label[for="qaStRent"]');
     var buyLabel = document.querySelector('label[for="qaStBought"]');
     if (rentLabel) rentLabel.textContent = upcoming ? '🔖 Reserve' : '🟢 Renting';
@@ -643,16 +745,36 @@
       + ' <span style="color:#7a7a7a;">· any deposit is added when it saves</span>';
   };
 
+  function qaConfirmBody() {
+    var buy = qaIsBuy();
+    var opt = el('qaGame').selectedOptions && el('qaGame').selectedOptions[0];
+    return {
+      customer_name: el('qaName').value,
+      game_id: el('qaGame').value,
+      game_title: opt && opt.textContent ? opt.textContent : '',
+      account_type: el('qaType').value,
+      mode: buy ? 'buy' : 'rent',
+      days: buy ? null : daysValue(),
+      start_date: el('qaStart').value,
+      end_date: el('qaEndDate').value,
+      price: el('qaPriceOverride').value,
+      method: el('qaMethod').value,
+      account_assign: el('qaSlot').value,
+      notes: el('qaNotes') ? el('qaNotes').value : ''
+    };
+  }
+
   window.qaSubmit = function () {
     var btn = el('qaSubmit'), err = el('qaErr');
     err.hidden = true;
     btn.disabled = true;
     var original = btn.textContent;
     btn.textContent = '… saving';
-    fetch('/admin/quick-add', {
+    var confirming = !!confirmRef;
+    fetch(confirming ? '/admin/orders/' + encodeURIComponent(confirmRef) + '/confirm-activate' : '/admin/quick-add', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(new FormData(el('qaForm')))
+      headers: confirming ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: confirming ? JSON.stringify(qaConfirmBody()) : new URLSearchParams(new FormData(el('qaForm')))
     })
       // Read as text first: an answer that isn't JSON (a login page, a proxy's
       // error page while the site restarts) must get its own explanation, not
@@ -669,7 +791,8 @@
         btn.disabled = false;
         btn.textContent = original;
         if (!res.ok || !res.body.ok) {
-          err.textContent = '⚠ ' + (res.body && res.body.message ? res.body.message : 'Could not save that — try again.');
+          var why = res.body && (res.body.error || res.body.message);
+          err.textContent = '⚠ ' + (why || 'Could not save that — try again.');
           err.hidden = false;
           el('qaBoxScroll') || el('qaForm').scrollIntoView({ block: 'start' });
           return;
@@ -681,10 +804,11 @@
         el('qaDone').hidden = false;
         el('qaFootDone').hidden = false;
         el('qaIcon').textContent = '✅';
-        el('qaTitle').textContent = 'Added';
-        el('qaOkRef').textContent = res.body.ref + ' created';
+        el('qaTitle').textContent = confirming ? 'Payment confirmed' : 'Added';
+        el('qaOkRef').textContent = res.body.ref + (confirming ? ' confirmed' : ' created');
         el('qaOkSub').textContent = res.body.summary || '';
         el('qaMsg').textContent = last.msg;
+        el('qaAddAnother').hidden = !!confirmRef;
         el('qaChips').innerHTML = '<span>customer record ✓</span><span>order ✓</span>'
           + (res.body.paid ? '<span>marked paid ✓</span>' : '<span>awaiting payment</span>')
           + (res.body.loyalty ? '<span>loyalty · ' + String(res.body.loyalty).replace(/[<>&]/g, '') + '</span>' : '');

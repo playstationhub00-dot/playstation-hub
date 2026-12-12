@@ -1016,6 +1016,14 @@
   };
 
   document.addEventListener('click', function (e) {
+    var confirmBtn = e.target.closest && e.target.closest('[data-confirm-order]');
+    if (confirmBtn && window.qaOpenConfirmOrder) {
+      var data = {};
+      try { data = JSON.parse(confirmBtn.getAttribute('data-confirm-order') || '{}'); }
+      catch (err) { data = {}; }
+      window.qaOpenConfirmOrder(data);
+      return;
+    }
     var btn = e.target.closest && e.target.closest('.oq-paylink');
     if (!btn) return;
     var original = btn.textContent;
