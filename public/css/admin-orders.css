@@ -1,5 +1,5 @@
 /* Admin → Orders cards. Dark/gold, phone first. Scoped so other tabs keep their controls. */
-#tab-orders { max-width: 100%; overflow-x: hidden; }
+#tab-orders { max-width: 100%; overflow-x: clip; overflow-y: visible; }
 #tab-orders .oc-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 #tab-orders .oc-tile { background: #141414; border: 1px solid #222; border-radius: 13px; padding: 11px 14px; min-width: 0; }
 #tab-orders .oc-tile small { display: block; color: #aaa; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
@@ -22,7 +22,7 @@
 #tab-orders .oc-filters select { width: 100%; background: #0d0d0d; border: 1px solid #2e2e2e; border-radius: 9px; color: #fff; font: inherit; font-size: 14.5px; padding: 9px 11px; min-height: 42px; }
 #tab-orders .oc-also { font-size: 13px; color: #aaa; margin: 0 0 10px; padding: 8px 12px; background: #101010; border: 1px dashed #333; border-radius: 10px; }
 #tab-orders .oc-also button { background: none; border: 0; color: #F5B800; font-weight: 800; cursor: pointer; padding: 0 4px; font-size: 13px; text-decoration: underline; }
-#tab-orders .oc-tabs { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: rgba(10, 10, 10, .95); padding: 8px 0; margin: 0 0 10px; border-bottom: 1px solid #222; }
+#tab-orders .oc-tabs { position: sticky; top: 56px; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: rgba(10, 10, 10, .95); padding: 8px 0; margin: 0 0 10px; border-bottom: 1px solid #222; }
 #tab-orders .oc-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 7px 4px; min-height: 58px; color: #9a9a9a; font-weight: 700; font-size: 13.5px; cursor: pointer; line-height: 1.15; text-align: center; }
 #tab-orders .oc-tab .n { font-size: 13px; font-weight: 800; background: #242424; color: #ddd; border-radius: 999px; padding: 1px 10px; min-width: 26px; }
 #tab-orders .oc-tab.on { background: #1a1500; border-color: #5a4500; color: #F5B800; }
@@ -33,6 +33,7 @@
 #tab-orders .oc-pickall { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #aaa; margin: 2px 2px 6px; cursor: pointer; width: max-content; max-width: 100%; }
 #tab-orders .oc-empty { padding: 34px 16px; text-align: center; color: #aaa; border: 1px dashed #2a2a2a; border-radius: 14px; }
 #tab-orders article.oc { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; background: #141414; border: 1px solid #222; border-left: 3px solid #333; border-radius: 14px; padding: 11px 12px 11px 8px; margin: 0 0 8px; min-width: 0; }
+#tab-orders article.oc:has(.oc-more[open]), #tab-orders article.oc.oc-menu-open { z-index: 60; }
 #tab-orders article.oc.has-thumb { grid-template-columns: 34px minmax(0, 1fr) 56px auto; }
 #tab-orders article.oc.sel { background: #17140a; border-color: #5a4500; }
 #tab-orders article.oc.t-need { border-left-color: #F5B800; }
@@ -74,7 +75,8 @@
 #tab-orders .oc-more { position: relative; }
 #tab-orders .oc-more summary { list-style: none; }
 #tab-orders .oc-more summary::-webkit-details-marker { display: none; }
-#tab-orders .oc-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 250px; max-width: 320px; background: #161616; border: 1px solid #333; border-radius: 13px; padding: 6px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
+#tab-orders .oc-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 250px; max-width: 320px; max-height: min(70vh, 420px); overflow-y: auto; background: #161616; border: 1px solid #333; border-radius: 13px; padding: 6px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
+#tab-orders .oc-more.oc-drop-up .oc-menu { top: auto; bottom: calc(100% + 4px); }
 #tab-orders .oc-menu form { margin: 0; }
 #tab-orders .oc-menu-btn { display: flex; align-items: center; width: 100%; text-align: left; background: none; border: 0; color: #e8e8e8; padding: 10px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 42px; text-decoration: none; }
 #tab-orders .oc-menu-btn.danger { color: #ff8a8a; }
@@ -88,12 +90,16 @@
 #tab-orders .oc-bulk-in b span { color: #F5B800; }
 #tab-orders .oc-modal, #tab-orders .oc-lb { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .66); }
 #tab-orders .oc-modal[hidden], #tab-orders .oc-lb[hidden], #tab-orders .oc-pane[hidden], #tab-orders [hidden] { display: none !important; }
-#tab-orders .oc-mbox { background: #141414; border: 1px solid #333; border-radius: 18px; width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
-#tab-orders .oc-mhead { padding: 16px 18px 6px; }
+#tab-orders .oc-mbox { background: #141414; border: 1px solid #333; border-radius: 18px; width: min(620px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; }
+#tab-orders .oc-mhead { padding: 16px 18px 6px; flex: none; }
 #tab-orders .oc-mhead h3 { margin: 0; font-size: 18px; }
 #tab-orders .oc-mhead p { margin: 4px 0 0; color: #aaa; font-size: 13.5px; }
-#tab-orders .oc-mbody { padding: 8px 18px 4px; }
-#tab-orders .oc-mfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 18px 18px; flex-wrap: wrap; }
+#tab-orders .oc-mbody { padding: 8px 18px 4px; overflow: auto; min-height: 0; flex: 1 1 auto; }
+#tab-orders .oc-mbody:has(.oc-del-lists) { display: flex; flex-direction: column; overflow: hidden; }
+#tab-orders .oc-del-lists { overflow: auto; min-height: 0; flex: 1 1 auto; }
+#tab-orders .oc-confirm { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0 2px; padding: 12px; border: 2px solid #a12a2a; border-radius: 12px; background: #2a1212; color: #fff; font-weight: 800; font-size: 14.5px; line-height: 1.35; cursor: pointer; flex: none; }
+#tab-orders .oc-confirm input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: #ef4444; cursor: pointer; }
+#tab-orders .oc-mfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 18px 18px; flex-wrap: wrap; flex: none; background: #141414; }
 #tab-orders .oc-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
 #tab-orders .oc-choice label { display: block; border: 2px solid #2e2e2e; background: #101010; border-radius: 14px; padding: 12px; cursor: pointer; }
 #tab-orders .oc-choice label.on { border-color: #F5B800; background: #1a1500; }
@@ -136,6 +142,7 @@
   #tab-orders .oc-act form .oc-btn, #tab-orders .oc-act .oc-btn { width: 100%; min-height: 44px; }
   #tab-orders .oc-act .oc-btn-gold, #tab-orders .oc-act .oq-paylink { min-width: 0; }
   #tab-orders .oc-menu { position: fixed; left: 0; right: 0; top: auto; bottom: 0; max-width: none; border-radius: 18px 18px 0 0; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); max-height: 80vh; overflow: auto; }
+  #tab-orders .oc-more.oc-drop-up .oc-menu { top: auto; bottom: 0; }
   #tab-orders .oc-menu-btn { min-height: 48px; font-size: 15px; }
   #tab-orders .oc-choice { grid-template-columns: 1fr; }
   #tab-orders .oc-modal { align-items: flex-end; padding: 0; }
