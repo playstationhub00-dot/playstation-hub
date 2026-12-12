@@ -609,8 +609,8 @@ function switchTab(name, nav) {
     messages.priority_fee_required = 'Choose whether the ₱100 was refunded or kept.';
     messages.priority_no_erase = 'Paid priority entries stay on record. Use Delete paid priority so you can say whether the ₱100 was refunded or kept.';
     messages.orders_bulk_deleted = 'Deleted ' + (parseInt(params.get('n'), 10) || 0) + ', removed ' + (parseInt(params.get('removed'), 10) || 0) + ' priority ' + ((parseInt(params.get('removed'), 10) || 0) === 1 ? 'entry' : 'entries') + (parseInt(params.get('skipped'), 10) ? '. ' + params.get('skipped') + ' skipped.' : '.');
-    messages.order_marked_returned = '✅ Marked returned — moved to Done. The payment and any deposit stay as they were.';
-    messages.orders_bulk_returned = '✅ Marked ' + psnPlural(bulkN, 'rental') + ' returned and moved to Done.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped — not active rentals.' : '');
+    messages.order_marked_returned = '✅ Moved to Done. The payment and any deposit stay as they were.';
+    messages.orders_bulk_returned = '✅ Moved ' + psnPlural(bulkN, 'order') + ' to Done.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped.' : '');
     const text = (messages[msg] || '').replace('{summary}', psnSummary.charAt(0).toUpperCase() + psnSummary.slice(1));
     if (text) {
       const toast = document.createElement('div');

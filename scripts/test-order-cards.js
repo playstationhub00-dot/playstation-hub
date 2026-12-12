@@ -185,9 +185,17 @@ ok('waiting for sign-in keeps its copy button and offers assign slot in More', (
   assert.strictEqual(more[0].id, 'assign-slot');
   assert.strictEqual(more[0].label, 'Assign slot & activate…');
   assert.strictEqual(more[0].confirmOrder, true);
-  assert.strictEqual(board.moreActions(released, ctx)[0].id, 'assign-slot');
+  assert.strictEqual(more[1].id, 'mark-returned');
+  assert.strictEqual(more[1].label, 'Move to Done');
+  assert.strictEqual(more[1].post, 'mark-returned');
+  const releasedMore = board.moreActions(released, ctx);
+  assert.strictEqual(releasedMore[0].id, 'assign-slot');
+  assert.strictEqual(releasedMore[1].id, 'mark-returned');
+  assert.strictEqual(releasedMore[1].label, 'Move to Done');
   const basket = base('PH-QRm', 'awaiting_qr', { items: [{ game_id: 1 }, { game_id: 2 }] });
   assert.ok(!board.moreActions(basket, ctx).some(a => a.id === 'assign-slot'));
+  assert.strictEqual(board.moreActions(basket, ctx)[0].id, 'mark-returned');
+  assert.strictEqual(board.moreActions(basket, ctx)[0].label, 'Move to Done');
   assert.strictEqual(board.canAssignAndActivate(basket), false);
   const unpaid = base('PH-QRu', 'verifying_payment', { customer_id: 4, settle_state: 'active' });
   assert.strictEqual(board.canAssignAndActivate(unpaid), false);
@@ -325,32 +333,41 @@ ok('bulk delete erases unconfirmed check-payment orders, including permanent pur
   assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-9')), 'cancel');
 });
 
-ok('Mark returned is only for active and overdue rentals', () => {
+ok('Move to Done covers active rentals, waiting for sign-in, and permanent purchases', () => {
   const rent = base('PH-R1', 'active', { account_type: 'tr', deposit_due: 100, days: 30 });
   const late = base('PH-R2', 'awaiting_return', { end_date: '2020-01-01', deposit_due: 100, days: 7 });
   const buy = base('PH-R3', 'active', { is_buy: true, days: null });
   const basketBuy = base('PH-R4', 'active', { is_buy: false, items: [{ is_buy: true, game_title: 'A' }, { is_buy: true, game_title: 'B' }] });
   const mixed = base('PH-R5', 'awaiting_return', { items: [{ is_buy: false, game_title: 'Rent' }, { is_buy: true, game_title: 'Own' }] });
+  const waiting = base('PH-R7', 'awaiting_qr', { days: 30, deposit_due: 100 });
+  const waitingBuy = base('PH-R8', 'awaiting_qr', { is_buy: true, days: null });
+  const lateBuy = base('PH-R9', 'awaiting_return', { is_buy: true, days: null });
   assert.strictEqual(board.canBulkReturn(rent), true);
   assert.strictEqual(board.bulkReturnKind(rent), 'return');
   assert.strictEqual(board.bulkReturnReason(rent), '');
   assert.strictEqual(board.canBulkReturn(late), true);
   assert.strictEqual(board.bulkReturnKind(mixed), 'return');
-  assert.strictEqual(board.canBulkReturn(buy), false);
-  assert.strictEqual(board.bulkReturnReason(buy), 'Permanent purchase — does not return');
-  assert.strictEqual(board.bulkReturnReason(basketBuy), 'Permanent purchase — does not return');
-  assert.strictEqual(board.bulkReturnKind(basketBuy), 'skip');
+  assert.strictEqual(board.canBulkReturn(buy), true);
+  assert.strictEqual(board.bulkReturnReason(buy), '');
+  assert.strictEqual(board.bulkReturnKind(buy), 'return');
+  assert.strictEqual(board.bulkReturnReason(basketBuy), '');
+  assert.strictEqual(board.bulkReturnKind(basketBuy), 'return');
+  assert.strictEqual(board.canBulkReturn(waiting), true);
+  assert.strictEqual(board.bulkReturnReason(waiting), '');
+  assert.strictEqual(board.canBulkReturn(waitingBuy), true);
+  assert.strictEqual(board.bulkReturnReason(waitingBuy), '');
+  assert.strictEqual(board.canBulkReturn(lateBuy), false);
+  assert.strictEqual(board.bulkReturnReason(lateBuy), 'Not an active or waiting-for-sign-in order');
   const reasons = {
     closed: 'Already Done',
     verifying_return: 'Has return proof — use Confirm return',
-    verifying_payment: 'Not an active rental',
-    qr_pending: 'Not an active rental',
-    awaiting_payment: 'Not an active rental',
-    payment_rejected: 'Not an active rental',
-    waitlisted: 'Not an active rental',
-    reserved: 'Not an active rental',
-    awaiting_qr: 'Not an active rental',
-    cancelled: 'Not an active rental'
+    verifying_payment: 'Not an active or waiting-for-sign-in order',
+    qr_pending: 'Not an active or waiting-for-sign-in order',
+    awaiting_payment: 'Not an active or waiting-for-sign-in order',
+    payment_rejected: 'Not an active or waiting-for-sign-in order',
+    waitlisted: 'Not an active or waiting-for-sign-in order',
+    reserved: 'Not an active or waiting-for-sign-in order',
+    cancelled: 'Cancelled — already off Active'
   };
   Object.keys(reasons).forEach(state => {
     const order = base('PH-S', state, state === 'verifying_return' ? { return_proof: '/uploads/p.png', deposit_due: 100 } : {});
@@ -359,21 +376,37 @@ ok('Mark returned is only for active and overdue rentals', () => {
     assert.strictEqual(board.bulkReturnReason(order), reasons[state], state);
   });
   assert.strictEqual(board.bulkReturnReason(null), 'That order is missing');
-  assert.strictEqual(board.bulkReturnReason(base('PH-B', 'closed', { is_buy: true })), 'Permanent purchase — does not return');
-  const activeMore = board.moreActions(ALL.find(o => o.ref === 'PH-15'), {}).map(m => m.id);
+  assert.strictEqual(board.bulkReturnReason(base('PH-B', 'closed', { is_buy: true })), 'Already Done');
+  assert.strictEqual(board.bulkReturnReason(base('PH-V', 'verifying_return', { is_buy: true, return_proof: '/uploads/p.png' })), 'Has return proof — use Confirm return');
+  const activeMore = board.moreActions(ALL.find(o => o.ref === 'PH-15'), {});
   const lateMore = board.moreActions(ALL.find(o => o.ref === 'PH-17'), {});
-  const buyMore = board.moreActions(ALL.find(o => o.ref === 'PH-16'), {}).map(m => m.id);
-  assert.strictEqual(activeMore[0], 'mark-returned');
+  const buyMore = board.moreActions(ALL.find(o => o.ref === 'PH-16'), {});
+  const basketMore = board.moreActions(basketBuy, {});
+  assert.strictEqual(activeMore[0].id, 'mark-returned');
+  assert.strictEqual(activeMore[0].label, 'Mark returned (move to Done)');
   assert.strictEqual(lateMore[0].id, 'mark-returned');
   assert.strictEqual(lateMore[0].label, 'Mark returned (move to Done)');
   assert.strictEqual(lateMore[0].post, 'mark-returned');
-  assert.ok(!buyMore.includes('mark-returned'));
-  assert.ok(!board.moreActions(basketBuy, {}).map(m => m.id).includes('mark-returned'));
+  assert.strictEqual(buyMore[0].id, 'mark-returned');
+  assert.strictEqual(buyMore[0].label, 'Move to Done');
+  assert.strictEqual(buyMore[0].post, 'mark-returned');
+  assert.strictEqual(basketMore[0].id, 'mark-returned');
+  assert.strictEqual(basketMore[0].label, 'Move to Done');
+  const waitingMore = board.moreActions(ALL.find(o => o.ref === 'PH-13'), {});
+  assert.strictEqual(waitingMore[0].id, 'assign-slot');
+  assert.strictEqual(waitingMore[1].id, 'mark-returned');
+  assert.strictEqual(waitingMore[1].label, 'Move to Done');
   const card = board.cardModel(late, { now: new Date('2026-12-01T00:00:00.000Z') }, {});
   assert.strictEqual(card.bulkReturn, 'return');
   assert.strictEqual(card.bulkReturnReason, '');
   assert.strictEqual(card.depositNote, '₱100 deposit owed');
-  assert.strictEqual(board.cardModel(buy, {}, {}).bulkReturn, 'skip');
+  assert.strictEqual(card.stayNote, '');
+  const buyCard = board.cardModel(buy, {}, {});
+  assert.strictEqual(buyCard.bulkReturn, 'return');
+  assert.strictEqual(buyCard.stayNote, 'stays Bought');
+  assert.strictEqual(buyCard.chip, 'Owned (permanent)');
+  assert.strictEqual(board.cardModel(waiting, {}, {}).bulkReturn, 'return');
+  assert.strictEqual(board.cardModel(waitingBuy, {}, {}).stayNote, 'stays Bought');
   assert.strictEqual(board.cardModel(base('PH-R6', 'closed', { deposit_due: 100, deposit_refunded: true }), {}, {}).depositNote, '');
 });
 
@@ -482,24 +515,31 @@ ok('bulk Mark returned stays locked until the confirmation box is checked', () =
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8'), sandbox);
   const F = sandbox.__oqFilter;
   const plan = F.returnPlan([
-    { ref: 'PH-17', name: 'Ana Cruz', kind: 'return', why: '', chip: 'Return overdue', plan: 'Weekly', deposit: '₱100 deposit owed' },
-    { ref: 'PH-16', name: 'ZZTester', kind: 'skip', why: 'Permanent purchase — does not return', chip: 'Out on rent', plan: 'Permanent', deposit: '' }
+    { ref: 'PH-17', name: 'Ana Cruz', kind: 'return', why: '', chip: 'Return overdue', plan: 'Weekly', deposit: '₱100 deposit owed', stay: '' },
+    { ref: 'PH-13', name: 'TEST DATA Sign-in', kind: 'return', why: '', chip: 'Waiting for sign-in', plan: 'Monthly', deposit: '₱100 deposit owed', stay: '' },
+    { ref: 'PH-16', name: 'ZZTester', kind: 'return', why: '', chip: 'Owned (permanent)', plan: 'Permanent', deposit: '', stay: 'stays Bought' },
+    { ref: 'PH-3', name: 'Proof', kind: 'skip', why: 'Has return proof — use Confirm return', chip: 'Check the return', plan: '', deposit: '', stay: '' }
   ]);
-  assert.strictEqual(plan.go.length, 1);
+  assert.strictEqual(plan.go.length, 3);
   assert.strictEqual(plan.skip.length, 1);
   assert.strictEqual(plan.go[0].detail, 'Return overdue · Weekly · ₱100 deposit owed');
-  assert.strictEqual(plan.skip[0].why, 'Permanent purchase — does not return');
-  assert.strictEqual(plan.skip[0].detail, 'Out on rent · Permanent');
-  assert.strictEqual(F.returnConfirmLabel(1), 'I confirm: mark 1 rental as returned and move them to Done');
-  assert.strictEqual(F.returnConfirmLabel(4), 'I confirm: mark 4 rentals as returned and move them to Done');
+  assert.strictEqual(plan.go[1].detail, 'Waiting for sign-in · Monthly · ₱100 deposit owed');
+  assert.strictEqual(plan.go[2].detail, 'Owned (permanent) · Permanent · stays Bought');
+  assert.strictEqual(plan.skip[0].why, 'Has return proof — use Confirm return');
+  assert.strictEqual(F.returnConfirmLabel(1), 'I confirm: move 1 order to Done');
+  assert.strictEqual(F.returnConfirmLabel(4), 'I confirm: move 4 orders to Done');
   assert.strictEqual(F.returnConfirmLabel(0), '');
-  assert.strictEqual(F.returnButtonLabel(3), 'Mark 3 returned');
-  assert.strictEqual(F.returnButtonLabel(0), 'Mark returned');
+  assert.strictEqual(F.returnButtonLabel(3), 'Move 3 to Done');
+  assert.strictEqual(F.returnButtonLabel(0), 'Move to Done');
   assert.strictEqual(F.returnCanSubmit({ count: 2, confirmed: false }), false);
   assert.strictEqual(F.returnCanSubmit({ count: 2, confirmed: true }), true);
   assert.strictEqual(F.returnCanSubmit({ count: 0, confirmed: true }), false);
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8');
-  assert.ok(js.includes('Mark selected as returned?'));
+  assert.ok(js.includes('Move selected to Done?'));
+  assert.ok(js.includes('Waiting for sign-in orders, move to Done'));
+  assert.ok(js.includes('keeping the customer marked Bought'));
+  assert.ok(js.includes('unrefunded deposits stay intact'));
+  assert.ok(!js.includes('Mark selected as returned?'));
   assert.ok(js.includes("listHtml('Will move to Done', go, 'go')"));
   assert.ok(js.includes("listHtml('Skipped, not changed', skip, 'skip')"));
   assert.ok(js.includes('id="ocRetConfirm"'));
@@ -510,7 +550,8 @@ ok('bulk Mark returned stays locked until the confirmation box is checked', () =
   const cards = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
   assert.ok(cards.includes('data-bulk-return='));
   assert.ok(cards.includes('data-bulk-return-why='));
-  assert.ok(cards.includes('id="ocBulkReturn"'));
+  assert.ok(cards.includes('id="ocBulkReturn">Move to Done'));
+  assert.ok(cards.includes('data-stay='));
   assert.ok(cards.includes('id="ocBulkReturnForm"'));
   assert.ok(cards.includes('action="/admin/orders/bulk-return"'));
   const admin = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin.ejs'), 'utf8');
@@ -534,6 +575,8 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 42, title: 'PlayStation Plus', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 5, non_trophy_slots: 1, trophy_slots: 2, ps4_primary_slots: 1, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 44, title: 'Zzyzx Basket', platform: 'PS5', genre: 'Action', cover_image: '', renters: 2, available_slots: 2, non_trophy_slots: 1, trophy_slots: 1, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 45, title: 'Zzyzx Primary', platform: 'PS4', genre: 'Action', cover_image: '', renters: 1, available_slots: 0, non_trophy_slots: 0, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 46, title: 'Zzyzx Sign-in', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 1, non_trophy_slots: 0, trophy_slots: 1, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 47, title: 'Zzyzx Owned Wait', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 3, non_trophy_slots: 0, trophy_slots: 3, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 50, title: 'Zzyzx Confirm', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 5, non_trophy_slots: 4, trophy_slots: 3, ps4_primary_slots: 1, nt_price_7d: 199, nt_price_30d: 599, tr_price_7d: 349, tr_price_30d: 899 },
     { id: 51, title: 'Zzyzx Confirm Buy', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 2, non_trophy_slots: 2, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 199, nt_price_30d: 599, buy_nt_price: 1500 }
   ],
@@ -549,6 +592,9 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 507, customer_name: 'TEST DATA Already Free', game_id: 41, game_title: 'Zzyzx Already Done', account_type: 'tr', status: 'done', order_ref: 'PH-3106', price: 399, payments: [{ amount: 399, date: '2026-08-01', kind: 'rental' }] },
     { id: 508, customer_name: 'TEST DATA Plus', game_id: 'psplus', game_title: 'PlayStation Plus', account_type: 'tr', status: 'renting', order_ref: 'PH-3107', price: 399, payments: [{ amount: 399, date: '2026-10-03', kind: 'rental' }] },
     { id: 509, customer_name: 'TEST DATA Primary', game_id: 45, game_title: 'Zzyzx Primary', account_type: 'ps4', status: 'renting', order_ref: 'PH-3110', price: 449, payments: [{ amount: 449, date: '2026-10-04', kind: 'rental' }] },
+    { id: 520, customer_name: 'TEST DATA Sign-in', game_id: 46, game_title: 'Zzyzx Sign-in', account_type: 'tr', status: 'renting', order_ref: 'PH-3120', price: 399, payments: [{ amount: 499, date: '2026-08-01', kind: 'rental' }] },
+    { id: 522, customer_name: 'TEST DATA Hold', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'tr', status: 'reservation', order_ref: 'PH-3120', price: 0, payments: [{ amount: 50, date: '2026-08-01', kind: 'reservation' }] },
+    { id: 521, customer_name: 'TEST DATA Owned Wait', game_id: 47, game_title: 'Zzyzx Owned Wait', account_type: 'tr', status: 'bought', order_ref: 'PH-3121', price: 1599, payments: [{ amount: 1599, date: '2026-08-02', kind: 'purchase' }] },
     { id: 510, customer_name: 'TEST DATA Reserved', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'nt', status: 'reservation', order_ref: 'PH-4402', order_key: 'k4402', price: 899, days: 30, payments: [{ amount: 899, date: '2026-10-01', kind: 'reservation' }] }
   ],
   accounts: [
@@ -558,6 +604,10 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 14, label: 'TEST slot 506', game_ids: [44], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'rented', renter_id: 506, renter_name: 'TEST DATA Unlinked', start: '2026-10-02', end: '2026-11-02' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 15, label: 'TEST slot 509', game_ids: [45], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'rented', renter_id: 509, renter_name: 'TEST DATA Primary', start: '2026-10-04', end: '2026-11-04' } } },
     { id: 16, label: 'TEST slot 508', game_ids: [42], slots: { trophy: { enabled: true, status: 'rented', renter_id: 508, renter_name: 'TEST DATA Plus', start: '2026-10-03', end: '2026-11-03' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 17, label: 'TEST slot 503', game_ids: [40], slots: { trophy: { enabled: true, status: 'buyed', renter_id: 503, renter_name: 'TEST DATA Buyer', start: '2026-10-01', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 18, label: 'TEST slot 520', game_ids: [46], slots: { trophy: { enabled: true, status: 'rented', renter_id: 520, renter_name: 'TEST DATA Sign-in', start: '2026-08-01', end: '2026-09-01' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 19, label: 'TEST slot 521', game_ids: [47], slots: { trophy: { enabled: true, status: 'buyed', renter_id: 521, renter_name: 'TEST DATA Owned Wait', start: '2026-08-02', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 20, label: 'TEST slot 505', game_ids: [44], slots: { trophy: { enabled: true, status: 'buyed', renter_id: 505, renter_name: 'TEST DATA Basket Buy', start: '2026-10-02', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 50, label: 'TEST confirm slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 60, label: 'TEST taken slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'rented', renter_id: 499, renter_name: 'Already In', start: '2026-10-01', end: '2026-11-01' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 70, label: 'TEST waiting slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } }
@@ -649,6 +699,9 @@ docs.push(
   entry('PH-3109', 'verifying_return', { fb_name: 'TEST DATA Proof', return_proof: '/uploads/keep-return.webp', deposit_due: 100, account_type: 'tr' }),
   entry('PH-3110', 'awaiting_return', { fb_name: 'TEST DATA Primary', customer_id: 509, game_id: 45, game_title: 'Zzyzx Primary', account_type: 'ps4', days: 30, amount_due: 449, deposit_due: 100, deposit_refunded: false, end_date: '2020-06-01' }),
   entry('PH-3111', 'active', { fb_name: 'TEST DATA All Buy', is_buy: false, days: 30, amount_due: 2000, items: [{ is_buy: true, game_title: 'One' }, { is_buy: true, game_title: 'Two' }] }),
+  entry('PH-3120', 'awaiting_qr', { fb_name: 'TEST DATA Sign-in', customer_id: 520, game_id: 46, game_title: 'Zzyzx Sign-in', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, deposit_refunded: false }),
+  entry('PH-3121', 'awaiting_qr', { fb_name: 'TEST DATA Owned Wait', customer_id: 521, game_id: 47, game_title: 'Zzyzx Owned Wait', account_type: 'tr', is_buy: true, days: null, amount_due: 1599, deposit_due: 0 }),
+  entry('PH-3124', 'cancelled', { fb_name: 'TEST DATA Cancelled', amount_due: 100 }),
   entry('PH-4301', 'verifying_payment', { fb_name: 'TEST DATA Confirm', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 10, amount_due: 280, deposit_due: 0, payment_method: 'gcash', notes: 'promo week', url_key: 'k4301' }),
   entry('PH-4302', 'verifying_payment', { fb_name: 'TEST DATA Buyer Confirm', game_id: 51, game_title: 'Zzyzx Confirm Buy', account_type: 'nt', is_buy: true, days: null, amount_due: 1500, deposit_due: 0, payment_method: 'gcash', url_key: 'k4302' }),
   entry('PH-4303', 'verifying_payment', { fb_name: 'TEST DATA Soon', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, upcoming_game_id: 7, amount_due: 899, url_key: 'k4303' }),
@@ -822,6 +875,9 @@ async function main() {
   const pay501 = payOf(501);
   const pay504 = payOf(504);
   const pay503 = payOf(503);
+  const pay520 = payOf(520);
+  const pay521 = payOf(521);
+  const pay522 = payOf(522);
 
   const returnPage = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
   const overdueCard = cardChunk(returnPage, 'PH-3110');
@@ -830,13 +886,38 @@ async function main() {
   assert.ok(overdueCard.includes('data-bulk-return="return"'), overdueCard);
   assert.ok(overdueCard.includes('data-deposit="₱100 deposit owed"'), overdueCard);
   assert.ok(cardChunk(returnPage, 'PH-3101').includes('data-bulk-return="return"'));
-  assert.ok(cardChunk(returnPage, 'PH-3103').includes('data-bulk-return="skip"'));
-  assert.ok(cardChunk(returnPage, 'PH-3103').includes('Permanent purchase — does not return'));
-  assert.ok(cardChunk(returnPage, 'PH-3111').includes('Permanent purchase — does not return'));
+  const buyCardLive = cardChunk(returnPage, 'PH-3103');
+  assert.ok(buyCardLive.includes('data-bulk-return="return"'), buyCardLive);
+  assert.ok(buyCardLive.includes('Move to Done'), buyCardLive);
+  assert.ok(buyCardLive.includes('action="/admin/orders/PH-3103/mark-returned"'), buyCardLive);
+  assert.ok(buyCardLive.includes('data-stay="stays Bought"'), buyCardLive);
+  assert.ok(buyCardLive.includes('Owned (permanent)'), buyCardLive);
+  assert.ok(!buyCardLive.includes('Permanent purchase — does not return'), buyCardLive);
+  const allBuyCard = cardChunk(returnPage, 'PH-3111');
+  assert.ok(allBuyCard.includes('data-bulk-return="return"'), allBuyCard);
+  assert.ok(allBuyCard.includes('Move to Done'), allBuyCard);
+  assert.ok(allBuyCard.includes('data-stay="stays Bought"'), allBuyCard);
+  const waitSign = cardChunk(returnPage, 'PH-2013');
+  assert.ok(waitSign.includes('Assign slot &amp; activate'), waitSign);
+  const assignAt = waitSign.indexOf('Assign slot &amp; activate');
+  const moveAt = waitSign.indexOf('Move to Done');
+  assert.ok(assignAt >= 0 && moveAt > assignAt, waitSign);
+  assert.ok(waitSign.includes('action="/admin/orders/PH-2013/mark-returned"'), waitSign);
+  assert.ok(waitSign.includes('data-bulk-return="return"'), waitSign);
+  const signCard = cardChunk(returnPage, 'PH-3120');
+  assert.ok(signCard.includes('data-bulk-return="return"'), signCard);
+  assert.ok(signCard.includes('data-deposit="₱100 deposit owed"'), signCard);
+  assert.ok(signCard.includes('Move to Done'), signCard);
+  const ownedWait = cardChunk(returnPage, 'PH-3121');
+  assert.ok(ownedWait.includes('Assign slot &amp; activate'), ownedWait);
+  assert.ok(ownedWait.indexOf('Move to Done') > ownedWait.indexOf('Assign slot &amp; activate'), ownedWait);
+  assert.ok(ownedWait.includes('data-stay="stays Bought"'), ownedWait);
   assert.ok(cardChunk(returnPage, 'PH-3109').includes('Has return proof — use Confirm return'));
   assert.ok(cardChunk(returnPage, 'PH-3104').includes('Already Done'));
-  assert.ok(cardChunk(returnPage, 'PH-3105').includes('Not an active rental'));
-  assert.ok(returnPage.includes('id="ocBulkReturn"'));
+  assert.ok(cardChunk(returnPage, 'PH-3105').includes('Not an active or waiting-for-sign-in order'));
+  assert.ok(cardChunk(returnPage, 'PH-2014').includes('Not an active or waiting-for-sign-in order'));
+  assert.ok(cardChunk(returnPage, 'PH-3124').includes('Cancelled — already off Active'));
+  assert.ok(returnPage.includes('id="ocBulkReturn">Move to Done'));
   assert.ok(returnPage.includes('id="ocBulkReturnForm"'));
   assert.ok(returnPage.includes('action="/admin/orders/bulk-return"'));
 
@@ -879,26 +960,73 @@ async function main() {
   assert.strictEqual(gameRow(41).available_slots, 4);
 
   r = await admin('/admin/orders/PH-3103/mark-returned', {});
-  assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
-  assert.strictEqual(byRef('PH-3103').state, 'active');
+  assert.ok(/msg=order_marked_returned/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3103').state, 'closed');
+  assert.strictEqual(byRef('PH-3103').amount_due, 1299);
+  assert.strictEqual(byRef('PH-3103').deposit_due, 0);
+  assert.ok(byRef('PH-3103').state_history.some(h => h.state === 'closed'));
   assert.strictEqual(cust(503).status, 'bought');
   assert.strictEqual(payOf(503), pay503);
+  assert.strictEqual(cust(503).price, 1299);
+  assert.strictEqual(slotOf(17, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(17, 'trophy').renter_id, 503);
+  assert.strictEqual(gameRow(40).trophy_slots, 2);
+  assert.strictEqual(gameRow(40).available_slots, 2);
+
+  r = await admin('/admin/orders/PH-3103/mark-returned', {});
+  assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(503).status, 'bought');
+  assert.strictEqual(slotOf(17, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(17, 'trophy').renter_id, 503);
+  assert.strictEqual(gameRow(40).trophy_slots, 2);
+  assert.strictEqual(payOf(503), pay503);
+
+  r = await admin('/admin/orders/PH-3120/mark-returned', {});
+  assert.ok(/msg=order_marked_returned/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3120').state, 'closed');
+  assert.strictEqual(byRef('PH-3120').deposit_due, 100);
+  assert.strictEqual(byRef('PH-3120').deposit_refunded, false);
+  assert.strictEqual(byRef('PH-3120').amount_due, 399);
+  assert.ok(byRef('PH-3120'));
+  assert.strictEqual(cust(520).status, 'done');
+  assert.strictEqual(payOf(520), pay520);
+  assert.strictEqual(cust(520).price, 399);
+  assert.strictEqual(cust(522).status, 'reservation');
+  assert.strictEqual(payOf(522), pay522);
+  assert.strictEqual(slotOf(18, 'trophy').status, 'open');
+  assert.strictEqual(slotOf(18, 'trophy').renter_id, null);
+  assert.strictEqual(gameRow(46).available_slots, 2);
+  assert.strictEqual(gameRow(46).trophy_slots, 2);
+
+  r = await admin('/admin/orders/PH-3120/mark-returned', {});
+  assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(520).status, 'done');
+  assert.strictEqual(payOf(520), pay520);
+  assert.strictEqual(slotOf(18, 'trophy').status, 'open');
+  assert.strictEqual(gameRow(46).available_slots, 2);
+  assert.strictEqual(gameRow(46).trophy_slots, 2);
+  assert.strictEqual(byRef('PH-3120').deposit_due, 100);
+  assert.strictEqual(byRef('PH-3120').deposit_refunded, false);
 
   r = await admin('/admin/orders/PH-3109/mark-returned', {});
   assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
   assert.strictEqual(byRef('PH-3109').state, 'verifying_return');
 
-  r = await admin('/admin/orders/PH-3111/mark-returned', {});
+  r = await admin('/admin/orders/PH-3105/mark-returned', {});
   assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
-  assert.strictEqual(byRef('PH-3111').state, 'active');
+  assert.strictEqual(byRef('PH-3105').state, 'waitlisted');
+
+  r = await admin('/admin/orders/PH-3124/mark-returned', {});
+  assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3124').state, 'cancelled');
 
   r = await call('POST', '/admin/orders/bulk-return', {
     headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: ['PH-3106', 'PH-3107', 'PH-3103', 'PH-3110', 'PH-3104', 'PH-3105', 'PH-3111', 'PH-3109', 'PH-9999'].map(ref => 'refs=' + ref).join('&')
+    body: ['PH-3106', 'PH-3107', 'PH-3103', 'PH-3110', 'PH-3104', 'PH-3105', 'PH-3111', 'PH-3109', 'PH-9999', 'PH-3121', 'PH-3124', 'PH-2014'].map(ref => 'refs=' + ref).join('&')
   });
   assert.ok(/msg=orders_bulk_returned/.test(r.headers.location || ''), r.headers.location);
-  assert.ok(/[?&]n=3(?:&|$)/.test(r.headers.location || ''), r.headers.location);
-  assert.ok(/[?&]skipped=6(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]n=5(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]skipped=7(?:&|$)/.test(r.headers.location || ''), r.headers.location);
   assert.strictEqual(byRef('PH-3106').state, 'closed');
   assert.strictEqual(byRef('PH-3106').deposit_due, 100);
   assert.strictEqual(byRef('PH-3106').deposit_refunded, false);
@@ -908,9 +1036,22 @@ async function main() {
   assert.strictEqual(byRef('PH-3110').deposit_due, 100);
   assert.strictEqual(byRef('PH-3110').deposit_refunded, false);
   assert.strictEqual(byRef('PH-3110').amount_due, 449);
-  assert.strictEqual(byRef('PH-3103').state, 'active');
+  assert.strictEqual(byRef('PH-3103').state, 'closed');
   assert.strictEqual(byRef('PH-3104').state, 'closed');
-  assert.strictEqual(byRef('PH-3111').state, 'active');
+  assert.strictEqual(byRef('PH-3111').state, 'closed');
+  assert.strictEqual(byRef('PH-3111').amount_due, 2000);
+  assert.strictEqual(byRef('PH-3121').state, 'closed');
+  assert.strictEqual(byRef('PH-3121').amount_due, 1599);
+  assert.strictEqual(byRef('PH-3121').deposit_due, 0);
+  assert.strictEqual(cust(521).status, 'bought');
+  assert.strictEqual(cust(521).price, 1599);
+  assert.strictEqual(payOf(521), pay521);
+  assert.strictEqual(slotOf(19, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(19, 'trophy').renter_id, 521);
+  assert.strictEqual(gameRow(47).available_slots, 3);
+  assert.strictEqual(gameRow(47).trophy_slots, 3);
+  assert.strictEqual(byRef('PH-3124').state, 'cancelled');
+  assert.strictEqual(byRef('PH-2014').state, 'qr_pending');
   assert.strictEqual(byRef('PH-3109').state, 'verifying_return');
   ['PH-3101', 'PH-3106', 'PH-3107', 'PH-3110', 'PH-3103'].forEach(ref => assert.ok(byRef(ref), ref + ' was not deleted'));
   assert.strictEqual(cust(504).status, 'done');
@@ -927,6 +1068,12 @@ async function main() {
   assert.strictEqual(slotOf(15, 'ps4_primary').status, 'open');
   assert.strictEqual(slotOf(16, 'trophy').status, 'open');
   assert.strictEqual(slotOf(12, 'trophy').renter_id, 502);
+  assert.strictEqual(slotOf(17, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(17, 'trophy').renter_id, 503);
+  assert.strictEqual(slotOf(20, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(20, 'trophy').renter_id, 505);
+  assert.strictEqual(cust(503).status, 'bought');
+  assert.strictEqual(payOf(503), pay503);
   assert.strictEqual(gameRow(44).available_slots, 4);
   assert.strictEqual(gameRow(44).trophy_slots, 2);
   assert.strictEqual(gameRow(44).non_trophy_slots, 2);

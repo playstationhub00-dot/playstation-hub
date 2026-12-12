@@ -192,7 +192,7 @@
     var go = [];
     var skip = [];
     (cards || []).forEach(function (card) {
-      var detail = [card.chip, card.plan, card.deposit].filter(Boolean).join(' · ');
+      var detail = [card.chip, card.plan, card.deposit, card.stay].filter(Boolean).join(' · ');
       var row = { ref: card.ref, name: card.name, why: '', detail: detail };
       if (card.kind === 'return') go.push(row);
       else {
@@ -206,12 +206,12 @@
   function returnConfirmLabel(count) {
     var n = Math.max(0, Math.floor(Number(count) || 0));
     if (!n) return '';
-    return 'I confirm: mark ' + n + ' rental' + (n === 1 ? '' : 's') + ' as returned and move them to Done';
+    return 'I confirm: move ' + n + ' ' + plural(n, 'order', 'orders') + ' to Done';
   }
 
   function returnButtonLabel(count) {
     var n = Math.max(0, Math.floor(Number(count) || 0));
-    return n ? ('Mark ' + n + ' returned') : 'Mark returned';
+    return n ? ('Move ' + n + ' to Done') : 'Move to Done';
   }
 
   function returnCanSubmit(opts) {
@@ -644,7 +644,8 @@
       why: card.getAttribute('data-bulk-return-why') || '',
       chip: card.getAttribute('data-chip') || '',
       plan: card.getAttribute('data-plan') || '',
-      deposit: card.getAttribute('data-deposit') || ''
+      deposit: card.getAttribute('data-deposit') || '',
+      stay: card.getAttribute('data-stay') || ''
     };
   }
 
@@ -658,8 +659,8 @@
       ? '<label class="oc-confirm" data-no-dirty><input type="checkbox" id="ocRetConfirm" data-no-dirty> <span>' + escapeHtml(label) + '</span></label>'
       : '';
     openModal({
-      title: 'Mark selected as returned?',
-      sub: 'Selected active and overdue rentals move to Done, and any account slot they still occupy is freed. Payment records and refundable deposits stay intact. An unrefunded deposit still shows in Done and in Returns & deposits.',
+      title: 'Move selected to Done?',
+      sub: 'Active and overdue rentals, and Waiting for sign-in orders, move to Done and free any still-open rental slots. Permanent access orders move to Done while keeping the customer marked Bought. Payment records and unrefunded deposits stay intact.',
       ok: window.__oqFilter.returnButtonLabel(go.length),
       okDisabled: true,
       danger: false,

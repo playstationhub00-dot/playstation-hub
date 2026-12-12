@@ -6807,16 +6807,19 @@ function finishRentingCustomer(customer) {
   db.get('customers').find({ id: fresh.id }).assign({ status: 'done' }).write();
 }
 
-// Move an active or overdue rental to Done. Idempotent: a purchase, a
-// different state, or an order that is already Done is skipped and does not
-// touch slots, payments, or the deposit. A customer who is already done or
-// bought is left as they are, so slot counts are not incremented twice.
+// Move an eligible order to Done. Rentals (active, overdue, or still waiting
+// for a sign-in) free each still-renting customer once. A permanent purchase
+// only changes the order: the bought customer, the bought slot, and the game
+// counters stay as they are. Payments and unrefunded deposits are never
+// rewritten. Already-done customers are not restored a second time.
 async function markOrderReturned(order) {
   const reason = orderBoard.bulkReturnReason(order);
   if (reason) return { ok: false, moved: false, reason };
-  const closed = await orders.transition(order.ref, 'closed', {}, { from: ['active', 'awaiting_return'] });
-  if (!closed) return { ok: false, moved: false, reason: 'Not an active rental' };
-  customersLinkedToOrder(order).forEach(finishRentingCustomer);
+  const closed = await orders.transition(order.ref, 'closed', {}, { from: ['active', 'awaiting_return', 'awaiting_qr'] });
+  if (!closed) return { ok: false, moved: false, reason: 'Not an active or waiting-for-sign-in order' };
+  if (!orderBoard.isPermanentPurchase(order)) {
+    customersLinkedToOrder(order).forEach(finishRentingCustomer);
+  }
   return { ok: true, moved: true, reason: '', order: closed };
 }
 
