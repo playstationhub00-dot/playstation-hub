@@ -878,15 +878,8 @@ body.home2 .hm-trust li { font-weight: 600; }
   body.home2 .ann-banner-media { flex: none; width: 100%; height: 230px; min-height: 230px; }
   body.home2 .ann-banner-media::after { background: linear-gradient(180deg, transparent 45%, var(--hr-hero-bg)); }
   body.home2 .ann-banner-copy { padding: 8px 20px 44px; justify-content: flex-start; }
-  body.home2 .ann-banner-dots {
-    left: 50%;
-    right: auto;
-    bottom: 40px;
-    transform: translateX(-50%);
-    justify-content: center;
-  }
-  /* The pager is centered on this row. Keep the caption above the pill. */
-  body.home2 .ann-banner-poster-cap { left: 12px; bottom: 88px; font-size: 0.88rem; }
+  /* Phone pager placement is the option B block at the end of this file.
+     Dots used to sit on the artwork; they now sit under the card. */
   /* Poster slides leave this tall box (see .ann-fit-poster). Built-in slides
      stay this height, and contain still keeps a poster whole if the fit
      class is missing. */
@@ -998,14 +991,50 @@ body.home2 .ann-banner.ann-fit-poster .ann-banner-sweep {
   bottom: 0;
   left: 0;
 }
+/* On a phone the poster is the whole card: no caption pill on the artwork,
+   and the pager is centered just under the card. A text slide keeps the
+   680px hero, with the same pager under it instead of on the copy. One
+   visible slide has no pager and no empty gap. Desktop is outside this query. */
 @media (max-width: 820px) {
-  /* A short poster has no room for centered dots. Keep the same pill in the
-     bottom-right corner as on desktop. */
-  body.home2 .ann-banner.ann-fit-poster .ann-banner-dots {
-    left: auto;
-    right: 14px;
-    bottom: 40px;
-    transform: none;
-    justify-content: flex-end;
+  /* mobile-hero-option-b */
+  body.home2 .ann-banner-poster-cap {
+    display: none;
+  }
+  body.home2 .ann-banner:has(> .ann-banner-dots .ann-dot:not([hidden]) ~ .ann-dot:not([hidden])) {
+    margin-bottom: 46px;
+  }
+  body.home2 .ann-banner.ann-fit-poster > .ann-banner-dots,
+  body.home2 .ann-banner.ann-banner-fx > .ann-banner-dots {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: calc(100% + 10px);
+    bottom: auto;
+    transform: translateX(-50%);
+    justify-content: center;
+    width: max-content;
+    max-width: 100%;
+    margin: 0;
+    z-index: 6;
+  }
+  body.home2 .ann-banner-dots:not(:has(.ann-dot:not([hidden]) ~ .ann-dot:not([hidden]))) {
+    display: none;
+  }
+  body.home2 .ann-banner.ann-fit-poster .ann-poster-main {
+    max-width: 100%;
+    height: auto;
+  }
+  body.home2 .ann-banner.ann-fit-poster .ann-banner-poster,
+  body.home2 .ann-banner.ann-fit-poster .ann-banner-slide {
+    max-width: 100%;
+  }
+  body.home2 .ann-banner.ann-banner-fx:not(.ann-fit-poster) .ann-banner-slide,
+  body.home2 .ann-banner.ann-banner-fx:not(.ann-fit-poster) .ann-banner-slide.on {
+    height: 680px;
+    min-height: 680px;
+    max-height: 680px;
+  }
+  body.home2 .ann-banner:not(.ann-fit-poster) .ann-banner-copy {
+    padding: 8px 20px 20px;
   }
 }
