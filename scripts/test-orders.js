@@ -69,7 +69,17 @@ check('confirm payment can sign a checked payment in immediately', () => {
 
 check('rejects moving backwards out of active', () => {
   assert.strictEqual(orders.canTransition('active', 'qr_pending'), false);
-  assert.strictEqual(orders.canTransition('closed', 'active'), false);
+  assert.strictEqual(orders.canTransition('closed', 'awaiting_qr'), false);
+  assert.strictEqual(orders.canTransition('closed', 'cancelled'), false);
+});
+
+check('the owner can move a completed order back to active', () => {
+  // Move back to Active undoes Move to Done. The route pins from: ['closed'].
+  assert.strictEqual(orders.canTransition('closed', 'active'), true);
+  assert.strictEqual(orders.canTransition('cancelled', 'active'), false);
+  assert.strictEqual(orders.canTransition('payment_rejected', 'active'), false);
+  assert.strictEqual(orders.canTransition('awaiting_payment', 'active'), false);
+  assert.strictEqual(orders.canTransition('verifying_payment', 'closed'), false);
 });
 
 check('allows cancelling only before active', () => {

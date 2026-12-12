@@ -410,6 +410,59 @@ ok('Move to Done covers active rentals, waiting for sign-in, and permanent purch
   assert.strictEqual(board.cardModel(base('PH-R6', 'closed', { deposit_due: 100, deposit_refunded: true }), {}, {}).depositNote, '');
 });
 
+ok('Move back to Active is only for completed orders', () => {
+  const done = base('PH-Z1', 'closed', { days: 30, deposit_due: 100 });
+  const owned = base('PH-Z2', 'closed', { is_buy: true, days: null });
+  const basketOwned = base('PH-Z3', 'closed', { is_buy: false, items: [{ is_buy: true }, { is_buy: true }] });
+  assert.strictEqual(board.canBulkReopen(done), true);
+  assert.strictEqual(board.bulkReopenKind(done), 'reopen');
+  assert.strictEqual(board.bulkReopenReason(done), '');
+  assert.strictEqual(board.canBulkReopen(owned), true);
+  assert.strictEqual(board.bulkReopenReason(owned), '');
+  assert.strictEqual(board.canBulkReopen(basketOwned), true);
+  const reasons = {
+    cancelled: 'Cancelled order',
+    payment_rejected: 'Payment rejected',
+    active: 'Already active',
+    awaiting_qr: 'Already active',
+    qr_pending: 'Already active',
+    awaiting_return: 'Already active',
+    verifying_return: 'Already active',
+    awaiting_payment: 'Not a completed order',
+    verifying_payment: 'Not a completed order',
+    waitlisted: 'Not a completed order',
+    reserved: 'Not a completed order'
+  };
+  Object.keys(reasons).forEach(state => {
+    const order = base('PH-Z', state, {});
+    assert.strictEqual(board.canBulkReopen(order), false, state);
+    assert.strictEqual(board.bulkReopenKind(order), 'skip', state);
+    assert.strictEqual(board.bulkReopenReason(order), reasons[state], state);
+  });
+  assert.strictEqual(board.bulkReopenReason(null), 'That order is missing');
+  assert.strictEqual(board.bulkReopenReason(base('PH-Z0', 'foo')), 'Not a completed order');
+  const doneMore = board.moreActions(ALL.find(o => o.ref === 'PH-18'), {});
+  assert.strictEqual(doneMore[0].id, 'reopen');
+  assert.strictEqual(doneMore[0].label, 'Move back to Active');
+  assert.strictEqual(doneMore[0].post, 'reopen');
+  const ids = doneMore.map(m => m.id);
+  assert.ok(ids.indexOf('reopen') < ids.indexOf('details'));
+  assert.ok(ids.indexOf('details') < ids.indexOf('chat'));
+  assert.ok(ids.includes('erase'));
+  assert.strictEqual(board.moreActions(ALL.find(o => o.ref === 'PH-4'), {})[0].id, 'reopen');
+  ['PH-15', 'PH-16', 'PH-17', 'PH-13', 'PH-6', 'PH-19', 'PH-5', 'PH-1', 'PH-9', 'PH-10'].forEach(ref => {
+    assert.ok(!board.moreActions(ALL.find(o => o.ref === ref), {}).some(m => m.id === 'reopen'), ref);
+  });
+  const card = board.cardModel(done, {}, {});
+  assert.strictEqual(card.bulkReopen, 'reopen');
+  assert.strictEqual(card.bulkReopenReason, '');
+  const ownedCard = board.cardModel(owned, {}, {});
+  assert.strictEqual(ownedCard.bulkReopen, 'reopen');
+  assert.strictEqual(ownedCard.stayNote, 'stays Bought');
+  assert.strictEqual(board.cardModel(base('PH-Z4', 'cancelled'), {}, {}).bulkReopen, 'skip');
+  assert.strictEqual(board.cardModel(base('PH-Z4', 'cancelled'), {}, {}).bulkReopenReason, 'Cancelled order');
+});
+
 ok('Select all with a search selects only visible matching cards', () => {
   const sandbox = { console };
   sandbox.window = sandbox;
@@ -559,7 +612,81 @@ ok('bulk Mark returned stays locked until the confirmation box is checked', () =
   assert.ok(admin.includes('orders_bulk_returned'));
 });
 
+ok('bulk Move back to Active stays locked until the confirmation box is checked', () => {
+  const sandbox = { console };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8'), sandbox);
+  const F = sandbox.__oqFilter;
+  const plan = F.reopenPlan([
+    { ref: 'PH-3211', name: 'TEST DATA Reopen Taken', kind: 'reopen', why: '', chip: 'Completed', plan: 'Monthly', stay: '' },
+    { ref: 'PH-3233', name: 'TEST DATA Reopen Bulk Own', kind: 'reopen', why: '', chip: 'Owned (permanent)', plan: 'Permanent', stay: 'stays Bought' },
+    { ref: 'PH-3222', name: 'TEST DATA Reopen Cancel', kind: 'skip', why: 'Cancelled order', chip: 'Cancelled', plan: '', stay: '' },
+    { ref: 'PH-3224', name: 'TEST DATA Reopen Active', kind: 'skip', why: 'Already active', chip: 'Out on rent', plan: 'Monthly', stay: '' }
+  ]);
+  assert.strictEqual(plan.go.length, 2);
+  assert.strictEqual(plan.skip.length, 2);
+  assert.strictEqual(plan.go[0].detail, 'rental · restores Renting');
+  assert.strictEqual(plan.go[1].detail, 'Permanent · stays Bought');
+  assert.strictEqual(plan.skip[0].why, 'Cancelled order');
+  assert.strictEqual(plan.skip[1].why, 'Already active');
+  assert.strictEqual(F.reopenConfirmLabel(1), 'I confirm: move 1 order back to Active');
+  assert.strictEqual(F.reopenConfirmLabel(4), 'I confirm: move 4 orders back to Active');
+  assert.strictEqual(F.reopenConfirmLabel(0), '');
+  assert.strictEqual(F.reopenButtonLabel(3), 'Move 3 back to Active');
+  assert.strictEqual(F.reopenButtonLabel(0), 'Move back to Active');
+  assert.strictEqual(F.reopenCanSubmit({ count: 2, confirmed: false }), false);
+  assert.strictEqual(F.reopenCanSubmit({ count: 2, confirmed: true }), true);
+  assert.strictEqual(F.reopenCanSubmit({ count: 0, confirmed: true }), false);
+  assert.strictEqual(F.reopenBarVisible('done', [{ kind: 'skip' }]), true);
+  assert.strictEqual(F.reopenBarVisible('done', []), false);
+  assert.strictEqual(F.reopenBarVisible('active', [{ kind: 'skip' }]), false);
+  assert.strictEqual(F.reopenBarVisible('active', [{ kind: 'reopen' }]), true);
+  assert.strictEqual(F.reopenBarVisible('needs', [{ kind: 'reopen' }, { kind: 'skip' }]), true);
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8');
+  assert.ok(js.includes('Move selected back to Active?'));
+  assert.ok(js.includes('switch back to Renting'));
+  assert.ok(js.includes('Accounts & slots'));
+  assert.ok(js.includes('Permanent access orders stay Bought'));
+  assert.ok(js.includes('Payments and deposits stay untouched'));
+  assert.ok(js.includes("listHtml('Will move back to Active', go, 'go')"));
+  assert.ok(js.includes("listHtml('Skipped, not changed', skip, 'skip')"));
+  assert.ok(js.includes('id="ocReopenConfirm"'));
+  assert.ok(js.includes('data-no-dirty'));
+  assert.ok(js.includes('oc-reopen-lists'));
+  assert.ok(js.includes('ocBulkReopenForm'));
+  assert.ok(js.includes('reopenCanSubmit'));
+  const confirm = js.slice(js.indexOf('function openReopen'), js.indexOf('function openRemove'));
+  assert.ok(confirm.includes('id="ocReopenConfirm" data-no-dirty'));
+  assert.ok(confirm.includes('data-no-dirty><input type="checkbox" id="ocReopenConfirm"'));
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
+  assert.ok(cards.includes('data-bulk-reopen='));
+  assert.ok(cards.includes('data-bulk-reopen-why='));
+  assert.ok(cards.includes('id="ocBulkReopen"'));
+  assert.ok(cards.includes('Move back to Active'));
+  assert.ok(cards.includes('id="ocBulkReopenForm"'));
+  assert.ok(cards.includes('action="/admin/orders/bulk-reopen"'));
+  assert.ok(cards.includes('data-no-dirty'));
+  const admin = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin.ejs'), 'utf8');
+  assert.ok(admin.includes('order_reopened'));
+  assert.ok(admin.includes('order_reopened_need_slot'));
+  assert.ok(admin.includes('orders_bulk_reopened'));
+  assert.ok(admin.includes('Accounts & slots'));
+});
+
 console.log('\n' + passed + ' unit checks passed\n');
+
+function openSlot(extra) {
+  return Object.assign({ enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, extra || {});
+}
+function slotSet(over) {
+  const o = over || {};
+  return {
+    trophy: openSlot(o.trophy),
+    non_trophy: openSlot(o.non_trophy),
+    ps4_primary: openSlot(o.ps4_primary)
+  };
+}
 
 const PORT = 4677;
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'order-cards-'));
@@ -578,7 +705,15 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 46, title: 'Zzyzx Sign-in', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 1, non_trophy_slots: 0, trophy_slots: 1, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 47, title: 'Zzyzx Owned Wait', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 3, non_trophy_slots: 0, trophy_slots: 3, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
     { id: 50, title: 'Zzyzx Confirm', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 5, non_trophy_slots: 4, trophy_slots: 3, ps4_primary_slots: 1, nt_price_7d: 199, nt_price_30d: 599, tr_price_7d: 349, tr_price_30d: 899 },
-    { id: 51, title: 'Zzyzx Confirm Buy', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 2, non_trophy_slots: 2, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 199, nt_price_30d: 599, buy_nt_price: 1500 }
+    { id: 51, title: 'Zzyzx Confirm Buy', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 2, non_trophy_slots: 2, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 199, nt_price_30d: 599, buy_nt_price: 1500 },
+    { id: 48, title: 'Zzyzx Reopen', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 4, non_trophy_slots: 2, trophy_slots: 3, ps4_primary_slots: 1, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 49, title: 'Zzyzx Reopen Empty', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 0, non_trophy_slots: 0, trophy_slots: 0, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 71, title: 'Zzyzx Reopen Round', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 2, non_trophy_slots: 1, trophy_slots: 2, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 72, title: 'Zzyzx Reopen Own', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 6, non_trophy_slots: 0, trophy_slots: 5, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899, buy_tr_price: 1500 },
+    { id: 73, title: 'Zzyzx Reopen Bulk', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 3, non_trophy_slots: 1, trophy_slots: 2, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 74, title: 'Zzyzx Reopen Bulk Own', platform: 'PS5', genre: 'Action', cover_image: '', renters: 0, available_slots: 4, non_trophy_slots: 0, trophy_slots: 2, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899, buy_tr_price: 1800 },
+    { id: 75, title: 'Zzyzx Reopen Still', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 5, non_trophy_slots: 4, trophy_slots: 1, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 },
+    { id: 76, title: 'Zzyzx Reopen Taken Bulk', platform: 'PS5', genre: 'Action', cover_image: '', renters: 1, available_slots: 2, non_trophy_slots: 0, trophy_slots: 2, ps4_primary_slots: 0, nt_price_7d: 349, nt_price_30d: 799, tr_price_7d: 399, tr_price_30d: 899 }
   ],
   upcoming: [{ id: 7, title: 'Zzyzx Soon', platform: 'PS5', release_date: '2099-01-01', non_trophy_slots: 1, trophy_slots: 1 }],
   psplus_slots: { nt_slots: 9, tr_slots: 8, ps4_slots: 7 },
@@ -595,7 +730,20 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 520, customer_name: 'TEST DATA Sign-in', game_id: 46, game_title: 'Zzyzx Sign-in', account_type: 'tr', status: 'renting', order_ref: 'PH-3120', price: 399, payments: [{ amount: 499, date: '2026-08-01', kind: 'rental' }] },
     { id: 522, customer_name: 'TEST DATA Hold', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'tr', status: 'reservation', order_ref: 'PH-3120', price: 0, payments: [{ amount: 50, date: '2026-08-01', kind: 'reservation' }] },
     { id: 521, customer_name: 'TEST DATA Owned Wait', game_id: 47, game_title: 'Zzyzx Owned Wait', account_type: 'tr', status: 'bought', order_ref: 'PH-3121', price: 1599, payments: [{ amount: 1599, date: '2026-08-02', kind: 'purchase' }] },
-    { id: 510, customer_name: 'TEST DATA Reserved', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'nt', status: 'reservation', order_ref: 'PH-4402', order_key: 'k4402', price: 899, days: 30, payments: [{ amount: 899, date: '2026-10-01', kind: 'reservation' }] }
+    { id: 510, customer_name: 'TEST DATA Reserved', game_id: 'upcoming_7', game_title: 'Zzyzx Soon', account_type: 'nt', status: 'reservation', order_ref: 'PH-4402', order_key: 'k4402', price: 899, days: 30, payments: [{ amount: 899, date: '2026-10-01', kind: 'reservation' }] },
+    { id: 602, customer_name: 'TEST DATA Reopen Taken', game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'tr', status: 'done', order_ref: 'PH-3211', price: 399, end_date: '2026-12-01', payments: [{ amount: 399, date: '2026-10-01', kind: 'rental' }] },
+    { id: 603, customer_name: 'TEST DATA Reopen Still', game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'nt', status: 'renting', order_ref: 'PH-3212', price: 349, payments: [{ amount: 349, date: '2026-10-02', kind: 'rental' }] },
+    { id: 605, customer_name: 'TEST DATA Reopen Occupant', game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'tr', status: 'renting', price: 0, payments: [] },
+    { id: 606, customer_name: 'TEST DATA Reopen No Slot', game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'ps4', status: 'done', order_ref: 'PH-3216', price: 449, payments: [{ amount: 449, date: '2026-10-04', kind: 'rental' }] },
+    { id: 608, customer_name: 'TEST DATA Reopen Floor', game_id: 49, game_title: 'Zzyzx Reopen Empty', account_type: 'tr', status: 'done', order_ref: 'PH-3217', price: 399, payments: [{ amount: 399, date: '2026-09-01', kind: 'rental' }] },
+    { id: 610, customer_name: 'TEST DATA Reopen Round', game_id: 71, game_title: 'Zzyzx Reopen Round', account_type: 'tr', status: 'renting', order_ref: 'PH-3220', price: 399, end_date: '2026-12-01', payments: [{ amount: 399, date: '2026-11-01', kind: 'rental' }] },
+    { id: 611, customer_name: 'TEST DATA Reopen Own', game_id: 72, game_title: 'Zzyzx Reopen Own', account_type: 'tr', status: 'bought', order_ref: 'PH-3221', price: 1500, payments: [{ amount: 1500, date: '2026-08-01', kind: 'purchase' }] },
+    { id: 612, customer_name: 'TEST DATA Reopen Bulk', game_id: 73, game_title: 'Zzyzx Reopen Bulk', account_type: 'tr', status: 'done', order_ref: 'PH-3232', price: 399, end_date: '2026-12-20', payments: [{ amount: 399, date: '2026-11-02', kind: 'rental' }] },
+    { id: 613, customer_name: 'TEST DATA Reopen Bulk Own', game_id: 74, game_title: 'Zzyzx Reopen Bulk Own', account_type: 'tr', status: 'bought', order_ref: 'PH-3233', price: 1800, payments: [{ amount: 1800, date: '2026-08-02', kind: 'purchase' }] },
+    { id: 614, customer_name: 'TEST DATA Reopen Linked', game_id: 75, game_title: 'Zzyzx Reopen Still', account_type: 'nt', status: 'renting', order_ref: 'PH-3234', price: 349, end_date: '2026-12-15', payments: [{ amount: 349, date: '2026-11-03', kind: 'rental' }] },
+    { id: 615, customer_name: 'TEST DATA Reopen Bulk Taken', game_id: 76, game_title: 'Zzyzx Reopen Taken Bulk', account_type: 'tr', status: 'done', order_ref: 'PH-3235', price: 399, payments: [{ amount: 399, date: '2026-11-04', kind: 'rental' }] },
+    { id: 616, customer_name: 'TEST DATA Reopen Holder', game_id: 76, game_title: 'Zzyzx Reopen Taken Bulk', account_type: 'tr', status: 'renting', price: 0, payments: [] },
+    { id: 618, customer_name: 'TEST DATA Reopen Plus', game_id: 'psplus', game_title: 'PlayStation Plus', account_type: 'tr', status: 'done', order_ref: 'PH-3237', price: 399, payments: [{ amount: 399, date: '2026-10-03', kind: 'rental' }] }
   ],
   accounts: [
     { id: 11, label: 'TEST slot 501', game_ids: [40], slots: { trophy: { enabled: true, status: 'rented', renter_id: 501, renter_name: 'TEST DATA Renter', start: '2026-10-01', end: '2026-11-01' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
@@ -610,8 +758,27 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 20, label: 'TEST slot 505', game_ids: [44], slots: { trophy: { enabled: true, status: 'buyed', renter_id: 505, renter_name: 'TEST DATA Basket Buy', start: '2026-10-02', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 50, label: 'TEST confirm slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
     { id: 60, label: 'TEST taken slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'rented', renter_id: 499, renter_name: 'Already In', start: '2026-10-01', end: '2026-11-01' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
-    { id: 70, label: 'TEST waiting slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } }
-  ]
+    { id: 70, label: 'TEST waiting slot', game_ids: [50], slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, non_trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' }, ps4_primary: { enabled: true, status: 'open', renter_id: null, renter_name: '', start: '', end: '' } } },
+    { id: 81, label: 'TEST slot 603', game_ids: [48], slots: slotSet({ non_trophy: { status: 'rented', renter_id: 603, renter_name: 'TEST DATA Reopen Still', start: '2026-10-02', end: '2026-11-02' } }) },
+    { id: 82, label: 'TEST slot 605', game_ids: [48], slots: slotSet({ trophy: { status: 'rented', renter_id: 605, renter_name: 'TEST DATA Reopen Occupant', start: '2026-11-01', end: '2026-12-01' } }) },
+    { id: 84, label: 'TEST slot 610', game_ids: [71], slots: slotSet({ trophy: { status: 'rented', renter_id: 610, renter_name: 'TEST DATA Reopen Round', start: '2026-11-01', end: '2026-12-01' } }) },
+    { id: 85, label: 'TEST slot 611', game_ids: [72], slots: slotSet({ trophy: { status: 'buyed', renter_id: 611, renter_name: 'TEST DATA Reopen Own', start: '2026-08-01', end: '' } }) },
+    { id: 86, label: 'TEST slot 612', game_ids: [73], slots: slotSet() },
+    { id: 87, label: 'TEST slot 613', game_ids: [74], slots: slotSet({ trophy: { status: 'buyed', renter_id: 613, renter_name: 'TEST DATA Reopen Bulk Own', start: '2026-08-02', end: '' } }) },
+    { id: 88, label: 'TEST slot 614', game_ids: [75], slots: slotSet() },
+    { id: 89, label: 'TEST slot 616', game_ids: [76], slots: slotSet({ trophy: { status: 'rented', renter_id: 616, renter_name: 'TEST DATA Reopen Holder', start: '2026-11-04', end: '2026-12-04' } }) },
+    { id: 90, label: 'TEST slot older 602', game_ids: [48], slots: slotSet() }
+  ],
+  slot_history: [
+    { id: 1, account_id: 90, slot: 'trophy', at: '2026-09-01T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 602, renter_name: 'TEST DATA Reopen Taken' },
+    { id: 2, account_id: 81, slot: 'non_trophy', at: '2026-10-01T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 602, renter_name: 'TEST DATA Reopen Taken' },
+    { id: 3, account_id: 82, slot: 'trophy', at: '2026-12-02T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 602, renter_name: 'TEST DATA Reopen Taken' },
+    { id: 4, account_id: 81, slot: 'trophy', at: '2026-08-01T00:00:00.000Z', kind: 'out', how: 'cleared', renter_id: 602, renter_name: 'TEST DATA Reopen Taken' },
+    { id: 5, account_id: 86, slot: 'trophy', at: '2026-12-03T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 612, renter_name: 'TEST DATA Reopen Bulk' },
+    { id: 6, account_id: 88, slot: 'non_trophy', at: '2026-12-04T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 614, renter_name: 'TEST DATA Reopen Linked' },
+    { id: 7, account_id: 89, slot: 'trophy', at: '2026-12-05T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 615, renter_name: 'TEST DATA Reopen Bulk Taken' }
+  ],
+  nextSlotHistoryId: 20
 }));
 process.env.PORT = String(PORT);
 process.env.DATA_DIR = DATA_DIR;
@@ -715,7 +882,28 @@ docs.push(
   entry('PH-4401', 'awaiting_qr', { fb_name: '', game_id: 50, game_title: 'Zzyzx Confirm', account_type: 'nt', days: 30, amount_due: 599, deposit_due: 0, payment_method: 'gcash', paid_at: '2026-11-01T00:00:00.000Z', url_key: 'k4401' }),
   entry('PH-4402', 'awaiting_qr', { fb_name: 'TEST DATA Reserved', customer_id: 510, game_id: 50, game_title: 'Zzyzx Soon', account_type: 'nt', days: 30, amount_due: 899, deposit_due: 0, payment_method: 'gcash', paid_at: '2026-10-02T00:00:00.000Z', is_reservation: true, released_at: '2026-12-01T00:00:00.000Z', url_key: 'k4402' }),
   entry('PH-4403', 'awaiting_qr', { fb_name: 'TEST DATA Already', customer_id: 501, game_id: 40, game_title: 'Zzyzx Trophy Return', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, payment_method: 'gcash', paid_at: '2026-10-01T00:00:00.000Z', url_key: 'k4403' }),
-  entry('PH-4404', 'awaiting_qr', { fb_name: 'TEST DATA Basket Wait', amount_due: 700, items: [{ game_id: 50, game_title: 'Zzyzx Confirm' }, { game_id: 51, game_title: 'Zzyzx Confirm Buy' }], url_key: 'k4404' })
+  entry('PH-4404', 'awaiting_qr', { fb_name: 'TEST DATA Basket Wait', amount_due: 700, items: [{ game_id: 50, game_title: 'Zzyzx Confirm' }, { game_id: 51, game_title: 'Zzyzx Confirm Buy' }], url_key: 'k4404' }),
+  entry('PH-3211', 'closed', { fb_name: 'TEST DATA Reopen Taken', customer_id: 602, game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, deposit_refunded: false }),
+  entry('PH-3212', 'closed', { fb_name: 'TEST DATA Reopen Still', customer_id: 603, game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'nt', days: 7, amount_due: 349, deposit_due: 0 }),
+  entry('PH-3216', 'closed', { fb_name: 'TEST DATA Reopen No Slot', customer_id: 606, game_id: 48, game_title: 'Zzyzx Reopen', account_type: 'ps4', days: 30, amount_due: 449, deposit_due: 50, deposit_refunded: false }),
+  entry('PH-3217', 'closed', { fb_name: 'TEST DATA Reopen Floor', customer_id: 608, game_id: 49, game_title: 'Zzyzx Reopen Empty', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 0 }),
+  entry('PH-3220', 'active', { fb_name: 'TEST DATA Reopen Round', customer_id: 610, game_id: 71, game_title: 'Zzyzx Reopen Round', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 80, deposit_refunded: false, end_date: '2026-12-01' }),
+  entry('PH-3221', 'active', { fb_name: 'TEST DATA Reopen Own', customer_id: 611, game_id: 72, game_title: 'Zzyzx Reopen Own', account_type: 'tr', is_buy: true, days: null, amount_due: 1500, deposit_due: 0 }),
+  entry('PH-3222', 'cancelled', { fb_name: 'TEST DATA Reopen Cancel', amount_due: 100 }),
+  entry('PH-3223', 'payment_rejected', { fb_name: 'TEST DATA Reopen Rejected', amount_due: 349 }),
+  entry('PH-3224', 'active', { fb_name: 'TEST DATA Reopen Active', amount_due: 399, days: 30 }),
+  entry('PH-3225', 'verifying_payment', { fb_name: 'TEST DATA Reopen Check', amount_due: 349 }),
+  entry('PH-3226', 'waitlisted', { fb_name: 'TEST DATA Reopen Line', is_waitlist: true, amount_due: 0 }),
+  entry('PH-3227', 'reserved', { fb_name: 'TEST DATA Reopen Reserved', upcoming_game_id: 7, game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, amount_due: 899 }),
+  entry('PH-3228', 'awaiting_qr', { fb_name: 'TEST DATA Reopen Signin', amount_due: 399, days: 30 }),
+  entry('PH-3229', 'qr_pending', { fb_name: 'TEST DATA Reopen Code', amount_due: 399 }),
+  entry('PH-3230', 'awaiting_return', { fb_name: 'TEST DATA Reopen Late', amount_due: 399, end_date: '2020-01-01' }),
+  entry('PH-3231', 'verifying_return', { fb_name: 'TEST DATA Reopen Proof', amount_due: 399, return_proof: '/uploads/keep-return.webp', deposit_due: 100 }),
+  entry('PH-3232', 'closed', { fb_name: 'TEST DATA Reopen Bulk', customer_id: 612, game_id: 73, game_title: 'Zzyzx Reopen Bulk', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 100, deposit_refunded: false }),
+  entry('PH-3233', 'closed', { fb_name: 'TEST DATA Reopen Bulk Own', customer_id: 613, game_id: 74, game_title: 'Zzyzx Reopen Bulk Own', account_type: 'tr', is_buy: true, days: null, amount_due: 1800, deposit_due: 0 }),
+  entry('PH-3234', 'closed', { fb_name: 'TEST DATA Reopen Linked', customer_id: 614, game_id: 75, game_title: 'Zzyzx Reopen Still', account_type: 'nt', days: 7, amount_due: 349, deposit_due: 0 }),
+  entry('PH-3235', 'closed', { fb_name: 'TEST DATA Reopen Bulk Taken', customer_id: 615, game_id: 76, game_title: 'Zzyzx Reopen Taken Bulk', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 0 }),
+  entry('PH-3237', 'closed', { fb_name: 'TEST DATA Reopen Plus', customer_id: 618, is_psplus: true, game_id: 'psplus', game_title: 'PlayStation Plus', account_type: 'tr', days: 30, amount_due: 399, deposit_due: 0 })
 );
 const byRef = ref => docs.find(d => d.ref === ref);
 
@@ -1084,6 +1272,231 @@ async function main() {
   assert.strictEqual(gameRow(42).trophy_slots, 3);
   assert.strictEqual(gameRow(42).available_slots, 5);
   assert.deepStrictEqual(shop().psplus_slots, { nt_slots: 9, tr_slots: 8, ps4_slots: 7 });
+
+  const reopenPage = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
+  const takenCard = cardChunk(reopenPage, 'PH-3211');
+  const ownCard = cardChunk(reopenPage, 'PH-3233');
+  assert.ok(takenCard.includes('Move back to Active'), takenCard);
+  assert.ok(takenCard.includes('action="/admin/orders/PH-3211/reopen"'), takenCard);
+  assert.ok(takenCard.includes('data-bulk-reopen="reopen"'), takenCard);
+  assert.ok(takenCard.indexOf('Move back to Active') < takenCard.indexOf('View details'));
+  assert.ok(takenCard.indexOf('View details') < takenCard.indexOf('Open Messenger chat'));
+  assert.ok(ownCard.includes('Move back to Active'), ownCard);
+  assert.ok(ownCard.includes('data-stay="stays Bought"'), ownCard);
+  assert.ok(ownCard.includes('data-bulk-reopen="reopen"'), ownCard);
+  assert.ok(cardChunk(reopenPage, 'PH-3222').includes('data-bulk-reopen="skip"'));
+  assert.ok(cardChunk(reopenPage, 'PH-3222').includes('Cancelled order'));
+  assert.ok(cardChunk(reopenPage, 'PH-3223').includes('Payment rejected'));
+  assert.ok(cardChunk(reopenPage, 'PH-3224').includes('Already active'));
+  assert.ok(cardChunk(reopenPage, 'PH-3225').includes('Not a completed order'));
+  assert.ok(cardChunk(reopenPage, 'PH-3228').includes('Already active'));
+  assert.ok(reopenPage.includes('id="ocBulkReopen"'));
+  assert.ok(reopenPage.includes('id="ocBulkReopenForm"'));
+  assert.ok(reopenPage.includes('action="/admin/orders/bulk-reopen"'));
+  assert.ok(reopenPage.includes('data-no-dirty'));
+
+  const pay602 = payOf(602);
+  const pay603 = payOf(603);
+  const pay606 = payOf(606);
+  const pay608 = payOf(608);
+  const pay610 = payOf(610);
+  const pay611 = payOf(611);
+  const pay612 = payOf(612);
+  const pay613 = payOf(613);
+  const pay614 = payOf(614);
+  const pay615 = payOf(615);
+  const pay618 = payOf(618);
+  const hist = () => shop().slot_history || [];
+
+  r = await admin('/admin/orders/PH-3220/mark-returned', {});
+  assert.ok(/msg=order_marked_returned/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3220').state, 'closed');
+  assert.strictEqual(cust(610).status, 'done');
+  assert.strictEqual(payOf(610), pay610);
+  assert.strictEqual(slotOf(84, 'trophy').status, 'open');
+  assert.strictEqual(slotOf(84, 'trophy').renter_id, null);
+  assert.strictEqual(gameRow(71).available_slots, 3);
+  assert.strictEqual(gameRow(71).trophy_slots, 3);
+  assert.ok(hist().some(e => e.renter_id === 610 && e.kind === 'out' && e.how === 'returned' && e.account_id === 84 && e.slot === 'trophy'));
+
+  r = await admin('/admin/orders/PH-3220/reopen', {});
+  assert.ok(/msg=order_reopened(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(!/need_slot=/.test(r.headers.location || '') || /need_slot=0/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3220').state, 'active');
+  assert.strictEqual(byRef('PH-3220').deposit_due, 80);
+  assert.strictEqual(byRef('PH-3220').deposit_refunded, false);
+  assert.strictEqual(byRef('PH-3220').amount_due, 399);
+  assert.ok(byRef('PH-3220').state_history.some(h => h.state === 'active'));
+  assert.strictEqual(cust(610).status, 'renting');
+  assert.strictEqual(cust(610).price, 399);
+  assert.strictEqual(payOf(610), pay610);
+  assert.strictEqual(slotOf(84, 'trophy').status, 'rented');
+  assert.strictEqual(slotOf(84, 'trophy').renter_id, 610);
+  assert.strictEqual(slotOf(84, 'trophy').renter_name, 'TEST DATA Reopen Round');
+  assert.strictEqual(gameRow(71).available_slots, 2);
+  assert.strictEqual(gameRow(71).trophy_slots, 2);
+  const reopened = hist().filter(e => e.renter_id === 610 && e.kind === 'in' && e.how === 'reopened');
+  assert.strictEqual(reopened.length, 1);
+  assert.strictEqual(reopened[0].account_id, 84);
+  assert.strictEqual(reopened[0].slot, 'trophy');
+
+  r = await admin('/admin/orders/PH-3220/reopen', {});
+  assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3220').state, 'active');
+  assert.strictEqual(cust(610).status, 'renting');
+  assert.strictEqual(payOf(610), pay610);
+  assert.strictEqual(gameRow(71).available_slots, 2);
+  assert.strictEqual(gameRow(71).trophy_slots, 2);
+  assert.strictEqual(slotOf(84, 'trophy').renter_id, 610);
+
+  r = await admin('/admin/orders/PH-3221/mark-returned', {});
+  assert.ok(/msg=order_marked_returned/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3221').state, 'closed');
+  assert.strictEqual(cust(611).status, 'bought');
+  assert.strictEqual(payOf(611), pay611);
+  assert.strictEqual(slotOf(85, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(85, 'trophy').renter_id, 611);
+  assert.strictEqual(gameRow(72).available_slots, 6);
+  assert.strictEqual(gameRow(72).trophy_slots, 5);
+
+  r = await admin('/admin/orders/PH-3221/reopen', {});
+  assert.ok(/msg=order_reopened(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3221').state, 'active');
+  assert.strictEqual(byRef('PH-3221').is_buy, true);
+  assert.strictEqual(byRef('PH-3221').amount_due, 1500);
+  assert.strictEqual(byRef('PH-3221').deposit_due, 0);
+  assert.strictEqual(cust(611).status, 'bought');
+  assert.strictEqual(cust(611).price, 1500);
+  assert.strictEqual(payOf(611), pay611);
+  assert.strictEqual(slotOf(85, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(85, 'trophy').renter_id, 611);
+  assert.strictEqual(gameRow(72).available_slots, 6);
+  assert.strictEqual(gameRow(72).trophy_slots, 5);
+
+  r = await admin('/admin/orders/PH-3211/reopen', {});
+  assert.ok(/msg=order_reopened_need_slot/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/need_slot=1/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3211').state, 'active');
+  assert.strictEqual(byRef('PH-3211').deposit_due, 100);
+  assert.strictEqual(byRef('PH-3211').deposit_refunded, false);
+  assert.strictEqual(byRef('PH-3211').amount_due, 399);
+  assert.strictEqual(cust(602).status, 'renting');
+  assert.strictEqual(payOf(602), pay602);
+  assert.strictEqual(slotOf(82, 'trophy').status, 'rented');
+  assert.strictEqual(slotOf(82, 'trophy').renter_id, 605);
+  assert.strictEqual(slotOf(82, 'trophy').renter_name, 'TEST DATA Reopen Occupant');
+  assert.strictEqual(slotOf(90, 'trophy').status, 'open');
+  assert.strictEqual(slotOf(90, 'trophy').renter_id, null);
+  assert.strictEqual(slotOf(81, 'non_trophy').renter_id, 603);
+  assert.strictEqual(gameRow(48).available_slots, 3);
+  assert.strictEqual(gameRow(48).trophy_slots, 2);
+  assert.strictEqual(gameRow(48).non_trophy_slots, 2);
+  assert.strictEqual(gameRow(48).ps4_primary_slots, 1);
+  assert.ok(!hist().some(e => e.renter_id === 602 && e.kind === 'in'));
+
+  r = await admin('/admin/orders/PH-3212/reopen', {});
+  assert.ok(/msg=order_reopened(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3212').state, 'active');
+  assert.strictEqual(cust(603).status, 'renting');
+  assert.strictEqual(payOf(603), pay603);
+  assert.strictEqual(slotOf(81, 'non_trophy').renter_id, 603);
+  assert.strictEqual(gameRow(48).available_slots, 3);
+  assert.strictEqual(gameRow(48).trophy_slots, 2);
+  assert.strictEqual(gameRow(48).non_trophy_slots, 2);
+
+  r = await admin('/admin/orders/PH-3234/reopen', {});
+  assert.ok(/msg=order_reopened(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(614).status, 'renting');
+  assert.strictEqual(payOf(614), pay614);
+  assert.strictEqual(slotOf(88, 'non_trophy').status, 'rented');
+  assert.strictEqual(slotOf(88, 'non_trophy').renter_id, 614);
+  assert.strictEqual(gameRow(75).available_slots, 5);
+  assert.strictEqual(gameRow(75).non_trophy_slots, 4);
+
+  r = await admin('/admin/orders/PH-3216/reopen', {});
+  assert.ok(/msg=order_reopened_need_slot/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/need_slot=1/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(606).status, 'renting');
+  assert.strictEqual(payOf(606), pay606);
+  assert.strictEqual(byRef('PH-3216').deposit_due, 50);
+  assert.strictEqual(byRef('PH-3216').deposit_refunded, false);
+  assert.strictEqual(gameRow(48).available_slots, 2);
+  assert.strictEqual(gameRow(48).ps4_primary_slots, 0);
+  assert.strictEqual(gameRow(48).trophy_slots, 2);
+  assert.ok(!hist().some(e => e.renter_id === 606 && e.kind === 'in'));
+
+  r = await admin('/admin/orders/PH-3217/reopen', {});
+  assert.ok(/msg=order_reopened_need_slot/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(608).status, 'renting');
+  assert.strictEqual(payOf(608), pay608);
+  assert.strictEqual(gameRow(49).available_slots, 0);
+  assert.strictEqual(gameRow(49).trophy_slots, 0);
+
+  r = await admin('/admin/orders/PH-3237/reopen', {});
+  assert.ok(/msg=order_reopened_need_slot/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(cust(618).status, 'renting');
+  assert.strictEqual(payOf(618), pay618);
+  assert.strictEqual(gameRow(42).trophy_slots, 2);
+  assert.strictEqual(gameRow(42).available_slots, 5);
+  assert.deepStrictEqual(shop().psplus_slots, { nt_slots: 9, tr_slots: 8, ps4_slots: 7 });
+
+  for (const ref of ['PH-3222', 'PH-3223', 'PH-3224', 'PH-3225', 'PH-3226', 'PH-3227', 'PH-3228', 'PH-3229', 'PH-3230', 'PH-3231']) {
+    const before = byRef(ref).state;
+    r = await admin('/admin/orders/' + ref + '/reopen', {});
+    assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), ref + ' ' + r.headers.location);
+    assert.strictEqual(byRef(ref).state, before, ref);
+  }
+  r = await admin('/admin/orders/PH-9997/reopen', {});
+  assert.strictEqual((r.headers.location || '').includes('msg='), false);
+
+  r = await call('POST', '/admin/orders/bulk-reopen', {
+    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: ['PH-3232', 'PH-3233', 'PH-3235', 'PH-3222', 'PH-3224', 'PH-3225', 'PH-3226', 'PH-3228', 'PH-9999'].map(ref => 'refs=' + ref).join('&')
+  });
+  assert.ok(/msg=orders_bulk_reopened/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]n=3(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]skipped=6(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]need_slot=1(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.strictEqual(byRef('PH-3232').state, 'active');
+  assert.strictEqual(byRef('PH-3232').deposit_due, 100);
+  assert.strictEqual(byRef('PH-3232').deposit_refunded, false);
+  assert.strictEqual(byRef('PH-3232').amount_due, 399);
+  assert.strictEqual(cust(612).status, 'renting');
+  assert.strictEqual(payOf(612), pay612);
+  assert.strictEqual(slotOf(86, 'trophy').status, 'rented');
+  assert.strictEqual(slotOf(86, 'trophy').renter_id, 612);
+  assert.strictEqual(gameRow(73).available_slots, 2);
+  assert.strictEqual(gameRow(73).trophy_slots, 1);
+  assert.strictEqual(byRef('PH-3233').state, 'active');
+  assert.strictEqual(byRef('PH-3233').is_buy, true);
+  assert.strictEqual(byRef('PH-3233').amount_due, 1800);
+  assert.strictEqual(cust(613).status, 'bought');
+  assert.strictEqual(cust(613).price, 1800);
+  assert.strictEqual(payOf(613), pay613);
+  assert.strictEqual(slotOf(87, 'trophy').status, 'buyed');
+  assert.strictEqual(slotOf(87, 'trophy').renter_id, 613);
+  assert.strictEqual(gameRow(74).available_slots, 4);
+  assert.strictEqual(gameRow(74).trophy_slots, 2);
+  assert.strictEqual(byRef('PH-3235').state, 'active');
+  assert.strictEqual(cust(615).status, 'renting');
+  assert.strictEqual(payOf(615), pay615);
+  assert.strictEqual(slotOf(89, 'trophy').renter_id, 616);
+  assert.strictEqual(slotOf(89, 'trophy').renter_name, 'TEST DATA Reopen Holder');
+  assert.strictEqual(gameRow(76).available_slots, 1);
+  assert.strictEqual(gameRow(76).trophy_slots, 1);
+  assert.strictEqual(byRef('PH-3222').state, 'cancelled');
+  assert.strictEqual(byRef('PH-3224').state, 'active');
+  assert.strictEqual(byRef('PH-3225').state, 'verifying_payment');
+  assert.strictEqual(byRef('PH-3226').state, 'waitlisted');
+  assert.strictEqual(byRef('PH-3228').state, 'awaiting_qr');
+  assert.strictEqual(gameRow(42).trophy_slots, 2);
+  assert.strictEqual(gameRow(42).available_slots, 5);
+
+  r = await call('POST', '/admin/orders/bulk-reopen', {
+    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: ''
+  });
+  assert.ok(/msg=orders_bulk_none/.test(r.headers.location || ''), r.headers.location);
 
   function manilaToday() {
     return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);

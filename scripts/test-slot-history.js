@@ -69,6 +69,16 @@ ok('a refund undone brings the renter back as how restored', () => {
   assert.strictEqual(sh.diff(slot('open'), juan, { how: 'restored' }, gameOf)[0].how, 'restored');
 });
 
+ok('Move back to Active puts the renter on the slot as how reopened', () => {
+  const line = sh.diff(slot('open'), juan, { how: 'reopened' }, gameOf)[0];
+  assert.strictEqual(line.kind, 'in');
+  assert.strictEqual(line.how, 'reopened');
+  assert.strictEqual(line.renter_id, 7);
+  const shown = sh.describe(at(line));
+  assert.strictEqual(shown.title, 'Juan Cruz came back');
+  assert.ok(shown.detail.includes('order reopened'));
+});
+
 ok('same renter, game changed: one swap line', () => {
   assert.deepStrictEqual(sh.diff(juan, juan, { swap: { from: 'Elden Ring', to: 'GTA V' } }, gameOf), [
     { kind: 'swap', renter_id: 7, renter_name: 'Juan Cruz', from_game: 'Elden Ring', to_game: 'GTA V' }

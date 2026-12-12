@@ -174,6 +174,38 @@ ok('admin.ejs loads admin-orders.js with a cache-busting ?v=', () => {
 ok('the file still loads cleanly with no DOM (wiring skipped, rules still exposed)', () => {
   const again = load();
   assert.strictEqual(typeof again.rowMatches, 'function');
+  assert.strictEqual(typeof again.reopenPlan, 'function');
+  assert.strictEqual(typeof again.reopenCanSubmit, 'function');
+});
+
+console.log('\nMove back to Active');
+
+ok('the confirmation lists rentals and permanent orders, and skips the rest', () => {
+  const plan = plain(F.reopenPlan([
+    { ref: 'PH-1', name: 'TEST DATA Rental', kind: 'reopen', why: '', stay: '' },
+    { ref: 'PH-2', name: 'TEST DATA Owned', kind: 'reopen', why: '', stay: 'stays Bought' },
+    { ref: 'PH-3', name: 'TEST DATA Cancel', kind: 'skip', why: 'Cancelled order', chip: 'Cancelled', plan: '' },
+    { ref: 'PH-4', name: 'TEST DATA Check', kind: 'skip', why: 'Not a completed order', chip: 'Check payment', plan: 'Weekly' }
+  ]));
+  assert.strictEqual(plan.go.length, 2);
+  assert.strictEqual(plan.skip.length, 2);
+  assert.strictEqual(plan.go[0].detail, 'rental · restores Renting');
+  assert.strictEqual(plan.go[1].detail, 'Permanent · stays Bought');
+  assert.strictEqual(plan.skip[0].why, 'Cancelled order');
+  assert.strictEqual(plan.skip[1].detail, 'Check payment · Weekly');
+});
+
+ok('the submit stays disabled until the owner checks the box', () => {
+  assert.strictEqual(F.reopenConfirmLabel(2), 'I confirm: move 2 orders back to Active');
+  assert.strictEqual(F.reopenConfirmLabel(1), 'I confirm: move 1 order back to Active');
+  assert.strictEqual(F.reopenConfirmLabel(0), '');
+  assert.strictEqual(F.reopenButtonLabel(2), 'Move 2 back to Active');
+  assert.strictEqual(F.reopenCanSubmit({ count: 2, confirmed: false }), false);
+  assert.strictEqual(F.reopenCanSubmit({ count: 2, confirmed: true }), true);
+  assert.strictEqual(F.reopenCanSubmit({ count: 0, confirmed: true }), false);
+  assert.strictEqual(F.reopenBarVisible('done', [{ kind: 'skip' }]), true);
+  assert.strictEqual(F.reopenBarVisible('active', [{ kind: 'reopen' }]), true);
+  assert.strictEqual(F.reopenBarVisible('active', [{ kind: 'skip' }]), false);
 });
 
 ok('paginate windows 50 rows and clamps the page', () => {
