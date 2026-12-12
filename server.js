@@ -6537,6 +6537,109 @@ app.post('/admin/orders/bulk-delete', requireAuth, asyncRoute(async (req, res) =
   res.redirect('/admin?tab=orders&msg=orders_bulk_deleted&n=' + erased + '&removed=' + removed + '&skipped=' + skipped);
 }));
 
+// Customers tied to an order: the primary id, any basket ids, and rows that
+// already name this ref but were never linked on the order itself.
+function customersLinkedToOrder(order) {
+  if (!order) return [];
+  const ids = new Set();
+  if (order.customer_id != null && order.customer_id !== '') ids.add(String(order.customer_id));
+  if (Array.isArray(order.customer_ids)) {
+    order.customer_ids.forEach(id => {
+      if (id != null && id !== '') ids.add(String(id));
+    });
+  }
+  const seen = new Set();
+  const out = [];
+  (getCustomers() || []).forEach(c => {
+    if (!c || c.id == null) return;
+    const linked = ids.has(String(c.id)) || (order.ref && c.order_ref === order.ref);
+    if (!linked || seen.has(String(c.id))) return;
+    seen.add(String(c.id));
+    out.push(c);
+  });
+  return out;
+}
+
+function psplusGameRow() {
+  return (getGames() || []).find(g => {
+    const title = String(g && g.title || '').toLowerCase();
+    return title.includes('ps plus') || title.includes('playstation plus');
+  }) || null;
+}
+
+// The inverse of signing a rental in. A real game follows customer-done
+// (available count and the Trophy / PS4 / Non-Trophy counter). A PS Plus
+// rental follows the same source that was decremented: the PlayStation Plus
+// game row when one exists, otherwise the psplus_slots singleton. Already-done
+// customers never reach this, so a second Mark returned cannot add a slot twice.
+function restoreRentalSlots(customer) {
+  if (!customer || String(customer.game_id).startsWith('upcoming_')) return;
+  const game = getGame(customer.game_id);
+  if (game) {
+    db.get('games').find({ id: game.id }).assign({
+      available_slots: (game.available_slots || 0) + 1
+    }).write();
+    if (customer.account_type === 'tr') adjustTrophySlots(game.id, 1);
+    else if (customer.account_type === 'ps4') adjustPs4Slots(game.id, 1);
+    else adjustNtSlots(game.id, 1);
+    return;
+  }
+  if (String(customer.game_id) !== 'psplus') return;
+  const psplusGame = psplusGameRow();
+  if (psplusGame) {
+    if (customer.account_type === 'tr') adjustTrophySlots(psplusGame.id, 1);
+    else if (customer.account_type === 'ps4') adjustPs4Slots(psplusGame.id, 1);
+    else adjustNtSlots(psplusGame.id, 1);
+    return;
+  }
+  const slots = getPsplusSlots();
+  const key = customer.account_type === 'tr' ? 'tr_slots' : customer.account_type === 'ps4' ? 'ps4_slots' : 'nt_slots';
+  db.set('psplus_slots.' + key, (Number(slots[key]) || 0) + 1).write();
+}
+
+function finishRentingCustomer(customer) {
+  const fresh = customer && getCustomer(customer.id);
+  if (!fresh || fresh.status !== 'renting') return;
+  restoreRentalSlots(fresh);
+  freeAccountSlotsForCustomer(fresh.id, { how: 'returned' });
+  db.get('customers').find({ id: fresh.id }).assign({ status: 'done' }).write();
+}
+
+// Move an active or overdue rental to Done. Idempotent: a purchase, a
+// different state, or an order that is already Done is skipped and does not
+// touch slots, payments, or the deposit. A customer who is already done or
+// bought is left as they are, so slot counts are not incremented twice.
+async function markOrderReturned(order) {
+  const reason = orderBoard.bulkReturnReason(order);
+  if (reason) return { ok: false, moved: false, reason };
+  const closed = await orders.transition(order.ref, 'closed', {}, { from: ['active', 'awaiting_return'] });
+  if (!closed) return { ok: false, moved: false, reason: 'Not an active rental' };
+  customersLinkedToOrder(order).forEach(finishRentingCustomer);
+  return { ok: true, moved: true, reason: '', order: closed };
+}
+
+app.post('/admin/orders/:ref/mark-returned', requireAuth, asyncRoute(async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (!order) return res.redirect('/admin?tab=orders');
+  const result = await markOrderReturned(order);
+  if (!result.moved) return res.redirect('/admin?tab=orders&msg=order_bad_state');
+  res.redirect('/admin?tab=orders&msg=order_marked_returned');
+}));
+
+app.post('/admin/orders/bulk-return', requireAuth, asyncRoute(async (req, res) => {
+  const refs = orderCleanup.parseRefs(req.body && req.body.refs);
+  if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');
+  let moved = 0;
+  let skipped = 0;
+  for (const ref of refs) {
+    const order = await orders.getByRef(ref);
+    const result = await markOrderReturned(order);
+    if (result.moved) moved++;
+    else skipped++;
+  }
+  res.redirect('/admin?tab=orders&msg=orders_bulk_returned&n=' + moved + '&skipped=' + skipped);
+}));
+
 // Lightweight public index for the nav search box — small enough (~50 games) to ship
 // whole and filter client-side, so results appear with no per-keystroke round-trip.
 // ── Tracking beacons ─────────────────────────────────────────────────────────

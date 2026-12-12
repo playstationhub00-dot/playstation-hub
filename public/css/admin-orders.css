@@ -95,8 +95,10 @@
 #tab-orders .oc-mhead h3 { margin: 0; font-size: 18px; }
 #tab-orders .oc-mhead p { margin: 4px 0 0; color: #aaa; font-size: 13.5px; }
 #tab-orders .oc-mbody { padding: 8px 18px 4px; overflow: auto; min-height: 0; flex: 1 1 auto; }
-#tab-orders .oc-mbody:has(.oc-del-lists) { display: flex; flex-direction: column; overflow: hidden; }
-#tab-orders .oc-del-lists { overflow: auto; min-height: 0; flex: 1 1 auto; }
+#tab-orders .oc-mbody:has(.oc-del-lists),
+#tab-orders .oc-mbody:has(.oc-return-lists) { display: flex; flex-direction: column; overflow: hidden; }
+#tab-orders .oc-del-lists,
+#tab-orders .oc-return-lists { overflow: auto; min-height: 0; flex: 1 1 auto; }
 #tab-orders .oc-confirm { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0 2px; padding: 12px; border: 2px solid #a12a2a; border-radius: 12px; background: #2a1212; color: #fff; font-weight: 800; font-size: 14.5px; line-height: 1.35; cursor: pointer; flex: none; }
 #tab-orders .oc-confirm input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: #ef4444; cursor: pointer; }
 #tab-orders .oc-mfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 18px 18px; flex-wrap: wrap; flex: none; background: #141414; }
