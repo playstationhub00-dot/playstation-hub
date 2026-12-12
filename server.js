@@ -6799,6 +6799,34 @@ function restoreRentalSlots(customer) {
   db.set('psplus_slots.' + key, (Number(slots[key]) || 0) + 1).write();
 }
 
+// The inverse of restoreRentalSlots. A Done rental coming back to Active
+// takes one slot again, floored at 0 so a counter already at zero stays there.
+// A PS Plus rental follows the same row restoreRentalSlots incremented.
+function consumeRentalSlots(customer) {
+  if (!customer || String(customer.game_id).startsWith('upcoming_')) return;
+  const game = getGame(customer.game_id);
+  if (game) {
+    db.get('games').find({ id: game.id }).assign({
+      available_slots: Math.max(0, (game.available_slots || 0) - 1)
+    }).write();
+    if (customer.account_type === 'tr') adjustTrophySlots(game.id, -1);
+    else if (customer.account_type === 'ps4') adjustPs4Slots(game.id, -1);
+    else adjustNtSlots(game.id, -1);
+    return;
+  }
+  if (String(customer.game_id) !== 'psplus') return;
+  const psplusGame = psplusGameRow();
+  if (psplusGame) {
+    if (customer.account_type === 'tr') adjustTrophySlots(psplusGame.id, -1);
+    else if (customer.account_type === 'ps4') adjustPs4Slots(psplusGame.id, -1);
+    else adjustNtSlots(psplusGame.id, -1);
+    return;
+  }
+  const slots = getPsplusSlots();
+  const key = customer.account_type === 'tr' ? 'tr_slots' : customer.account_type === 'ps4' ? 'ps4_slots' : 'nt_slots';
+  db.set('psplus_slots.' + key, Math.max(0, (Number(slots[key]) || 0) - 1)).write();
+}
+
 function finishRentingCustomer(customer) {
   const fresh = customer && getCustomer(customer.id);
   if (!fresh || fresh.status !== 'renting') return;
@@ -6823,6 +6851,77 @@ async function markOrderReturned(order) {
   return { ok: true, moved: true, reason: '', order: closed };
 }
 
+// The accId:type freed when this customer was marked returned, newest first.
+// Only a how:'returned' line is reliable — a hand-clear or a move is a
+// different slot story and must not be put back automatically.
+function lastReturnedSlot(customerId) {
+  const want = String(customerId);
+  const rows = (db.get('slot_history').value() || []).filter(e => {
+    return e && e.kind === 'out' && e.how === 'returned' && e.account_id && e.slot && String(e.renter_id) === want;
+  });
+  if (!rows.length) return '';
+  rows.sort((a, b) => {
+    const at = String(b.at || '').localeCompare(String(a.at || ''));
+    if (at) return at;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+  return rows[0].account_id + ':' + rows[0].slot;
+}
+
+// Open, enabled, and blank: nobody's name and nobody's id. A taken slot, a
+// disabled slot, or a free-text name is left exactly as it is.
+function slotCanReopen(assignStr) {
+  if (!slotIsOpen(assignStr)) return false;
+  const [idPart, type] = String(assignStr).split(':');
+  const account = getAccount(idPart);
+  const slot = account && account.slots && account.slots[type];
+  return !String(slot && slot.renter_name || '').trim();
+}
+
+// Put one rental customer back. Done → Renting decrements the game counters
+// once. Already Renting or Bought is not decremented again. The previous PSN
+// slot is restored only when that exact slot is still blank. Returns 1 when
+// this customer still needs a slot assigned by hand in Accounts & slots.
+function resumeRentingCustomer(customer) {
+  const fresh = customer && getCustomer(customer.id);
+  if (!fresh) return 0;
+  if (fresh.status === 'done') {
+    db.get('customers').find({ id: fresh.id }).assign({ status: 'renting' }).write();
+    consumeRentalSlots(fresh);
+  } else if (fresh.status !== 'renting') {
+    return 0;
+  }
+  if (findAccountAssignmentForCustomer(fresh.id)) return 0;
+  const prior = lastReturnedSlot(fresh.id);
+  if (prior && slotCanReopen(prior)) {
+    const assigned = applyAccountAssignment(prior, {
+      customerId: fresh.id,
+      customerName: fresh.customer_name || '',
+      status: 'renting',
+      endDate: fresh.end_date || '',
+      history: { how: 'reopened' }
+    });
+    if (assigned) return 0;
+  }
+  return 1;
+}
+
+// Undo Move to Done. A permanent purchase only returns the order to active:
+// the bought customer, the bought slot, and the game counters stay. A rental
+// puts Done customers back to Renting and restores a still-open PSN slot.
+// Payments and unrefunded deposits are never rewritten.
+async function reopenOrder(order) {
+  const reason = orderBoard.bulkReopenReason(order);
+  if (reason) return { ok: false, moved: false, reason, needSlot: 0 };
+  const opened = await orders.transition(order.ref, 'active', {}, { from: ['closed'] });
+  if (!opened) return { ok: false, moved: false, reason: 'Not a completed order', needSlot: 0 };
+  let needSlot = 0;
+  if (!orderBoard.isPermanentPurchase(order)) {
+    customersLinkedToOrder(order).forEach(c => { needSlot += resumeRentingCustomer(c); });
+  }
+  return { ok: true, moved: true, reason: '', needSlot, order: opened };
+}
+
 app.post('/admin/orders/:ref/mark-returned', requireAuth, asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order) return res.redirect('/admin?tab=orders');
@@ -6843,6 +6942,34 @@ app.post('/admin/orders/bulk-return', requireAuth, asyncRoute(async (req, res) =
     else skipped++;
   }
   res.redirect('/admin?tab=orders&msg=orders_bulk_returned&n=' + moved + '&skipped=' + skipped);
+}));
+
+app.post('/admin/orders/:ref/reopen', requireAuth, asyncRoute(async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (!order) return res.redirect('/admin?tab=orders');
+  const result = await reopenOrder(order);
+  if (!result.moved) return res.redirect('/admin?tab=orders&msg=order_bad_state');
+  if (result.needSlot > 0) {
+    return res.redirect('/admin?tab=orders&msg=order_reopened_need_slot&need_slot=' + result.needSlot);
+  }
+  res.redirect('/admin?tab=orders&msg=order_reopened');
+}));
+
+app.post('/admin/orders/bulk-reopen', requireAuth, asyncRoute(async (req, res) => {
+  const refs = orderCleanup.parseRefs(req.body && req.body.refs);
+  if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');
+  let moved = 0;
+  let skipped = 0;
+  let needSlot = 0;
+  for (const ref of refs) {
+    const order = await orders.getByRef(ref);
+    const result = await reopenOrder(order);
+    if (result.moved) {
+      moved++;
+      needSlot += result.needSlot || 0;
+    } else skipped++;
+  }
+  res.redirect('/admin?tab=orders&msg=orders_bulk_reopened&n=' + moved + '&skipped=' + skipped + '&need_slot=' + needSlot);
 }));
 
 // Lightweight public index for the nav search box — small enough (~50 games) to ship

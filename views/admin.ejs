@@ -611,6 +611,10 @@ function switchTab(name, nav) {
     messages.orders_bulk_deleted = 'Deleted ' + (parseInt(params.get('n'), 10) || 0) + ', removed ' + (parseInt(params.get('removed'), 10) || 0) + ' priority ' + ((parseInt(params.get('removed'), 10) || 0) === 1 ? 'entry' : 'entries') + (parseInt(params.get('skipped'), 10) ? '. ' + params.get('skipped') + ' skipped.' : '.');
     messages.order_marked_returned = '✅ Moved to Done. The payment and any deposit stay as they were.';
     messages.orders_bulk_returned = '✅ Moved ' + psnPlural(bulkN, 'order') + ' to Done.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped.' : '');
+    const needSlotN = psnCount('need_slot');
+    messages.order_reopened = '✅ Moved back to Active. Rental customers who were Done are Renting again. Permanent access stays Bought. Payments and deposits were not changed.';
+    messages.order_reopened_need_slot = '✅ Moved back to Active. ' + psnPlural(needSlotN, 'customer') + ' still need a PSN slot assigned in Accounts & slots — the previous slot is taken or was not found. Payments and deposits were not changed.';
+    messages.orders_bulk_reopened = '✅ Moved ' + psnPlural(bulkN, 'order') + ' back to Active.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped.' : '') + (needSlotN ? ' ' + psnPlural(needSlotN, 'customer') + ' still need a slot assigned in Accounts & slots.' : '');
     const text = (messages[msg] || '').replace('{summary}', psnSummary.charAt(0).toUpperCase() + psnSummary.slice(1));
     if (text) {
       const toast = document.createElement('div');

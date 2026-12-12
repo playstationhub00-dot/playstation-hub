@@ -221,6 +221,51 @@
     return !!opts.confirmed;
   }
 
+  function reopenPlan(cards) {
+    var go = [];
+    var skip = [];
+    (cards || []).forEach(function (card) {
+      var permanent = card.stay === 'stays Bought';
+      var detail = card.kind === 'reopen'
+        ? (permanent ? 'Permanent · stays Bought' : 'rental · restores Renting')
+        : [card.chip, card.plan].filter(Boolean).join(' · ');
+      var row = { ref: card.ref, name: card.name, why: '', detail: detail };
+      if (card.kind === 'reopen') go.push(row);
+      else {
+        row.why = card.why || '';
+        skip.push(row);
+      }
+    });
+    return { go: go, skip: skip };
+  }
+
+  function reopenConfirmLabel(count) {
+    var n = Math.max(0, Math.floor(Number(count) || 0));
+    if (!n) return '';
+    return 'I confirm: move ' + n + ' ' + plural(n, 'order', 'orders') + ' back to Active';
+  }
+
+  function reopenButtonLabel(count) {
+    var n = Math.max(0, Math.floor(Number(count) || 0));
+    return n ? ('Move ' + n + ' back to Active') : 'Move back to Active';
+  }
+
+  function reopenCanSubmit(opts) {
+    opts = opts || {};
+    var n = Math.max(0, Math.floor(Number(opts.count) || 0));
+    if (!n) return false;
+    return !!opts.confirmed;
+  }
+
+  // The Done tab always offers the undo. Anywhere else, only when a completed
+  // order is actually in the selection — cancelled rows on another tab do not.
+  function reopenBarVisible(tab, rows) {
+    var list = rows || [];
+    if (!list.length) return false;
+    if (tab === 'done') return true;
+    return list.some(function (row) { return row && row.kind === 'reopen'; });
+  }
+
   // Desktop only. Flip when the menu does not fit below the button and there
   // is more room above it. Mobile keeps the bottom sheet.
   function menuDropsUp(spaceBelow, spaceAbove, need, mobile) {
@@ -252,6 +297,11 @@
     returnConfirmLabel: returnConfirmLabel,
     returnButtonLabel: returnButtonLabel,
     returnCanSubmit: returnCanSubmit,
+    reopenPlan: reopenPlan,
+    reopenConfirmLabel: reopenConfirmLabel,
+    reopenButtonLabel: reopenButtonLabel,
+    reopenCanSubmit: reopenCanSubmit,
+    reopenBarVisible: reopenBarVisible,
     menuDropsUp: menuDropsUp
   };
 
@@ -420,6 +470,13 @@
     var num = $('ocBulkN');
     if (num) num.textContent = String(n);
     if (bar) bar.classList.toggle('show', n > 0);
+    var reopenBtn = $('ocBulkReopen');
+    if (reopenBtn) {
+      var rows = selectedCards().map(function (card) {
+        return { kind: card.getAttribute('data-bulk-reopen') || '' };
+      });
+      reopenBtn.hidden = !window.__oqFilter.reopenBarVisible(currentTab(), rows);
+    }
   }
 
   function selectedCards() {
@@ -684,6 +741,66 @@
         var form = $('ocBulkReturnForm');
         var modal = $('ocModal');
         if (!form || !modal || (modal._canReturn && !modal._canReturn()) || !go.length) return;
+        form.innerHTML = '';
+        go.forEach(function (row) {
+          var input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'refs';
+          input.value = row.ref;
+          form.appendChild(input);
+        });
+        form.submit();
+      }
+    });
+  }
+
+  function reopenInput(card) {
+    return {
+      ref: card.getAttribute('data-ref'),
+      name: card.getAttribute('data-name'),
+      kind: card.getAttribute('data-bulk-reopen'),
+      why: card.getAttribute('data-bulk-reopen-why') || '',
+      chip: card.getAttribute('data-chip') || '',
+      plan: card.getAttribute('data-plan') || '',
+      stay: card.getAttribute('data-stay') || ''
+    };
+  }
+
+  function openReopen() {
+    var chosen = selectedCards();
+    var plan = window.__oqFilter.reopenPlan(chosen.map(reopenInput));
+    var go = plan.go;
+    var skip = plan.skip;
+    var label = window.__oqFilter.reopenConfirmLabel(go.length);
+    var confirm = label
+      ? '<label class="oc-confirm" data-no-dirty><input type="checkbox" id="ocReopenConfirm" data-no-dirty> <span>' + escapeHtml(label) + '</span></label>'
+      : '';
+    openModal({
+      title: 'Move selected back to Active?',
+      sub: 'Rental customers set to Done switch back to Renting. Their previous PSN slot is linked again when it is still open. If that slot was taken, or none was found, assign it by hand in Accounts & slots. Permanent access orders stay Bought. Payments and deposits stay untouched.',
+      ok: window.__oqFilter.reopenButtonLabel(go.length),
+      okDisabled: true,
+      danger: false,
+      body: '<div class="oc-reopen-lists">' + listHtml('Will move back to Active', go, 'go') + listHtml('Skipped, not changed', skip, 'skip') + '</div>' + confirm,
+      bind: function (modal) {
+        function gate() {
+          var box = modal.querySelector('#ocReopenConfirm');
+          return window.__oqFilter.reopenCanSubmit({
+            count: go.length,
+            confirmed: !!(box && box.checked)
+          });
+        }
+        function sync() {
+          $('ocModalOk').disabled = !gate();
+        }
+        modal.addEventListener('change', sync);
+        sync();
+        modal._canReopen = gate;
+      },
+      run: function () {
+        var form = $('ocBulkReopenForm');
+        var modal = $('ocModal');
+        if (!form || !modal || (modal._canReopen && !modal._canReopen()) || !go.length) return;
         form.innerHTML = '';
         go.forEach(function (row) {
           var input = document.createElement('input');
@@ -976,10 +1093,12 @@
     });
     var bulkCancel = $('ocBulkCancel');
     var bulkReturn = $('ocBulkReturn');
+    var bulkReopen = $('ocBulkReopen');
     var bulkDelete = $('ocBulkDelete');
     var bulkClear = $('ocBulkClear');
     if (bulkCancel) bulkCancel.addEventListener('click', openCancel);
     if (bulkReturn) bulkReturn.addEventListener('click', openReturn);
+    if (bulkReopen) bulkReopen.addEventListener('click', openReopen);
     if (bulkDelete) bulkDelete.addEventListener('click', openDelete);
     if (bulkClear) bulkClear.addEventListener('click', function () { selected = {}; applyFilters(); });
     root.addEventListener('toggle', function (e) {
