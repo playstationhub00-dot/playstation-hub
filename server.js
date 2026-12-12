@@ -6454,12 +6454,22 @@ app.post('/admin/orders/:ref/fix-purchase', requireAuth, async (req, res) => {
 // only one leaves its money counted on the other tab.
 // Hard delete. Paid priority entries are not erasable: the record has to stay
 // so a kept ₱100 still counts, and a refunded one is still visible as Removed.
+function removeUploadedProof(filePath) {
+  if (!filePath || !String(filePath).startsWith('/uploads/')) return;
+  cleanupOrphanedUpload(filePath);
+}
+
 async function eraseOrder(ref) {
   const clean = orders.parseOrderRef(ref);
+  const order = clean ? await orders.getByRef(clean) : null;
   const linked = clean
     ? (getCustomers() || []).filter(c => c && c.order_ref === clean)
     : [];
   linked.forEach(c => removeCustomerRecord(c.id));
+  // The order row is the payment-proof record. Drop the file with it, same
+  // path for one order and for a bulk erase.
+  removeUploadedProof(order && order.payment_proof);
+  removeUploadedProof(order && order.return_proof);
   await orders.deleteOrder(ref);
 }
 
@@ -6494,8 +6504,11 @@ app.post('/admin/orders/:ref/remove-priority', requireAuth, asyncRoute(async (re
   res.redirect('/admin?tab=orders&msg=priority_removed');
 }));
 
-// Delete selected. Paid priority rows become Removed (fee required). Unpaid,
-// free-line and plain cancelled rows are erased. Everything else is skipped.
+// Delete selected. Eligibility is bulkEraseKind and nothing else: unpaid,
+// free-line, plain cancelled, and unconfirmed verifying_payment rows
+// (including a Permanent purchase whose payment is not confirmed) are erased
+// with their proof files. Paid priority becomes Removed. Confirmed work,
+// Coming Soon reservations, and pre-orders are skipped.
 app.post('/admin/orders/bulk-delete', requireAuth, asyncRoute(async (req, res) => {
   const refs = orderCleanup.parseRefs(req.body && req.body.refs);
   if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');

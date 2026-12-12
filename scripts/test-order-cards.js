@@ -9,6 +9,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
 const board = require('../lib/order-board');
 const income = require('../lib/order-income');
 const today = require('../lib/today');
@@ -30,6 +31,7 @@ const base = (ref, state, extra) => Object.assign({
 const ALL = [
   base('PH-1', 'verifying_payment'),
   base('PH-1b', 'verifying_payment', { is_reservation: true, upcoming_game_id: 9, game_title: 'Soon Game' }),
+  base('PH-1c', 'verifying_payment', { is_buy: true, days: null, amount_due: 1299, fb_name: 'ZZTester' }),
   base('PH-2', 'qr_pending'),
   base('PH-3', 'verifying_return', { deposit_due: 100 }),
   base('PH-4', 'closed', { deposit_due: 100, deposit_refunded: false }),
@@ -187,18 +189,82 @@ ok('search matches name, ref and game, and replies never mention card payment', 
   assert.ok(blob.includes('QR Ph'));
 });
 
-ok('bulk delete asks for the priority fee and skips paid, active, Coming Soon and removed', () => {
-  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-10')), 'priority');
-  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-5')), 'erase');
-  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-9')), 'erase');
-  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-19')), 'erase');
-  ['PH-11', 'PH-12', 'PH-15', 'PH-17', 'PH-21', 'PH-1'].forEach(ref => {
-    assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === ref)), 'skip', ref);
+ok('bulk delete erases unconfirmed check-payment orders, including permanent purchases', () => {
+  ['PH-1', 'PH-1b', 'PH-1c', 'PH-5', 'PH-9', 'PH-19'].forEach(ref => {
+    assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === ref)), 'erase', ref);
+    assert.strictEqual(board.skipReason(ALL.find(o => o.ref === ref)), '', ref);
   });
+  const permanent = ALL.find(o => o.ref === 'PH-1c');
+  assert.strictEqual(permanent.is_buy, true);
+  assert.strictEqual(permanent.state, 'verifying_payment');
+  assert.strictEqual(statusLabel(permanent), 'Check payment');
+  const held = base('PH-1d', 'verifying_payment', { is_buy: true, slot_given_at: '2026-11-02T00:00:00.000Z' });
+  assert.strictEqual(board.bulkEraseKind(held), 'skip');
+  assert.strictEqual(board.skipReason(held), 'Slot given — the record stays');
+  assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === 'PH-10')), 'priority');
+  ['PH-2', 'PH-3', 'PH-4', 'PH-11', 'PH-12', 'PH-13', 'PH-15', 'PH-16', 'PH-17', 'PH-18', 'PH-20', 'PH-21'].forEach(ref => {
+    assert.strictEqual(board.bulkEraseKind(ALL.find(o => o.ref === ref)), 'skip', ref);
+    assert.ok(board.skipReason(ALL.find(o => o.ref === ref)), ref);
+  });
+  assert.strictEqual(board.skipReason(ALL.find(o => o.ref === 'PH-11')), 'Coming Soon reservation — delete one by one so you see the money warning');
+  assert.strictEqual(board.skipReason(ALL.find(o => o.ref === 'PH-12')), 'Coming Soon reservation — delete one by one so you see the money warning');
+  assert.strictEqual(board.skipReason(base('PH-12b', 'reserved', { is_buy: true })), 'Pre-order — delete one by one so you see the money warning');
+  assert.strictEqual(board.skipReason(ALL.find(o => o.ref === 'PH-15')), 'Paid or in progress — delete one by one so you see the money warning');
+  assert.strictEqual(board.skipReason(ALL.find(o => o.ref === 'PH-16')), 'Paid or in progress — delete one by one so you see the money warning');
+  assert.strictEqual(board.skipReason(ALL.find(o => o.ref === 'PH-21')), 'Already removed');
   assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-10')), 'skip');
   assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-7')), 'skip');
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-1')), 'skip');
+  assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-1c')), 'skip');
   assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-5')), 'cancel');
   assert.strictEqual(board.bulkCancelKind(ALL.find(o => o.ref === 'PH-9')), 'cancel');
+});
+
+ok('Select all with a search selects only visible matching cards', () => {
+  const sandbox = { console };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8'), sandbox);
+  const F = sandbox.__oqFilter;
+  assert.strictEqual(typeof F.selectVisible, 'function');
+  assert.strictEqual(typeof F.visibleCount, 'function');
+  assert.strictEqual(typeof F.pickScope, 'function');
+  assert.strictEqual(typeof F.deletePlan, 'function');
+  assert.strictEqual(typeof F.pruneFiltered, 'function');
+  assert.strictEqual(typeof F.refsInSelection, 'function');
+  const cards = [
+    { ref: 'PH-0397', hidden: false, matches: true, name: 'Tester', kind: 'erase', chip: 'Check payment', plan: 'Monthly' },
+    { ref: 'PH-0400', hidden: false, matches: true, name: 'ZZTester', kind: 'erase', chip: 'Check payment', plan: 'Permanent' },
+    { ref: 'PH-0405', hidden: false, matches: true, name: 'XSSTester', kind: 'erase', chip: 'Check payment', plan: 'Permanent' },
+    { ref: 'PH-9', hidden: true, matches: false, name: 'Ana Cruz', kind: 'skip', why: 'Paid or in progress — delete one by one so you see the money warning', chip: 'Out on rent', plan: '' }
+  ];
+  const picked = F.selectVisible(cards, { 'PH-9': 1 }, true);
+  assert.deepStrictEqual(Object.keys(picked).sort(), ['PH-0397', 'PH-0400', 'PH-0405']);
+  assert.strictEqual(picked['PH-9'], undefined);
+  assert.strictEqual(F.visibleCount(cards), 3);
+  assert.strictEqual(F.pickScope(true), 'matching');
+  assert.strictEqual(F.pickScope(false), 'in this tab');
+  const pruned = F.pruneFiltered(cards, { 'PH-0397': 1, 'PH-9': 1, 'PH-0400': 1 }, true);
+  assert.deepStrictEqual(Object.keys(pruned).sort(), ['PH-0397', 'PH-0400']);
+  assert.deepStrictEqual(Object.keys(F.pruneFiltered(cards, { 'PH-0397': 1, 'PH-9': 1 }, false)).sort(), ['PH-0397', 'PH-9']);
+  assert.deepStrictEqual(F.refsInSelection(cards, { 'PH-0397': 1, 'PH-9': 1 }, true), ['PH-0397']);
+  assert.deepStrictEqual(F.refsInSelection(cards, { 'PH-0397': 1, 'PH-9': 1 }, false), ['PH-0397', 'PH-9']);
+  const unchecked = F.selectVisible(cards, { 'PH-0397': 1, 'PH-0400': 1, 'PH-9': 1 }, false);
+  assert.strictEqual(unchecked['PH-0397'], undefined);
+  assert.strictEqual(unchecked['PH-0400'], undefined);
+  assert.strictEqual(unchecked['PH-9'], 1);
+  const plan = F.deletePlan(cards.filter(card => picked[card.ref]).concat([cards[3]]));
+  assert.strictEqual(plan.erase.length, 3);
+  assert.strictEqual(plan.skip.length, 1);
+  assert.strictEqual(plan.erase.find(row => row.ref === 'PH-0400').detail, 'Check payment · Permanent');
+  assert.strictEqual(plan.erase.find(row => row.ref === 'PH-0397').detail, 'Check payment · Monthly');
+  assert.strictEqual(plan.skip[0].ref, 'PH-9');
+  assert.strictEqual(plan.skip[0].why, 'Paid or in progress — delete one by one so you see the money warning');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8');
+  assert.ok(js.includes("listHtml('Deleted for good', erase, 'go')"));
+  assert.ok(js.includes('selectVisible('));
+  assert.ok(js.includes('oc-pick-scope'));
+  assert.ok(!/credit card|debit card|card payment/i.test(js));
 });
 
 console.log('\n' + passed + ' unit checks passed\n');
@@ -280,7 +346,14 @@ docs.push(
   entry('PH-2003', 'reserved', { upcoming_game_id: 7, game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, amount_due: 899 }),
   entry('PH-2004', 'reserved', { is_buy: true, upcoming_game_id: 7, game_id: 'upcoming_7', game_title: 'Zzyzx Soon', is_reservation: true, amount_due: 1999 }),
   entry('PH-2005', 'active', { amount_due: 799 }),
-  entry('PH-2006', 'reserved', { upgraded_from_waitlist: true, fb_name: 'Second Priority', created_at: '2026-11-22T00:00:00.000Z' })
+  entry('PH-2006', 'reserved', { upgraded_from_waitlist: true, fb_name: 'Second Priority', created_at: '2026-11-22T00:00:00.000Z' }),
+  entry('PH-2010', 'verifying_payment', { fb_name: 'Tester', payment_proof: '/uploads/tester-proof.webp', amount_due: 349 }),
+  entry('PH-2011', 'verifying_payment', { fb_name: 'ZZTester', is_buy: true, days: null, payment_proof: '/uploads/zz-proof.webp', amount_due: 1299 }),
+  entry('PH-2012', 'closed', { fb_name: 'Real Customer', amount_due: 799, payment_proof: '/uploads/keep-proof.webp' }),
+  entry('PH-2013', 'awaiting_qr', { fb_name: 'Real Customer' }),
+  entry('PH-2014', 'qr_pending', { fb_name: 'Real Customer' }),
+  entry('PH-2015', 'awaiting_return', { fb_name: 'Real Customer', end_date: '2026-12-01' }),
+  entry('PH-2016', 'verifying_return', { fb_name: 'Real Customer', return_proof: '/uploads/keep-return.webp' })
 );
 const byRef = ref => docs.find(d => d.ref === ref);
 
@@ -359,6 +432,53 @@ async function main() {
   assert.ok(byRef('PH-2005'), 'active order skipped');
   assert.strictEqual(byRef('PH-2005').state, 'active');
   assert.ok(!byRef('PH-2002'), 'free line entry erased');
+
+  const proofDir = path.join(DATA_DIR, 'uploads');
+  fs.mkdirSync(proofDir, { recursive: true });
+  fs.writeFileSync(path.join(proofDir, 'tester-proof.webp'), 'tester-proof');
+  fs.writeFileSync(path.join(proofDir, 'zz-proof.webp'), 'zz-proof');
+  fs.writeFileSync(path.join(proofDir, 'keep-proof.webp'), 'keep-proof');
+  fs.writeFileSync(path.join(proofDir, 'keep-return.webp'), 'keep-return');
+  const beforeDelete = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
+  function cardChunk(html, ref) {
+    const at = html.indexOf('data-ref="' + ref + '"');
+    assert.ok(at >= 0, ref + ' missing from the orders page');
+    const end = html.indexOf('</article>', at);
+    return html.slice(at, end === -1 ? at + 8000 : end);
+  }
+  const rentalCard = cardChunk(beforeDelete, 'PH-2010');
+  const buyCard = cardChunk(beforeDelete, 'PH-2011');
+  assert.ok(rentalCard.includes('data-bulk-delete="erase"'), rentalCard);
+  assert.ok(buyCard.includes('data-bulk-delete="erase"'), buyCard);
+  assert.ok(buyCard.includes('data-chip="Check payment"'), buyCard);
+  assert.ok(buyCard.includes('data-plan="Permanent"'), buyCard);
+  assert.ok(rentalCard.includes('Check payment'));
+  assert.ok(cardChunk(beforeDelete, 'PH-2012').includes('data-bulk-delete="skip"'));
+  assert.ok(cardChunk(beforeDelete, 'PH-2003').includes('data-bulk-delete="skip"'));
+  assert.ok(beforeDelete.includes('oc-pick-scope'));
+  assert.ok(!/credit card|debit card|card payment/i.test(beforeDelete));
+
+  r = await call('POST', '/admin/orders/bulk-delete', {
+    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: [
+      'PH-2010', 'PH-2011', 'PH-2012', 'PH-2003', 'PH-2005', 'PH-2013', 'PH-2014', 'PH-2015', 'PH-2016'
+    ].map(ref => 'refs=' + ref).join('&')
+  });
+  assert.ok(/orders_bulk_deleted/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]n=2(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(/[?&]skipped=7(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  assert.ok(!byRef('PH-2010'), 'verifying_payment rental erased');
+  assert.ok(!byRef('PH-2011'), 'verifying_payment permanent purchase erased');
+  ['PH-2012', 'PH-2003', 'PH-2005', 'PH-2013', 'PH-2014', 'PH-2015', 'PH-2016'].forEach(ref => {
+    assert.ok(byRef(ref), ref + ' stayed');
+  });
+  assert.strictEqual(byRef('PH-2012').state, 'closed');
+  assert.strictEqual(byRef('PH-2003').state, 'reserved');
+  assert.strictEqual(byRef('PH-2005').state, 'active');
+  assert.ok(!fs.existsSync(path.join(proofDir, 'tester-proof.webp')), 'rental payment proof file removed');
+  assert.ok(!fs.existsSync(path.join(proofDir, 'zz-proof.webp')), 'permanent payment proof file removed');
+  assert.ok(fs.existsSync(path.join(proofDir, 'keep-proof.webp')), 'a skipped order keeps its proof file');
+  assert.ok(fs.existsSync(path.join(proofDir, 'keep-return.webp')), 'a skipped return proof stays');
 
   const page = (await call('GET', '/order/PH-2001?k=' + byRef('PH-2001').url_key)).body;
   assert.ok(page.includes('Priority entry removed'));
