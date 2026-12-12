@@ -88,7 +88,8 @@
     data-code="<%= card.qr %>" data-release="<%= enc(card.releaseMsg || '') %>"
     data-bulk-cancel="<%= card.bulkCancel %>" data-bulk-cancel-why="<%= card.bulkCancelReason %>"
     data-bulk-delete="<%= card.bulkDelete %>" data-bulk-delete-why="<%= card.bulkDeleteReason %>"
-    data-chip="<%= card.chip %>" data-plan="<%= card.plan %>"
+    data-bulk-return="<%= card.bulkReturn %>" data-bulk-return-why="<%= card.bulkReturnReason %>"
+    data-chip="<%= card.chip %>" data-plan="<%= card.plan %>" data-deposit="<%= card.depositNote %>"
     data-name="<%= card.name %>" data-priority="<%= card.priority ? '1' : '0' %>"
     data-od-open="1" data-detail="<%= JSON.stringify(card.detail || {}) %>">
     <label class="oc-ck"><input type="checkbox" class="oc-pick" aria-label="Select <%= card.ref %>"></label>
@@ -201,11 +202,13 @@
   <div class="oc-bulk-in">
     <b><span id="ocBulkN">0</span> selected</b>
     <button type="button" class="oc-btn" id="ocBulkCancel">Cancel selected</button>
+    <button type="button" class="oc-btn" id="ocBulkReturn">Mark returned</button>
     <button type="button" class="oc-btn oc-btn-danger" id="ocBulkDelete">Delete selected</button>
     <button type="button" class="oc-btn" id="ocBulkClear">Clear</button>
   </div>
 </div>
 <form method="POST" action="/admin/orders/bulk-cancel" id="ocBulkCancelForm" hidden></form>
+<form method="POST" action="/admin/orders/bulk-return" id="ocBulkReturnForm" hidden></form>
 <form method="POST" action="/admin/orders/bulk-delete" id="ocBulkDeleteForm" hidden></form>
 
 <div class="oc-modal" id="ocModal" hidden data-no-dirty role="dialog" aria-modal="true" aria-labelledby="ocModalTitle">

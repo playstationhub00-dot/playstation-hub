@@ -63,6 +63,14 @@ check('a rental that has run its course can be asked to return', () => {
   assert.strictEqual(orders.canTransition('active', 'awaiting_return'), true);
 });
 
+check('the owner can mark an active or overdue rental returned', () => {
+  assert.strictEqual(orders.canTransition('active', 'closed'), true);
+  assert.strictEqual(orders.canTransition('awaiting_return', 'closed'), true);
+  assert.strictEqual(orders.canTransition('verifying_return', 'closed'), true);
+  assert.strictEqual(orders.canTransition('closed', 'closed'), false);
+  assert.strictEqual(orders.canTransition('active', 'cancelled'), false);
+});
+
 check('exposes the QR window as ten minutes', () => {
   assert.strictEqual(orders.QR_WINDOW_MS, 600000);
 });

@@ -188,6 +188,39 @@
     return true;
   }
 
+  function returnPlan(cards) {
+    var go = [];
+    var skip = [];
+    (cards || []).forEach(function (card) {
+      var detail = [card.chip, card.plan, card.deposit].filter(Boolean).join(' · ');
+      var row = { ref: card.ref, name: card.name, why: '', detail: detail };
+      if (card.kind === 'return') go.push(row);
+      else {
+        row.why = card.why || '';
+        skip.push(row);
+      }
+    });
+    return { go: go, skip: skip };
+  }
+
+  function returnConfirmLabel(count) {
+    var n = Math.max(0, Math.floor(Number(count) || 0));
+    if (!n) return '';
+    return 'I confirm: mark ' + n + ' rental' + (n === 1 ? '' : 's') + ' as returned and move them to Done';
+  }
+
+  function returnButtonLabel(count) {
+    var n = Math.max(0, Math.floor(Number(count) || 0));
+    return n ? ('Mark ' + n + ' returned') : 'Mark returned';
+  }
+
+  function returnCanSubmit(opts) {
+    opts = opts || {};
+    var n = Math.max(0, Math.floor(Number(opts.count) || 0));
+    if (!n) return false;
+    return !!opts.confirmed;
+  }
+
   // Desktop only. Flip when the menu does not fit below the button and there
   // is more room above it. Mobile keeps the bottom sheet.
   function menuDropsUp(spaceBelow, spaceAbove, need, mobile) {
@@ -215,6 +248,10 @@
     deleteConfirmLabel: deleteConfirmLabel,
     deleteButtonLabel: deleteButtonLabel,
     deleteCanSubmit: deleteCanSubmit,
+    returnPlan: returnPlan,
+    returnConfirmLabel: returnConfirmLabel,
+    returnButtonLabel: returnButtonLabel,
+    returnCanSubmit: returnCanSubmit,
     menuDropsUp: menuDropsUp
   };
 
@@ -599,6 +636,66 @@
     });
   }
 
+  function returnInput(card) {
+    return {
+      ref: card.getAttribute('data-ref'),
+      name: card.getAttribute('data-name'),
+      kind: card.getAttribute('data-bulk-return'),
+      why: card.getAttribute('data-bulk-return-why') || '',
+      chip: card.getAttribute('data-chip') || '',
+      plan: card.getAttribute('data-plan') || '',
+      deposit: card.getAttribute('data-deposit') || ''
+    };
+  }
+
+  function openReturn() {
+    var chosen = selectedCards();
+    var plan = window.__oqFilter.returnPlan(chosen.map(returnInput));
+    var go = plan.go;
+    var skip = plan.skip;
+    var label = window.__oqFilter.returnConfirmLabel(go.length);
+    var confirm = label
+      ? '<label class="oc-confirm" data-no-dirty><input type="checkbox" id="ocRetConfirm" data-no-dirty> <span>' + escapeHtml(label) + '</span></label>'
+      : '';
+    openModal({
+      title: 'Mark selected as returned?',
+      sub: 'Selected active and overdue rentals move to Done, and any account slot they still occupy is freed. Payment records and refundable deposits stay intact. An unrefunded deposit still shows in Done and in Returns & deposits.',
+      ok: window.__oqFilter.returnButtonLabel(go.length),
+      okDisabled: true,
+      danger: false,
+      body: '<div class="oc-return-lists">' + listHtml('Will move to Done', go, 'go') + listHtml('Skipped, not changed', skip, 'skip') + '</div>' + confirm,
+      bind: function (modal) {
+        function gate() {
+          var box = modal.querySelector('#ocRetConfirm');
+          return window.__oqFilter.returnCanSubmit({
+            count: go.length,
+            confirmed: !!(box && box.checked)
+          });
+        }
+        function sync() {
+          $('ocModalOk').disabled = !gate();
+        }
+        modal.addEventListener('change', sync);
+        sync();
+        modal._canReturn = gate;
+      },
+      run: function () {
+        var form = $('ocBulkReturnForm');
+        var modal = $('ocModal');
+        if (!form || !modal || (modal._canReturn && !modal._canReturn()) || !go.length) return;
+        form.innerHTML = '';
+        go.forEach(function (row) {
+          var input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'refs';
+          input.value = row.ref;
+          form.appendChild(input);
+        });
+        form.submit();
+      }
+    });
+  }
+
   function openRemove(card) {
     var ref = card.getAttribute('data-ref');
     var name = card.getAttribute('data-name') || ref;
@@ -877,9 +974,11 @@
       }
     });
     var bulkCancel = $('ocBulkCancel');
+    var bulkReturn = $('ocBulkReturn');
     var bulkDelete = $('ocBulkDelete');
     var bulkClear = $('ocBulkClear');
     if (bulkCancel) bulkCancel.addEventListener('click', openCancel);
+    if (bulkReturn) bulkReturn.addEventListener('click', openReturn);
     if (bulkDelete) bulkDelete.addEventListener('click', openDelete);
     if (bulkClear) bulkClear.addEventListener('click', function () { selected = {}; applyFilters(); });
     root.addEventListener('toggle', function (e) {
