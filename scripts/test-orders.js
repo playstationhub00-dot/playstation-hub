@@ -187,4 +187,99 @@ check('exposes a queue-candidate query helper', () => {
   assert.strictEqual(typeof orders.listQueueCandidates, 'function');
 });
 
-console.log('\n' + passed + ' assertions passed');
+check('admin undo does not add a cancelled exit to the normal machine', () => {
+  assert.strictEqual(orders.canTransition('cancelled', 'awaiting_payment'), false);
+  assert.strictEqual(orders.canTransition('cancelled', 'awaiting_qr'), false);
+  assert.strictEqual(orders.canTransition('cancelled', 'verifying_payment'), false);
+  assert.strictEqual(orders.canTransition('cancelled', 'waitlisted'), false);
+  assert.strictEqual(orders.canTransition('closed', 'awaiting_return'), false);
+  assert.strictEqual(orders.canTransition('closed', 'awaiting_qr'), false);
+  assert.strictEqual(typeof orders.adminRestoreState, 'function');
+});
+
+function restoreMatches(doc, filter) {
+  return Object.keys(filter || {}).every(key => {
+    const want = filter[key];
+    if (want && typeof want === 'object' && !Array.isArray(want)) {
+      if ('$in' in want) return want.$in.includes(doc[key]);
+      return false;
+    }
+    return doc[key] === want;
+  });
+}
+
+(async () => {
+  const docs = [];
+  const col = {
+    async findOne(filter) {
+      const doc = docs.find(row => restoreMatches(row, filter));
+      return doc ? JSON.parse(JSON.stringify(doc)) : null;
+    },
+    find() { return { async toArray() { return []; } }; },
+    async updateOne(filter, update) {
+      const doc = docs.find(row => restoreMatches(row, filter));
+      if (!doc) return { matchedCount: 0 };
+      Object.assign(doc, update.$set || {});
+      Object.keys(update.$push || {}).forEach(key => {
+        doc[key] = (doc[key] || []).concat([update.$push[key]]);
+      });
+      return { matchedCount: 1 };
+    }
+  };
+  orders.init(() => ({ collection: () => col }));
+  const money = {
+    amount_due: 349,
+    deposit_due: 100,
+    deposit_refunded: false,
+    paid_at: '2026-01-01T00:00:00.000Z',
+    payment_method: 'gcash',
+    payment_proof: '/uploads/keep.webp'
+  };
+  docs.push(Object.assign({ ref: 'PH-7001', state: 'cancelled', state_history: [] }, money));
+  docs.push({ ref: 'PH-7002', state: 'closed', amount_due: 899, deposit_due: 50, deposit_refunded: false, state_history: [] });
+  docs.push({ ref: 'PH-7003', state: 'active', amount_due: 100, state_history: [] });
+
+  const qr = await orders.adminRestoreState('PH-7001', 'cancelled', 'awaiting_qr');
+  assert.ok(qr && qr.state === 'awaiting_qr');
+  assert.strictEqual(docs[0].state, 'awaiting_qr');
+  Object.keys(money).forEach(key => assert.strictEqual(docs[0][key], money[key], key));
+  assert.strictEqual(docs[0].state_history[docs[0].state_history.length - 1].state, 'awaiting_qr');
+  assert.strictEqual(docs[0].state_history[docs[0].state_history.length - 1].via, 'admin_undo');
+  passed++;
+  console.log('  ok - admin undo restores a cancelled order to awaiting_qr without touching payment fields');
+
+  const checkPay = await orders.adminRestoreState('PH-7001', 'awaiting_qr', 'verifying_payment');
+  assert.strictEqual(checkPay.state, 'verifying_payment');
+  assert.strictEqual(docs[0].amount_due, 349);
+  assert.strictEqual(docs[0].deposit_due, 100);
+  assert.strictEqual(docs[0].deposit_refunded, false);
+  passed++;
+  console.log('  ok - admin undo can put that order back on verifying_payment');
+
+  docs[0].state = 'cancelled';
+  const line = await orders.adminRestoreState('PH-7001', 'cancelled', 'waitlisted');
+  assert.strictEqual(line.state, 'waitlisted');
+  assert.strictEqual(docs[0].paid_at, money.paid_at);
+  passed++;
+  console.log('  ok - admin undo restores a cancelled order to waitlisted');
+
+  const overdue = await orders.adminRestoreState('PH-7002', 'closed', 'awaiting_return');
+  assert.strictEqual(overdue.state, 'awaiting_return');
+  assert.strictEqual(docs[1].amount_due, 899);
+  assert.strictEqual(docs[1].deposit_due, 50);
+  assert.strictEqual(docs[1].deposit_refunded, false);
+  passed++;
+  console.log('  ok - admin undo restores a completed order to awaiting_return');
+
+  assert.strictEqual(await orders.adminRestoreState('PH-7003', 'closed', 'active'), null);
+  assert.strictEqual(docs[2].state, 'active');
+  assert.strictEqual(await orders.adminRestoreState('PH-7001', 'waitlisted', 'deleted'), null);
+  assert.strictEqual(docs[0].state, 'waitlisted');
+  passed++;
+  console.log('  ok - admin undo refuses a state the order is no longer in, and refuses an unknown state');
+
+  console.log('\n' + passed + ' assertions passed');
+})().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

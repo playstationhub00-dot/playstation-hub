@@ -1119,6 +1119,122 @@
     }
     applyFilters();
     initDrawer();
+    initActivity();
+  }
+
+  function activityStatusWord(status) {
+    var s = String(status || '').replace(/_/g, ' ').trim();
+    if (!s) return 'the previous state';
+    return s.split(' ').map(function (word) {
+      if (word.toLowerCase() === 'qr') return 'QR';
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    }).join(' ');
+  }
+
+  function renderActivityEntry(entry) {
+    var live = entry.undoable && !entry.undone_at;
+    var badge = '<span class="oc-act-badge' + (live ? '' : ' muted') + '">' + escapeHtml(entry.badge || '') + '</span>';
+    var tail = '';
+    if (entry.undone_at) {
+      tail = '<div class="oc-act-undone"><span class="oc-act-badge muted">Undone</span><span class="oc-act-note">' + escapeHtml(entry.undone_when || '') + '</span></div>';
+    } else if (!entry.undoable) {
+      tail = '<div class="oc-act-note">Cannot undo (deleted)' + (entry.non_undoable_reason ? ' — ' + escapeHtml(entry.non_undoable_reason) : '') + '</div>';
+    } else {
+      tail = '<button type="button" class="oc-btn oc-btn-gold oc-act-undo" data-activity-undo="' + escapeHtml(entry.id) + '" data-no-dirty>Undo</button>';
+    }
+    return '<article class="oc-act-row" data-no-dirty data-activity-id="' + escapeHtml(entry.id) + '">' +
+      '<div class="oc-act-top">' + badge + '<time class="when">' + escapeHtml(entry.when || '') + '</time></div>' +
+      '<b class="oc-act-label">' + escapeHtml(entry.label || '') + '</b>' +
+      (entry.refs_label ? '<div class="oc-act-refs">' + escapeHtml(entry.refs_label) + '</div>' : '') +
+      tail + '</article>';
+  }
+
+  function closeUndo() {
+    var modal = $('ocUndoModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function openUndo(entry) {
+    var modal = $('ocUndoModal');
+    var body = $('ocUndoBody');
+    var form = $('ocUndoForm');
+    var sub = $('ocUndoSub');
+    var confirm = $('ocUndoConfirm');
+    var ok = $('ocUndoOk');
+    if (!modal || !body || !form) return;
+    if (sub) sub.textContent = entry.label || '';
+    var orders = (entry.snapshot && entry.snapshot.orders) || [];
+    var customers = (entry.snapshot && entry.snapshot.customers) || [];
+    var html = '<p>This puts the whole action back in one step.</p>';
+    if (orders.length) {
+      html += '<div class="oc-lst go" data-no-dirty><h5>Orders restored</h5>' + orders.map(function (row) {
+        return '<div class="oc-lst-row" data-no-dirty><span class="who">' + escapeHtml(row.ref) + '<small>back to ' + escapeHtml(activityStatusWord(row.prev_state)) + '</small></span></div>';
+      }).join('') + '</div>';
+    }
+    if (customers.length) {
+      html += '<div class="oc-lst go" data-no-dirty><h5>Customers restored</h5>' + customers.map(function (row) {
+        var slot = row.prev_slot ? ' · previous slot re-linked only if it is still open' : '';
+        return '<div class="oc-lst-row" data-no-dirty><span class="who">' + escapeHtml(row.name || ('Customer ' + row.id)) + '<small>back to ' + escapeHtml(activityStatusWord(row.prev_status)) + escapeHtml(slot) + '</small></span></div>';
+      }).join('') + '</div>';
+    }
+    html += '<p class="oc-after" data-no-dirty>A PSN slot someone else is using now is left alone. That customer is counted as needing a slot in Accounts & slots. Payments and deposits stay untouched.</p>';
+    body.innerHTML = html;
+    form.action = '/admin/activity/' + encodeURIComponent(entry.id) + '/undo';
+    if (confirm) confirm.checked = false;
+    if (ok) ok.disabled = true;
+    modal.hidden = false;
+  }
+
+  function initActivity() {
+    var btn = $('ocActivityBtn');
+    var panel = $('ocActivity');
+    var list = $('ocActivityList');
+    var dataEl = $('ocActivityData');
+    if (!btn || !panel || !list || !dataEl) return;
+    var entries = [];
+    try { entries = JSON.parse(dataEl.textContent || '[]'); } catch (err) { entries = []; }
+    if (!entries.length) {
+      list.innerHTML = '<p class="oc-activity-empty" data-no-dirty>New order and status actions will appear here, with one-click Undo.</p>';
+    } else {
+      list.innerHTML = entries.map(renderActivityEntry).join('');
+    }
+    function open() {
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    function close() {
+      closeUndo();
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    btn.addEventListener('click', function () {
+      if (panel.hidden) open();
+      else close();
+    });
+    var closeBtn = $('ocActivityClose');
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    var back = $('ocActivityBackdrop');
+    if (back) back.addEventListener('click', close);
+    list.addEventListener('click', function (e) {
+      var undo = e.target && e.target.closest && e.target.closest('[data-activity-undo]');
+      if (!undo) return;
+      var id = undo.getAttribute('data-activity-undo');
+      var entry = null;
+      entries.forEach(function (row) { if (row.id === id) entry = row; });
+      if (entry) openUndo(entry);
+    });
+    var confirm = $('ocUndoConfirm');
+    var ok = $('ocUndoOk');
+    if (confirm && ok) {
+      confirm.addEventListener('change', function () { ok.disabled = !confirm.checked; });
+    }
+    var cancel = $('ocUndoCancel');
+    if (cancel) cancel.addEventListener('click', closeUndo);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var modal = $('ocUndoModal');
+      if (modal && !modal.hidden) { closeUndo(); e.stopPropagation(); }
+    });
   }
 
   window.oqFocus = function (opts) {
