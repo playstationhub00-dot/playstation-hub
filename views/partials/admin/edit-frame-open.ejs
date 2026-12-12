@@ -46,5 +46,8 @@
   <div class="admin-topbar">
     <button type="button" class="atb-toggle" onclick="toggleSidebar()" title="Collapse/expand sidebar" aria-label="Toggle sidebar">▤</button>
     <span class="atb-crumb"><%= shellCrumbText %></span>
+    <% if (typeof testDataBanner !== 'undefined' && testDataBanner) { %>
+    <span class="test-data-banner">TEST DATA · not the live catalogue</span>
+    <% } %>
   </div>
   <div class="admin-content">

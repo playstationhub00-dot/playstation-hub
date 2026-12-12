@@ -1397,7 +1397,12 @@ function saveAccountSlots(account, before, ctx) {
   const lines = [];
   ACCOUNT_SLOT_TYPES.forEach(t => {
     slotHistory.diff(before && before[t], account.slots[t], ctx || {}, gameOf)
-      .forEach(e => lines.push(Object.assign({ account_id: account.id, slot: t, at }, e)));
+      .forEach(e => lines.push(Object.assign({
+        account_id: account.id,
+        account_label: account.label || ('Account #' + account.id),
+        slot: t,
+        at
+      }, e)));
   });
   db.get('accounts').find({ id: account.id }).assign({ slots: account.slots }).value();
   if (lines.length) {
@@ -7135,6 +7140,22 @@ function relinkOpenSlot(customer, prevSlot, status) {
   return assigned ? { linked: true, needSlot: 0 } : { linked: false, needSlot: 1 };
 }
 
+// Done → Renting. Prefer the seat saved on the customer, then the same
+// returned-slot lookup Move back to Active uses. relinkOpenSlot refuses a
+// taken, disabled, or missing seat instead of overwriting whoever is there.
+function savedSlotAssign(customer) {
+  const saved = customer && customer.last_account_slot;
+  if (!saved || !saved.account_id || !ACCOUNT_SLOT_TYPES.includes(saved.slot)) return '';
+  return saved.account_id + ':' + saved.slot;
+}
+
+function reopenLastSlot(customer) {
+  if (!customer) return { linked: false, needSlot: 1 };
+  const prior = savedSlotAssign(customer) || lastReturnedSlot(customer.id);
+  if (!prior) return { linked: false, needSlot: 1 };
+  return relinkOpenSlot(customer, prior, 'renting');
+}
+
 // One customer row from an activity snapshot. Skips anyone who is no longer
 // in the status the action left them in, so a later edit is left alone.
 function undoActivityCustomer(row, action) {
@@ -8525,16 +8546,24 @@ app.get('/admin', requireAuth, async (req, res) => {
       botsFiltered: (weekMetrics.skipped || 0) + weekProbe
     }
   });
+  const slotHistoryRows = db.get('slot_history').value() || [];
+  const slotAccounts = getAccounts();
+  const slotDisplays = {};
+  customers.forEach(c => {
+    if (!c) return;
+    const view = slotHistory.resolveCustomerSlotDisplay(c, slotAccounts, slotHistoryRows);
+    if (view) slotDisplays[c.id] = view;
+  });
   const returnsView = returnsLib.build({
     now: dashNowDate,
     orders: allOrders,
     customers,
     accounts: getAccounts(),
-    slotHistory: db.get('slot_history').value() || [],
+    slotHistory: slotHistoryRows,
     expectedDeposit: Number((getSiteSettings().promo || {}).deposit) || 100,
     templates: (getSiteSettings().message_templates) || null
   });
-  res.render('admin', { adminActivity: adminActivity.present(adminActivity.read(db), new Date()), todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
+  res.render('admin', { adminActivity: adminActivity.present(adminActivity.read(db), new Date()), todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, slotDisplays, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
   } catch (err) {
     // Behind requireAuth, so the detail is only ever shown to the owner.
     // It is deliberately the real message and stack: a generic "something
@@ -9501,6 +9530,7 @@ function applyAccountAssignment(assignStr, { customerId, customerName, status, e
   // `history` is the reason slot_history records (lib/slot-history.js diff());
   // a plain assignment is someone new taking the slot.
   saveAccountSlots(account, before, history || { how: 'new' });
+  rememberLastAccountSlot(customerId, account, type);
   return true;
 }
 // Free any account slot currently linked to a given customer id.
@@ -9534,9 +9564,26 @@ function slotIsOpen(assignStr) {
 // `history` is why they left, for slot_history: 'returned' unless the caller
 // says otherwise ('refunded', 'customer_deleted', 'moved' with the slot they
 // went to).
+// Kept on the customer after the live seat is freed, so Done still knows which
+// PSN account they last used. This is not an occupied seat.
+function rememberLastAccountSlot(customerId, account, slotType) {
+  if (customerId == null || customerId === '' || !account || !ACCOUNT_SLOT_TYPES.includes(slotType)) return;
+  const row = getCustomer(customerId);
+  if (!row) return;
+  db.get('customers').find({ id: row.id }).assign({
+    last_account_slot: {
+      account_id: account.id,
+      account_label: account.label || ('Account #' + account.id),
+      slot: slotType
+    }
+  }).write();
+}
+
 function freeAccountSlotsForCustomer(customerId, history) {
   getAccounts().forEach(acc => {
-    if (!ACCOUNT_SLOT_TYPES.some(t => acc.slots[t] && acc.slots[t].renter_id === customerId)) return;
+    const held = ACCOUNT_SLOT_TYPES.filter(t => acc.slots[t] && acc.slots[t].renter_id === customerId);
+    if (!held.length) return;
+    held.forEach(t => rememberLastAccountSlot(customerId, acc, t));
     const before = snapshotSlots(acc);
     ACCOUNT_SLOT_TYPES.forEach(t => {
       if (acc.slots[t] && acc.slots[t].renter_id === customerId) acc.slots[t] = blankSlot(acc.slots[t].enabled);
@@ -9595,6 +9642,7 @@ function refreshAccountAssignment(assignStr, { customerName, endDate, status, hi
   account.slots[type] = slot;
   // Same renter: only a game swap (history.swap) or renting ↔ bought makes a line.
   saveAccountSlots(account, before, history || {});
+  rememberLastAccountSlot(slot.renter_id, account, type);
   return true;
 }
 
@@ -9713,10 +9761,13 @@ app.get('/admin/customers/edit/:id', requireAuth, (req, res) => {
   // Same extendTierFor() the /admin list uses, for the one customer this page
   // renders — the Extend button here prices off the identical number.
   const extendTier = extendTierFor(customer, getSiteSettings().promo || {});
+  const slotDisplay = slotHistory.resolveCustomerSlotDisplay(
+    customer, getAccounts(), db.get('slot_history').value() || []
+  );
   res.locals.refunds = refunds;
   res.render('edit-customer', {
     customer, games, upcoming: getUpcoming(), settings: getSiteSettings(), accounts: getAccounts(), currentAssign,
-    extendTier, todayManila: orders.manilaDate()
+    extendTier, todayManila: orders.manilaDate(), slotDisplay
   });
 });
 
@@ -10241,6 +10292,14 @@ app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
   const snap = activityCustomerSnap(before, next);
   const existing = setCustomerStatus(req.params.id, next);
   if (!existing) return res.redirect('/admin?tab=customers&msg=error');
+  let msg = 'customer_updated';
+  // Counters already moved once inside setCustomerStatus. Only put them back
+  // on the previous PSN seat when that exact seat is still blank.
+  if (prevStatus === 'done' && next === 'renting') {
+    const fresh = getCustomer(req.params.id);
+    const link = reopenLastSlot(fresh);
+    if (link.needSlot) msg = 'customer_updated_need_slot';
+  }
   if (String(prevStatus || '') !== String(next || '')) {
     recordActivity({
       action: 'customer_status',
@@ -10250,7 +10309,7 @@ app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
     });
   }
   const back = req.body && req.body.return_to === 'returns' ? 'returns' : 'customers';
-  res.redirect('/admin?tab=' + back + '&msg=customer_updated');
+  res.redirect('/admin?tab=' + back + '&msg=' + msg);
 });
 
 // Removes a customer row and puts back whatever it was holding: the game's

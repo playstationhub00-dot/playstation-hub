@@ -266,6 +266,7 @@
               const today = new Date(); today.setHours(0,0,0,0);
               const isOverdue = isRenting && endDate && endDate < today;
               const daysLeft = endDate ? Math.ceil((endDate - today) / 86400000) : null;
+              const slotView = (typeof slotDisplays !== 'undefined' && slotDisplays) ? slotDisplays[c.id] : null;
             %>
             <tr class="cust-row" data-status="<%= c.status %>" data-name="<%= c.customer_name.toLowerCase() %>" data-game="<%= c.game_title.toLowerCase() %>" style="<%= isOverdue ? 'background:rgba(239,68,68,0.06);' : '' %>">
               <td>
@@ -310,6 +311,9 @@
                   <span style="color:#60a5fa;font-size:0.78rem;font-weight:700;">🕹️ PS4 Primary</span>
                 <% } else { %>
                   <span style="color:#aaa;font-size:0.78rem;">🎮 Non-Trophy</span>
+                <% } %>
+                <% if (slotView && slotView.line) { %>
+                  <div class="cst-slot-line"><%= slotView.line %></div>
                 <% } %>
               </td>
               <td style="font-size:0.82rem;color:#aaa;"><%= c.start_date ? new Date(c.start_date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—' %></td>

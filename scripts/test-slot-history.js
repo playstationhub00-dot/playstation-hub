@@ -177,4 +177,28 @@ ok('keeps a slot\'s newest 100 lines and leaves other slots alone', () => {
   assert.strictEqual(sh.KEEP, 100);
 });
 
+console.log('\nresolveCustomerSlotDisplay()');
+
+ok('a done customer with no saved slot uses the newest returned line, not a later move', () => {
+  const view = sh.resolveCustomerSlotDisplay(
+    { id: 7, status: 'done', account_type: 'tr', customer_name: 'Juan Cruz' },
+    [{ id: 2, label: 'GTA VI #2', slots: { trophy: { enabled: true, status: 'open', renter_id: null, renter_name: '' } } }],
+    [
+      { id: 1, account_id: 2, slot: 'trophy', at: '2026-10-01T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 7, renter_name: 'Juan Cruz' },
+      { id: 2, account_id: 9, slot: 'non_trophy', at: '2026-12-02T00:00:00.000Z', kind: 'out', how: 'moved', renter_id: 7, renter_name: 'Juan Cruz' },
+      { id: 3, account_id: 2, account_label: 'Old name', slot: 'trophy', at: '2026-12-01T00:00:00.000Z', kind: 'out', how: 'returned', renter_id: 7, renter_name: 'Juan Cruz' }
+    ]
+  );
+  assert.strictEqual(view.mode, 'last');
+  assert.strictEqual(view.label, 'GTA VI #2');
+  assert.strictEqual(view.line, 'Last slot: GTA VI #2');
+  assert.strictEqual(view.note, 'Last slot used: GTA VI #2 · Trophy (open)');
+});
+
+ok('no saved slot and no returned line is null', () => {
+  assert.strictEqual(sh.resolveCustomerSlotDisplay(
+    { id: 1, status: 'done', account_type: 'nt' }, [], []
+  ), null);
+});
+
 console.log('\n' + passed + ' assertions passed\n');
