@@ -45,7 +45,15 @@ check('allows payment rejection back to awaiting_payment', () => {
 
 check('rejects skipping the queue', () => {
   assert.strictEqual(orders.canTransition('awaiting_payment', 'active'), false);
-  assert.strictEqual(orders.canTransition('awaiting_qr', 'closed'), false);
+  assert.strictEqual(orders.canTransition('awaiting_payment', 'closed'), false);
+  assert.strictEqual(orders.canTransition('qr_pending', 'closed'), false);
+});
+
+check('the owner can move a waiting-for-sign-in order to Done', () => {
+  assert.strictEqual(orders.canTransition('awaiting_qr', 'closed'), true);
+  assert.strictEqual(orders.canTransition('verifying_payment', 'closed'), false);
+  assert.strictEqual(orders.canTransition('awaiting_qr', 'qr_pending'), true);
+  assert.strictEqual(orders.canTransition('awaiting_qr', 'active'), true);
 });
 
 check('confirm payment can sign a checked payment in immediately', () => {
