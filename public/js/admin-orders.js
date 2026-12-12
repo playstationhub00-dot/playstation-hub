@@ -154,6 +154,47 @@
     return { priority: priority, erase: erase, skip: skip };
   }
 
+  function plural(n, one, many) {
+    return n === 1 ? one : many;
+  }
+
+  // The red Delete button stays disabled until this sentence is checked.
+  // Zero deletable rows (everything selected is skipped) has no sentence.
+  function deleteConfirmLabel(priorityCount, eraseCount) {
+    var p = Math.max(0, Math.floor(Number(priorityCount) || 0));
+    var e = Math.max(0, Math.floor(Number(eraseCount) || 0));
+    var n = p + e;
+    if (!n) return '';
+    if (p && e) {
+      return 'I confirm: delete ' + n + ' ' + plural(n, 'order', 'orders') +
+        ' (' + e + ' erased permanently, ' + p + ' priority removed)';
+    }
+    if (p) return 'I confirm: remove ' + p + ' paid priority ' + plural(p, 'entry', 'entries');
+    return 'I confirm: permanently delete ' + e + ' ' + plural(e, 'order', 'orders') + ' (cannot be undone)';
+  }
+
+  function deleteButtonLabel(priorityCount, eraseCount) {
+    var n = Math.max(0, Math.floor(Number(priorityCount) || 0)) + Math.max(0, Math.floor(Number(eraseCount) || 0));
+    return n ? ('Delete ' + n) : 'Delete';
+  }
+
+  function deleteCanSubmit(opts) {
+    opts = opts || {};
+    var p = Math.max(0, Math.floor(Number(opts.priorityCount) || 0));
+    var e = Math.max(0, Math.floor(Number(opts.eraseCount) || 0));
+    if (!(p || e)) return false;
+    if (!opts.confirmed) return false;
+    if (p && !opts.feesChosen) return false;
+    return true;
+  }
+
+  // Desktop only. Flip when the menu does not fit below the button and there
+  // is more room above it. Mobile keeps the bottom sheet.
+  function menuDropsUp(spaceBelow, spaceAbove, need, mobile) {
+    if (mobile) return false;
+    return spaceBelow < need && spaceAbove > spaceBelow;
+  }
+
   window.__oqFilter = {
     normalizeLedgerState: normalizeLedgerState,
     orderType: orderType,
@@ -170,7 +211,11 @@
     pickScope: pickScope,
     pruneFiltered: pruneFiltered,
     refsInSelection: refsInSelection,
-    deletePlan: deletePlan
+    deletePlan: deletePlan,
+    deleteConfirmLabel: deleteConfirmLabel,
+    deleteButtonLabel: deleteButtonLabel,
+    deleteCanSubmit: deleteCanSubmit,
+    menuDropsUp: menuDropsUp
   };
 
   // ── Page wiring ──────────────────────────────────────────────────────────
@@ -461,9 +506,9 @@
   }
 
   function feePair(ref) {
-    return '<div class="oc-mini" data-fee-for="' + escapeHtml(ref) + '">' +
-      '<label data-fee="refunded"><input type="radio" name="fee-' + escapeHtml(ref) + '" value="refunded"> Refunded</label>' +
-      '<label data-fee="kept"><input type="radio" name="fee-' + escapeHtml(ref) + '" value="kept"> Kept</label></div>';
+    return '<div class="oc-mini" data-fee-for="' + escapeHtml(ref) + '" data-no-dirty>' +
+      '<label data-fee="refunded"><input type="radio" data-no-dirty name="fee-' + escapeHtml(ref) + '" value="refunded"> Refunded</label>' +
+      '<label data-fee="kept"><input type="radio" data-no-dirty name="fee-' + escapeHtml(ref) + '" value="kept"> Kept</label></div>';
   }
 
   function planInput(card) {
@@ -490,12 +535,16 @@
     var same = priority.length > 1
       ? '<div class="oc-lst ask"><h5>Same answer for all</h5><div class="oc-lst-row"><div class="who">Use one answer for every ₱100</div>' + feePair('__all') + '</div></div>'
       : '';
+    var label = window.__oqFilter.deleteConfirmLabel(priority.length, erase.length);
+    var confirm = label
+      ? '<label class="oc-confirm" data-no-dirty><input type="checkbox" id="ocDelConfirm" data-no-dirty> <span>' + escapeHtml(label) + '</span></label>'
+      : '';
     openModal({
       title: 'Delete selected?',
       sub: 'Paid priority entries stay on record as Removed. Everything under Deleted for good, including unconfirmed check-payment orders, is erased.',
-      ok: 'Delete',
+      ok: window.__oqFilter.deleteButtonLabel(priority.length, erase.length),
       okDisabled: true,
-      body: same + listHtml('Paid priority: was the ₱100 refunded or kept?', priRows, 'ask') + listHtml('Deleted for good', erase, 'go') + listHtml('Skipped, not changed', skip, 'skip'),
+      body: '<div class="oc-del-lists">' + same + listHtml('Paid priority: was the ₱100 refunded or kept?', priRows, 'ask') + listHtml('Deleted for good', erase, 'go') + listHtml('Skipped, not changed', skip, 'skip') + '</div>' + confirm,
       bind: function (modal) {
         function answers() {
           var out = {};
@@ -506,10 +555,19 @@
           });
           return out;
         }
-        function sync() {
+        function gate() {
           var map = answers();
-          var ready = priority.every(function (row) { return map[row.ref] === 'refunded' || map[row.ref] === 'kept'; });
-          $('ocModalOk').disabled = !(ready && (priority.length || erase.length));
+          var feesChosen = priority.every(function (row) { return map[row.ref] === 'refunded' || map[row.ref] === 'kept'; });
+          var box = modal.querySelector('#ocDelConfirm');
+          return window.__oqFilter.deleteCanSubmit({
+            priorityCount: priority.length,
+            eraseCount: erase.length,
+            feesChosen: feesChosen,
+            confirmed: !!(box && box.checked)
+          });
+        }
+        function sync() {
+          $('ocModalOk').disabled = !gate();
           modal.querySelectorAll('.oc-mini label').forEach(function (label) {
             var input = label.querySelector('input');
             label.classList.toggle('on', !!(input && input.checked));
@@ -519,11 +577,12 @@
         modal.addEventListener('change', sync);
         sync();
         modal._answers = answers;
+        modal._canDelete = gate;
       },
       run: function () {
         var form = $('ocBulkDeleteForm');
         var modal = $('ocModal');
-        if (!form) return;
+        if (!form || !modal || (modal._canDelete && !modal._canDelete())) return;
         var map = modal._answers ? modal._answers() : {};
         form.innerHTML = '';
         function add(name, value) {
@@ -548,7 +607,7 @@
       sub: 'Was the ₱100 priority fee refunded or kept? This is the priority fee, not the rental deposit.',
       ok: 'Remove from the line',
       okDisabled: true,
-      body: '<div class="oc-choice"><label data-pick="refunded"><input type="radio" name="onefee" value="refunded"><b>Refunded</b><span>The ₱100 stops counting as income.</span></label><label data-pick="kept"><input type="radio" name="onefee" value="kept"><b>Kept</b><span>The ₱100 stays counted as income.</span></label></div><label class="oc-note">Note (optional)<input type="text" id="ocPriNote" maxlength="300" data-no-dirty placeholder="Only you see this"></label><p class="oc-after" id="ocPriAfter">Pick one. Nothing is selected yet.</p>',
+      body: '<div class="oc-choice" data-no-dirty><label data-pick="refunded"><input type="radio" name="onefee" value="refunded" data-no-dirty><b>Refunded</b><span>The ₱100 stops counting as income.</span></label><label data-pick="kept"><input type="radio" name="onefee" value="kept" data-no-dirty><b>Kept</b><span>The ₱100 stays counted as income.</span></label></div><label class="oc-note" data-no-dirty>Note (optional)<input type="text" id="ocPriNote" maxlength="300" data-no-dirty placeholder="Only you see this"></label><p class="oc-after" id="ocPriAfter">Pick one. Nothing is selected yet.</p>',
       bind: function (modal) {
         function sync() {
           var picked = modal.querySelector('input[name="onefee"]:checked');
@@ -713,6 +772,24 @@
     });
   }
 
+  function placeMoreMenu(details) {
+    if (!details || !details.classList || !details.classList.contains('oc-more')) return;
+    var card = details.closest && details.closest('article.oc');
+    if (card) card.classList.toggle('oc-menu-open', !!details.open);
+    details.classList.remove('oc-drop-up');
+    if (!details.open) return;
+    var summary = details.querySelector('summary');
+    var menu = details.querySelector('.oc-menu');
+    if (!summary || !menu) return;
+    var mobile = !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+    var rect = summary.getBoundingClientRect();
+    var spaceBelow = window.innerHeight - rect.bottom;
+    var spaceAbove = rect.top;
+    var box = menu.getBoundingClientRect();
+    var need = (box.height || menu.scrollHeight || 0) + 8;
+    if (window.__oqFilter.menuDropsUp(spaceBelow, spaceAbove, need, mobile)) details.classList.add('oc-drop-up');
+  }
+
   function init() {
     var root = $('tab-orders');
     if (!root) return;
@@ -805,6 +882,9 @@
     if (bulkCancel) bulkCancel.addEventListener('click', openCancel);
     if (bulkDelete) bulkDelete.addEventListener('click', openDelete);
     if (bulkClear) bulkClear.addEventListener('click', function () { selected = {}; applyFilters(); });
+    root.addEventListener('toggle', function (e) {
+      placeMoreMenu(e.target);
+    }, true);
     var modalCancel = $('ocModalCancel');
     var modalOk = $('ocModalOk');
     if (modalCancel) modalCancel.addEventListener('click', closeModal);

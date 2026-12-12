@@ -267,6 +267,57 @@ ok('Select all with a search selects only visible matching cards', () => {
   assert.ok(!/credit card|debit card|card payment/i.test(js));
 });
 
+ok('bulk delete stays locked until the owner confirms, and the More menu flips up', () => {
+  const sandbox = { console };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8'), sandbox);
+  const F = sandbox.__oqFilter;
+  assert.strictEqual(F.deleteConfirmLabel(0, 1), 'I confirm: permanently delete 1 order (cannot be undone)');
+  assert.strictEqual(F.deleteConfirmLabel(0, 4), 'I confirm: permanently delete 4 orders (cannot be undone)');
+  assert.strictEqual(F.deleteConfirmLabel(1, 0), 'I confirm: remove 1 paid priority entry');
+  assert.strictEqual(F.deleteConfirmLabel(2, 0), 'I confirm: remove 2 paid priority entries');
+  assert.strictEqual(F.deleteConfirmLabel(1, 2), 'I confirm: delete 3 orders (2 erased permanently, 1 priority removed)');
+  assert.strictEqual(F.deleteConfirmLabel(0, 0), '');
+  assert.strictEqual(F.deleteButtonLabel(0, 4), 'Delete 4');
+  assert.strictEqual(F.deleteButtonLabel(2, 1), 'Delete 3');
+  assert.strictEqual(F.deleteButtonLabel(0, 0), 'Delete');
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 0, eraseCount: 2, feesChosen: true, confirmed: false }), false);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 0, eraseCount: 1, feesChosen: false, confirmed: false }), false);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 0, eraseCount: 2, feesChosen: true, confirmed: true }), true);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 1, eraseCount: 0, feesChosen: false, confirmed: true }), false);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 1, eraseCount: 0, feesChosen: true, confirmed: false }), false);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 1, eraseCount: 2, feesChosen: true, confirmed: true }), true);
+  assert.strictEqual(F.deleteCanSubmit({ priorityCount: 0, eraseCount: 0, feesChosen: true, confirmed: true }), false);
+  assert.strictEqual(F.menuDropsUp(120, 500, 280, false), true);
+  assert.strictEqual(F.menuDropsUp(500, 120, 280, false), false);
+  assert.strictEqual(F.menuDropsUp(200, 180, 280, false), false);
+  assert.strictEqual(F.menuDropsUp(40, 600, 280, true), false);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'admin-orders.css'), 'utf8');
+  assert.ok(css.includes('#tab-orders { max-width: 100%; overflow-x: clip; overflow-y: visible; }'));
+  assert.ok(!/#tab-orders \{[^}]*overflow-x:\s*hidden/.test(css));
+  assert.ok(css.includes('#tab-orders article.oc:has(.oc-more[open]), #tab-orders article.oc.oc-menu-open { z-index: 60; }'));
+  assert.ok(css.includes('.oc-more.oc-drop-up .oc-menu { top: auto; bottom: calc(100% + 4px); }'));
+  assert.ok(css.includes('max-height: min(70vh, 420px)'));
+  assert.ok(css.includes('overflow-y: auto'));
+  assert.ok(/@media \(max-width: 640px\)[\s\S]*position:\s*fixed[\s\S]*bottom:\s*0/.test(css));
+  assert.ok(/@media \(max-width: 640px\)[\s\S]*\.oc-more\.oc-drop-up \.oc-menu \{ top: auto; bottom: 0; \}/.test(css));
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-orders.js'), 'utf8');
+  assert.ok(js.includes('deleteCanSubmit'));
+  assert.ok(js.includes('deleteConfirmLabel'));
+  assert.ok(js.includes('oc-menu-open'));
+  assert.ok(js.includes('oc-drop-up'));
+  assert.ok(js.includes('id="ocDelConfirm"'));
+  assert.ok(js.includes('oc-del-lists'));
+  assert.ok(js.includes("ok: window.__oqFilter.deleteButtonLabel(priority.length, erase.length)"));
+  const fee = js.slice(js.indexOf('function feePair'), js.indexOf('function planInput'));
+  assert.strictEqual((fee.match(/type="radio"[^>]*data-no-dirty/g) || []).length, 2);
+  const remove = js.slice(js.indexOf('function openRemove'), js.indexOf('function ageText'));
+  assert.strictEqual((remove.match(/name="onefee"[^>]*data-no-dirty/g) || []).length, 2);
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'admin', 'orders', 'cards.ejs'), 'utf8');
+  assert.ok(/id="ocModal"[^>]*data-no-dirty/.test(cards));
+});
+
 console.log('\n' + passed + ' unit checks passed\n');
 
 const PORT = 4677;
