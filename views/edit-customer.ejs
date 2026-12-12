@@ -116,6 +116,9 @@
 
         <div class="form-group full">
           <label>🗂️ Assign to Account Slot <span style="color:#555;font-size:0.72rem;">(controls the Accounts dashboard — leave as-is if unsure)</span></label>
+          <% if (typeof slotDisplay !== 'undefined' && slotDisplay && slotDisplay.note) { %>
+          <div class="cst-last-slot"><%= slotDisplay.note %></div>
+          <% } %>
           <% const SLOT_LBL = { trophy:'🏆 Trophy', non_trophy:'🎮 Non-Trophy', ps4_primary:'🕹️ PS4 Primary' }; %>
           <select name="account_assign">
             <option value="">— None —</option>

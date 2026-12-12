@@ -508,6 +508,7 @@ async function main() {
     assert.ok(/customer_updated/.test(r.headers.location || ''), r.headers.location);
     assert.strictEqual(cust(15).status, 'done');
     assert.strictEqual(slotOf(15, 'non_trophy').renter_id, null);
+    assert.deepStrictEqual(cust(15).last_account_slot, { account_id: 15, account_label: 'TEST dan', slot: 'non_trophy' });
     assert.strictEqual(gameRow(5).non_trophy_slots, 3);
     const statusRows = log().filter(e => e.action === 'customer_status');
     const row = statusRows.find(e => e.snapshot.customers[0] && e.snapshot.customers[0].id === 15);

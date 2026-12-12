@@ -2501,6 +2501,10 @@ body.light-mode .games-table tr:hover td:last-child { background: #fafafa; }
 .cst-done:hover { background:#1c7a42; }
 .cst-undone { background:#222; color:#aaa; border:1px solid #333; border-radius:20px; padding:0.25rem 0.75rem; font-size:0.72rem; font-weight:700; cursor:pointer; white-space:nowrap; }
 .cst-undone:hover { color:#fff; }
+.cst-slot-line { margin-top: 0.18rem; font-size: 0.68rem; line-height: 1.35; font-weight: 600; color: #9a9a9a; white-space: nowrap; }
+.cst-last-slot { margin: 0.35rem 0 0.45rem; font-size: 0.78rem; line-height: 1.4; font-weight: 600; color: #9a9a9a; }
+body.light-mode .cst-slot-line,
+body.light-mode .cst-last-slot { color: #5c6570; }
 .action-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 150px; }
 .btn-edit, .btn-delete {
   padding: 0.35rem 0.75rem;
