@@ -7,6 +7,7 @@
   const period = typeof orderPeriod !== 'undefined' ? orderPeriod : '';
   const years = typeof orderYears !== 'undefined' ? orderYears : [];
   const periods = typeof orderPeriods !== 'undefined' ? orderPeriods : [];
+  const activity = (typeof adminActivity !== 'undefined' && adminActivity) || { count: 0, entries: [] };
   const periodLabel = p => {
     if (!p) return 'Last 3 months';
     if (p === 'all') return 'All time';
@@ -28,7 +29,10 @@
     <input id="ocSearch" type="search" placeholder="Search name, ref or game" autocomplete="off" aria-label="Search orders" data-no-dirty value="<%= typeof orderQuery !== 'undefined' ? orderQuery : '' %>">
     <button type="button" class="oc-clear" id="ocClear" hidden>Clear</button>
   </div>
-  <button type="button" class="oc-btn" id="ocFiltersBtn" aria-expanded="false">Filters</button>
+  <button type="button" class="oc-btn" id="ocFiltersBtn" aria-expanded="false" data-no-dirty>Filters</button>
+  <button type="button" class="oc-btn" id="ocActivityBtn" data-no-dirty aria-expanded="false" aria-controls="ocActivity">
+    Recent activity<% if (activity.count) { %> <span class="oc-activity-n" id="ocActivityN"><%= activity.count %></span><% } else { %><span class="oc-activity-n" id="ocActivityN" hidden data-no-dirty>0</span><% } %>
+  </button>
 </div>
 <div class="oc-filters" id="ocFilters">
   <label>Order type
@@ -234,3 +238,35 @@
   <div class="oc-lb-cap" id="ocLbCap"></div>
 </div>
 <div class="oc-toast" id="ocToast" role="status"></div>
+
+<div class="oc-activity" id="ocActivity" hidden data-no-dirty role="dialog" aria-modal="true" aria-labelledby="ocActivityTitle">
+  <button type="button" class="oc-activity-backdrop" id="ocActivityBackdrop" data-no-dirty aria-label="Close recent activity"></button>
+  <div class="oc-activity-panel" data-no-dirty>
+    <div class="oc-activity-head">
+      <h3 id="ocActivityTitle">Recent activity</h3>
+      <button type="button" class="oc-btn" id="ocActivityClose" data-no-dirty>Close</button>
+    </div>
+    <div class="oc-activity-list" id="ocActivityList" data-no-dirty></div>
+  </div>
+</div>
+<div class="oc-modal oc-undo-modal" id="ocUndoModal" hidden data-no-dirty role="dialog" aria-modal="true" aria-labelledby="ocUndoTitle">
+  <div class="oc-mbox" data-no-dirty>
+    <div class="oc-mhead">
+      <h3 id="ocUndoTitle">Undo this activity?</h3>
+      <p id="ocUndoSub"></p>
+    </div>
+    <form method="POST" id="ocUndoForm" action="" data-no-dirty>
+      <div class="oc-mbody" id="ocUndoBody" data-no-dirty></div>
+      <label class="oc-confirm" data-no-dirty>
+        <input type="checkbox" id="ocUndoConfirm" data-no-dirty>
+        <span>Undo this. Occupied PSN slots will not be overwritten. Payments and deposits stay untouched.</span>
+      </label>
+      <input type="hidden" name="return_to" value="orders" data-no-dirty>
+      <div class="oc-mfoot">
+        <button type="button" class="oc-btn" id="ocUndoCancel" data-no-dirty>Cancel</button>
+        <button type="submit" class="oc-btn oc-btn-gold" id="ocUndoOk" data-no-dirty disabled>Undo</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script type="application/json" id="ocActivityData"><%- JSON.stringify(activity.entries || []).replace(/</g, '\\u003c') %></script>

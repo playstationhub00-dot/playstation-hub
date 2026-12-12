@@ -666,6 +666,17 @@ ok('bulk Move back to Active stays locked until the confirmation box is checked'
   assert.ok(cards.includes('Move back to Active'));
   assert.ok(cards.includes('id="ocBulkReopenForm"'));
   assert.ok(cards.includes('action="/admin/orders/bulk-reopen"'));
+  assert.ok(cards.includes('id="ocActivityBtn"'));
+  assert.ok(cards.includes('Recent activity'));
+  assert.ok(cards.includes('id="ocActivity"'));
+  assert.ok(cards.includes('id="ocUndoConfirm" data-no-dirty'));
+  assert.ok(cards.includes('id="ocUndoForm"'));
+  assert.ok(js.includes('data-activity-undo'));
+  assert.ok(js.includes('Cannot undo (deleted)'));
+  assert.ok(js.includes("$('ocUndoConfirm')"));
+  assert.ok(js.includes('data-no-dirty>Undo</button>'));
+  assert.ok(js.includes('A PSN slot someone else is using now is left alone'));
+  assert.ok(cards.includes('Occupied PSN slots will not be overwritten'));
   assert.ok(cards.includes('data-no-dirty'));
   const admin = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin.ejs'), 'utf8');
   assert.ok(admin.includes('order_reopened'));
@@ -1054,6 +1065,11 @@ async function main() {
   assert.ok(!fs.existsSync(path.join(proofDir, 'zz-proof.webp')), 'permanent payment proof file removed');
   assert.ok(fs.existsSync(path.join(proofDir, 'keep-proof.webp')), 'a skipped order keeps its proof file');
   assert.ok(fs.existsSync(path.join(proofDir, 'keep-return.webp')), 'a skipped return proof stays');
+  const erasedLog = (shop().admin_activity || []).filter(entry => entry.action === 'bulk_delete_orders' && entry.refs.includes('PH-2010'));
+  assert.strictEqual(erasedLog.length, 1);
+  assert.strictEqual(erasedLog[0].undoable, false);
+  assert.strictEqual(erasedLog[0].non_undoable_reason, 'Permanent delete — cannot be undone');
+  assert.deepStrictEqual(erasedLog[0].refs.slice().sort(), ['PH-2010', 'PH-2011']);
 
   function shop() { return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'games.json'), 'utf8')); }
   const cust = id => shop().customers.find(c => c.id === id);
@@ -1120,6 +1136,12 @@ async function main() {
   assert.ok(byRef('PH-3101').state_history.some(h => h.state === 'closed'));
   assert.strictEqual(cust(501).status, 'done');
   assert.strictEqual(payOf(501), pay501);
+  const movedLog = (shop().admin_activity || []).filter(entry => entry.action === 'move_to_done' && entry.refs.includes('PH-3101'));
+  assert.strictEqual(movedLog.length, 1);
+  assert.strictEqual(movedLog[0].label, 'Moved PH-3101 to Done');
+  assert.strictEqual(movedLog[0].undoable, true);
+  assert.strictEqual(movedLog[0].undone_at, null);
+  assert.ok(movedLog[0].snapshot.customers.some(row => row.id === 501 && row.prev_status === 'renting' && row.next_status === 'done' && row.prev_slot === '11:trophy'));
   assert.strictEqual(cust(501).price, 399);
   assert.strictEqual(slotOf(11, 'trophy').status, 'open');
   assert.strictEqual(slotOf(11, 'trophy').renter_id, null);
@@ -1136,6 +1158,7 @@ async function main() {
   assert.strictEqual(cust(501).status, 'done');
   assert.strictEqual(payOf(501), pay501);
   assert.ok(byRef('PH-3101'));
+  assert.strictEqual((shop().admin_activity || []).filter(entry => entry.action === 'move_to_done' && entry.refs.includes('PH-3101')).length, 1);
 
   r = await admin('/admin/orders/PH-3102/mark-returned', {});
   assert.ok(/msg=order_marked_returned/.test(r.headers.location || ''), r.headers.location);
@@ -1160,6 +1183,10 @@ async function main() {
   assert.strictEqual(slotOf(17, 'trophy').renter_id, 503);
   assert.strictEqual(gameRow(40).trophy_slots, 2);
   assert.strictEqual(gameRow(40).available_slots, 2);
+  const ownedLog = (shop().admin_activity || []).find(entry => entry.action === 'move_to_done' && entry.refs.includes('PH-3103'));
+  assert.ok(ownedLog);
+  assert.strictEqual(ownedLog.snapshot.orders[0].is_permanent, true);
+  assert.deepStrictEqual(ownedLog.snapshot.customers, []);
 
   r = await admin('/admin/orders/PH-3103/mark-returned', {});
   assert.ok(/msg=order_bad_state/.test(r.headers.location || ''), r.headers.location);
@@ -1272,6 +1299,11 @@ async function main() {
   assert.strictEqual(gameRow(42).trophy_slots, 3);
   assert.strictEqual(gameRow(42).available_slots, 5);
   assert.deepStrictEqual(shop().psplus_slots, { nt_slots: 9, tr_slots: 8, ps4_slots: 7 });
+  const bulkDoneLog = (shop().admin_activity || []).filter(entry => entry.action === 'bulk_move_to_done');
+  assert.strictEqual(bulkDoneLog.length, 1);
+  assert.strictEqual(bulkDoneLog[0].undoable, true);
+  assert.strictEqual(bulkDoneLog[0].refs.length, 5);
+  assert.strictEqual(bulkDoneLog[0].label, 'Moved 5 orders to Done');
 
   const reopenPage = (await call('GET', '/admin?tab=orders', { headers: { Cookie: cookie } })).body;
   const takenCard = cardChunk(reopenPage, 'PH-3211');
@@ -1457,6 +1489,11 @@ async function main() {
   assert.ok(/[?&]n=3(?:&|$)/.test(r.headers.location || ''), r.headers.location);
   assert.ok(/[?&]skipped=6(?:&|$)/.test(r.headers.location || ''), r.headers.location);
   assert.ok(/[?&]need_slot=1(?:&|$)/.test(r.headers.location || ''), r.headers.location);
+  const bulkReopenLog = (shop().admin_activity || []).filter(entry => entry.action === 'bulk_move_back_to_active');
+  assert.strictEqual(bulkReopenLog.length, 1);
+  assert.strictEqual(bulkReopenLog[0].refs.length, 3);
+  assert.ok(bulkReopenLog[0].snapshot.orders.some(row => row.ref === 'PH-3233' && row.is_permanent));
+  assert.ok(!bulkReopenLog[0].snapshot.customers.some(row => row.id === 613));
   assert.strictEqual(byRef('PH-3232').state, 'active');
   assert.strictEqual(byRef('PH-3232').deposit_due, 100);
   assert.strictEqual(byRef('PH-3232').deposit_refunded, false);

@@ -27,6 +27,7 @@ const paymentReminders = require('./lib/payment-reminders');
 const dashboard = require('./lib/dashboard');
 const mask = require('./lib/mask');
 const revealLog = require('./lib/reveal-log');
+const adminActivity = require('./lib/admin-activity');
 const markPaidMethod = require('./lib/mark-paid-method');
 const orderDetail = require('./lib/order-detail');
 const orderIncome = require('./lib/order-income');
@@ -314,7 +315,8 @@ db.defaults({
   loyalty_redemptions: [],
   loyalty_identity: { aliases: {}, rows: {} },
   loyalty_next_id: 1,
-  reveal_log: []
+  reveal_log: [],
+  admin_activity: []
 }).write();
 
 // Ensure accounts collection exists for pre-existing databases
@@ -326,6 +328,7 @@ if (db.get('nextAccountId').value() === undefined) db.set('nextAccountId', 1).wr
 if (db.get('slot_history').value() === undefined) db.set('slot_history', []).write();
 if (db.get('nextSlotHistoryId').value() === undefined) db.set('nextSlotHistoryId', 1).write();
 if (db.get('reveal_log').value() === undefined) db.set('reveal_log', []).write();
+if (db.get('admin_activity').value() === undefined) db.set('admin_activity', []).write();
 if (!db.get('slot_history_started_at').value()) db.set('slot_history_started_at', new Date().toISOString()).write();
 if (db.get('month_logs').value() === undefined) db.set('month_logs', []).write();
 if (db.get('loyalty_redemptions').value() === undefined) db.set('loyalty_redemptions', []).write();
@@ -6344,6 +6347,12 @@ app.post('/admin/orders/:ref/cancel', requireAuth, asyncRoute(async (req, res) =
   }
   const r = await orders.transition(order.ref, 'cancelled', {});
   if (!r) return res.redirect('/admin?tab=orders&msg=order_stale');
+  recordActivity({
+    action: 'cancel_order',
+    label: adminActivity.cancelLabel([order.ref]),
+    refs: [order.ref],
+    snapshot: { orders: [activityOrderSnap(order, 'cancelled')], customers: [] }
+  });
   res.redirect('/admin?tab=orders&msg=order_cancelled');
 }));
 
@@ -6394,11 +6403,26 @@ app.post('/admin/orders/bulk-cancel', requireAuth, asyncRoute(async (req, res) =
   const refs = orderCleanup.parseRefs(req.body.refs);
   if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');
   let cancelled = 0;
+  const movedRefs = [];
+  const snaps = [];
   for (const ref of refs) {
     const order = await orders.getByRef(ref);
     if (!orderCleanup.isCancellable(order)) continue;
+    const snap = activityOrderSnap(order, 'cancelled');
     const r = await orders.transition(order.ref, 'cancelled', { cancel_reason: 'owner_bulk' }, { from: [order.state] });
-    if (r) cancelled++;
+    if (r) {
+      cancelled++;
+      movedRefs.push(order.ref);
+      snaps.push(snap);
+    }
+  }
+  if (cancelled) {
+    recordActivity({
+      action: 'bulk_cancel_orders',
+      label: adminActivity.cancelLabel(movedRefs),
+      refs: movedRefs,
+      snapshot: { orders: snaps, customers: [] }
+    });
   }
   res.redirect('/admin?tab=orders&msg=orders_bulk_cancelled&n=' + cancelled + '&skipped=' + (refs.length - cancelled));
 }));
@@ -6681,6 +6705,23 @@ app.post('/admin/orders/:ref/delete', requireAuth, async (req, res) => {
     return res.redirect('/admin?tab=orders&msg=priority_no_erase');
   }
   await eraseOrder(req.params.ref);
+  if (order) {
+    recordActivity({
+      action: 'delete_order',
+      label: adminActivity.deleteLabel([order.ref]),
+      refs: [order.ref],
+      undoable: false,
+      snapshot: {
+        orders: [{
+          ref: order.ref,
+          prev_state: order.state,
+          next_state: 'deleted',
+          is_permanent: !!orderBoard.isPermanentPurchase(order)
+        }],
+        customers: []
+      }
+    });
+  }
   res.redirect('/admin?tab=orders&msg=order_deleted');
 });
 
@@ -6718,6 +6759,8 @@ app.post('/admin/orders/bulk-delete', requireAuth, asyncRoute(async (req, res) =
   let removed = 0;
   let erased = 0;
   let skipped = 0;
+  const erasedRefs = [];
+  const erasedSnaps = [];
   for (const ref of refs) {
     const order = await orders.getByRef(ref);
     const kind = orderBoard.bulkEraseKind(order);
@@ -6730,11 +6773,27 @@ app.post('/admin/orders/bulk-delete', requireAuth, asyncRoute(async (req, res) =
       });
       if (r) removed++; else skipped++;
     } else if (kind === 'erase') {
+      erasedSnaps.push({
+        ref: order.ref,
+        prev_state: order.state,
+        next_state: 'deleted',
+        is_permanent: !!orderBoard.isPermanentPurchase(order)
+      });
+      erasedRefs.push(order.ref);
       await eraseOrder(ref);
       erased++;
     } else {
       skipped++;
     }
+  }
+  if (erased) {
+    recordActivity({
+      action: 'bulk_delete_orders',
+      label: adminActivity.deleteLabel(erasedRefs),
+      refs: erasedRefs,
+      undoable: false,
+      snapshot: { orders: erasedSnaps, customers: [] }
+    });
   }
   res.redirect('/admin?tab=orders&msg=orders_bulk_deleted&n=' + erased + '&removed=' + removed + '&skipped=' + skipped);
 }));
@@ -6925,8 +6984,18 @@ async function reopenOrder(order) {
 app.post('/admin/orders/:ref/mark-returned', requireAuth, asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order) return res.redirect('/admin?tab=orders');
+  const snap = {
+    orders: [activityOrderSnap(order, 'closed')],
+    customers: customersLeavingRent(order)
+  };
   const result = await markOrderReturned(order);
   if (!result.moved) return res.redirect('/admin?tab=orders&msg=order_bad_state');
+  recordActivity({
+    action: 'move_to_done',
+    label: adminActivity.moveToDoneLabel([order.ref]),
+    refs: [order.ref],
+    snapshot: snap
+  });
   res.redirect('/admin?tab=orders&msg=order_marked_returned');
 }));
 
@@ -6935,11 +7004,27 @@ app.post('/admin/orders/bulk-return', requireAuth, asyncRoute(async (req, res) =
   if (!refs.length) return res.redirect('/admin?tab=orders&msg=orders_bulk_none');
   let moved = 0;
   let skipped = 0;
+  const movedRefs = [];
+  const snap = { orders: [], customers: [] };
   for (const ref of refs) {
     const order = await orders.getByRef(ref);
+    const orderSnap = order ? activityOrderSnap(order, 'closed') : null;
+    const customerSnap = order ? customersLeavingRent(order) : [];
     const result = await markOrderReturned(order);
-    if (result.moved) moved++;
-    else skipped++;
+    if (result.moved) {
+      moved++;
+      movedRefs.push(order.ref);
+      snap.orders.push(orderSnap);
+      customerSnap.forEach(row => snap.customers.push(row));
+    } else skipped++;
+  }
+  if (moved) {
+    recordActivity({
+      action: 'bulk_move_to_done',
+      label: adminActivity.moveToDoneLabel(movedRefs),
+      refs: movedRefs,
+      snapshot: snap
+    });
   }
   res.redirect('/admin?tab=orders&msg=orders_bulk_returned&n=' + moved + '&skipped=' + skipped);
 }));
@@ -6947,8 +7032,18 @@ app.post('/admin/orders/bulk-return', requireAuth, asyncRoute(async (req, res) =
 app.post('/admin/orders/:ref/reopen', requireAuth, asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order) return res.redirect('/admin?tab=orders');
+  const snap = {
+    orders: [activityOrderSnap(order, 'active')],
+    customers: customersReturningRent(order)
+  };
   const result = await reopenOrder(order);
   if (!result.moved) return res.redirect('/admin?tab=orders&msg=order_bad_state');
+  recordActivity({
+    action: 'move_back_to_active',
+    label: adminActivity.moveBackLabel([order.ref]),
+    refs: [order.ref],
+    snapshot: snap
+  });
   if (result.needSlot > 0) {
     return res.redirect('/admin?tab=orders&msg=order_reopened_need_slot&need_slot=' + result.needSlot);
   }
@@ -6961,15 +7056,189 @@ app.post('/admin/orders/bulk-reopen', requireAuth, asyncRoute(async (req, res) =
   let moved = 0;
   let skipped = 0;
   let needSlot = 0;
+  const movedRefs = [];
+  const snap = { orders: [], customers: [] };
   for (const ref of refs) {
     const order = await orders.getByRef(ref);
+    const orderSnap = order ? activityOrderSnap(order, 'active') : null;
+    const customerSnap = order ? customersReturningRent(order) : [];
     const result = await reopenOrder(order);
     if (result.moved) {
       moved++;
       needSlot += result.needSlot || 0;
+      movedRefs.push(order.ref);
+      snap.orders.push(orderSnap);
+      customerSnap.forEach(row => snap.customers.push(row));
     } else skipped++;
   }
+  if (moved) {
+    recordActivity({
+      action: 'bulk_move_back_to_active',
+      label: adminActivity.moveBackLabel(movedRefs),
+      refs: movedRefs,
+      snapshot: snap
+    });
+  }
   res.redirect('/admin?tab=orders&msg=orders_bulk_reopened&n=' + moved + '&skipped=' + skipped + '&need_slot=' + needSlot);
+}));
+
+function activityOrderSnap(order, nextState) {
+  return {
+    ref: order.ref,
+    prev_state: order.state,
+    next_state: nextState,
+    is_permanent: !!orderBoard.isPermanentPurchase(order)
+  };
+}
+
+function activityCustomerSnap(customer, nextStatus) {
+  if (!customer) return null;
+  const slot = findAccountAssignmentForCustomer(customer.id);
+  return {
+    id: customer.id,
+    name: customer.customer_name || '',
+    prev_status: customer.status || '',
+    next_status: nextStatus,
+    prev_slot: slot || ''
+  };
+}
+
+function customersLeavingRent(order) {
+  if (!order || orderBoard.isPermanentPurchase(order)) return [];
+  return customersLinkedToOrder(order)
+    .filter(customer => customer && customer.status === 'renting')
+    .map(customer => activityCustomerSnap(customer, 'done'));
+}
+
+function customersReturningRent(order) {
+  if (!order || orderBoard.isPermanentPurchase(order)) return [];
+  return customersLinkedToOrder(order)
+    .filter(customer => customer && customer.status === 'done')
+    .map(customer => activityCustomerSnap(customer, 'renting'));
+}
+
+function recordActivity(input) {
+  return adminActivity.record(db, input);
+}
+
+function relinkOpenSlot(customer, prevSlot, status) {
+  if (findAccountAssignmentForCustomer(customer.id)) return { linked: false, needSlot: 0 };
+  if (!prevSlot) return { linked: false, needSlot: 0 };
+  if (!slotCanReopen(prevSlot)) return { linked: false, needSlot: 1 };
+  const assigned = applyAccountAssignment(prevSlot, {
+    customerId: customer.id,
+    customerName: customer.customer_name || '',
+    status: status === 'bought' ? 'bought' : 'renting',
+    endDate: customer.end_date || '',
+    history: { how: 'reopened' }
+  });
+  return assigned ? { linked: true, needSlot: 0 } : { linked: false, needSlot: 1 };
+}
+
+// One customer row from an activity snapshot. Skips anyone who is no longer
+// in the status the action left them in, so a later edit is left alone.
+function undoActivityCustomer(row, action) {
+  const fresh = getCustomer(row.id);
+  if (!fresh || String(fresh.status) !== String(row.next_status)) return { skipped: true };
+  const prev = row.prev_status;
+  const next = row.next_status;
+  const orderUndo = action === 'move_to_done' || action === 'bulk_move_to_done'
+    || action === 'move_back_to_active' || action === 'bulk_move_back_to_active';
+  if (orderUndo && prev === 'bought') return { skipped: true };
+  if (prev === 'renting' && next === 'done') {
+    db.get('customers').find({ id: fresh.id }).assign({ status: 'renting' }).write();
+    consumeRentalSlots(fresh);
+    const link = relinkOpenSlot(fresh, row.prev_slot, 'renting');
+    return { restored: true, slot: link.linked, needSlot: link.needSlot };
+  }
+  if (prev === 'done' && next === 'renting') {
+    finishRentingCustomer(fresh);
+    const after = getCustomer(fresh.id);
+    if (!after || after.status !== 'done') return { skipped: true };
+    return { restored: true };
+  }
+  if ((prev === 'renting' || prev === 'bought') && (next === 'renting' || next === 'bought') && prev !== next) {
+    db.get('customers').find({ id: fresh.id }).assign({ status: prev }).write();
+    const assign = findAccountAssignmentForCustomer(fresh.id);
+    if (assign) {
+      refreshAccountAssignment(assign, {
+        customerName: fresh.customer_name,
+        endDate: fresh.end_date,
+        status: prev
+      });
+    }
+    return { restored: true };
+  }
+  const prevActive = prev === 'renting' || prev === 'bought';
+  const nextActive = next === 'renting' || next === 'bought';
+  if (prevActive && !nextActive) {
+    db.get('customers').find({ id: fresh.id }).assign({ status: prev }).write();
+    consumeRentalSlots(fresh);
+    const link = relinkOpenSlot(fresh, row.prev_slot, prev);
+    return { restored: true, slot: link.linked, needSlot: link.needSlot };
+  }
+  if (!prevActive && nextActive) {
+    if (next === 'renting') finishRentingCustomer(fresh);
+    else {
+      restoreRentalSlots(fresh);
+      db.get('customers').find({ id: fresh.id }).assign({ status: prev }).write();
+    }
+    return { restored: true };
+  }
+  if (prev !== next) {
+    db.get('customers').find({ id: fresh.id }).assign({ status: prev }).write();
+    return { restored: true };
+  }
+  return { skipped: true };
+}
+
+async function undoActivityEntry(entry) {
+  const snap = (entry && entry.snapshot) || {};
+  const ordersSnap = Array.isArray(snap.orders) ? snap.orders : [];
+  const customersSnap = Array.isArray(snap.customers) ? snap.customers : [];
+  let restoredOrders = 0;
+  let restoredCustomers = 0;
+  let slots = 0;
+  let needSlot = 0;
+  let skipped = 0;
+  for (const row of ordersSnap) {
+    if (!row || !row.ref) { skipped++; continue; }
+    const order = await orders.getByRef(row.ref);
+    if (!order || order.state !== row.next_state) { skipped++; continue; }
+    const restored = await orders.adminRestoreState(row.ref, row.next_state, row.prev_state);
+    if (!restored) { skipped++; continue; }
+    restoredOrders++;
+  }
+  for (const row of customersSnap) {
+    if (!row) { skipped++; continue; }
+    const result = undoActivityCustomer(row, entry.action);
+    if (result.skipped) { skipped++; continue; }
+    if (result.restored) restoredCustomers++;
+    if (result.slot) slots++;
+    needSlot += result.needSlot || 0;
+  }
+  return { orders: restoredOrders, customers: restoredCustomers, slots, needSlot, skipped };
+}
+
+app.post('/admin/activity/:id/undo', requireAuth, asyncRoute(async (req, res) => {
+  const back = req.body && req.body.return_to === 'customers' ? 'customers' : 'orders';
+  const entry = adminActivity.findById(adminActivity.read(db), req.params.id);
+  const gate = adminActivity.undoGate(entry);
+  if (gate === 'already_undone') {
+    return res.redirect('/admin?tab=' + back + '&msg=activity_already_undone');
+  }
+  if (gate !== 'ok') {
+    return res.redirect('/admin?tab=' + back + '&msg=activity_not_undoable');
+  }
+  const result = await undoActivityEntry(entry);
+  adminActivity.commitUndone(db, entry.id, new Date());
+  res.redirect('/admin?tab=' + back
+    + '&msg=activity_undone'
+    + '&orders=' + result.orders
+    + '&customers=' + result.customers
+    + '&slots=' + result.slots
+    + '&need_slot=' + result.needSlot
+    + '&skipped=' + result.skipped);
 }));
 
 // Lightweight public index for the nav search box — small enough (~50 games) to ship
@@ -8265,7 +8534,7 @@ app.get('/admin', requireAuth, async (req, res) => {
     expectedDeposit: Number((getSiteSettings().promo || {}).deposit) || 100,
     templates: (getSiteSettings().message_templates) || null
   });
-  res.render('admin', { todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
+  res.render('admin', { adminActivity: adminActivity.present(adminActivity.read(db), new Date()), todayView, returnsView, dashSub, qaUpcoming, qaResDeposit: Number((getSiteSettings().promo || {}).deposit) || 0, rentIgnored, unpaidQuickAdds, unpaidCustomerIds, notifs, negativeReviews, boughtWithDuration, staleEndDates, rentMismatches, extendTiers, todayManila, reviewSentiment: reviewRules.sentimentOf, qaGames, games, upcoming, psplus, psplusPopular, psplusPrices: getPsplusPrices(), psplusSlots: getPsplusSlots(), psplusCatalog: psplusCatalogAdmin, announcement: getAnnouncement(), announcements: getAnnouncements(), settings: getSiteSettings(), priceCategories: getPriceCategories(), customers, unlinkedRentals, needsReminder, moneyThisMonth, dashboardData, monthLogs, gameCostByMonth, dashMetrics, dashPeriod, activeCustomers, boughtCustomersNow, reservationCustomersNow, dashNow: dashNowDate, visitors, msg: req.query.msg || null, reviews, reviewQueue, reviewQueueSummary, accounts: getAccounts(), accountsView, postersView, showHistory, messageTemplates: getSiteSettings().message_templates, templateTokens: templates.TOKENS, gamesView, orderQueue, gameRequestRows, refundsOwed, releasedOrders, upcomingReservedCount, abandonedOrders, paymongoMode, paymongoHealth, orderCardsView, alertKinds: telegram.ALERT_KINDS, reminderBadge: paymentReminders.reminderBadge, waitlistOrders, orderBoard: needsBoard, startedCount, completedCount, abandonedCount, orderStartRate, VIS_WINDOWS, ledgerGroups, ledgerStats, orderPeriods, orderYears, orderPeriod, signinSteps: getSigninSteps(), supportHandoffs, supportInboxNotes });
   } catch (err) {
     // Behind requireAuth, so the detail is only ever shown to the owner.
     // It is deliberately the real message and stack: a generic "something
@@ -9965,8 +10234,21 @@ function setCustomerStatus(id, status) {
 }
 
 app.post('/admin/customers/status/:id', requireAuth, (req, res) => {
-  const existing = setCustomerStatus(req.params.id, req.body.status);
+  const before = getCustomer(req.params.id);
+  if (!before) return res.redirect('/admin?tab=customers&msg=error');
+  const next = req.body && req.body.status;
+  const prevStatus = before.status;
+  const snap = activityCustomerSnap(before, next);
+  const existing = setCustomerStatus(req.params.id, next);
   if (!existing) return res.redirect('/admin?tab=customers&msg=error');
+  if (String(prevStatus || '') !== String(next || '')) {
+    recordActivity({
+      action: 'customer_status',
+      label: adminActivity.customerStatusLabel(before.customer_name, prevStatus, next),
+      refs: before.order_ref ? [before.order_ref] : [],
+      snapshot: { orders: [], customers: [snap] }
+    });
+  }
   const back = req.body && req.body.return_to === 'returns' ? 'returns' : 'customers';
   res.redirect('/admin?tab=' + back + '&msg=customer_updated');
 });

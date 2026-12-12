@@ -615,6 +615,14 @@ function switchTab(name, nav) {
     messages.order_reopened = '✅ Moved back to Active. Rental customers who were Done are Renting again. Permanent access stays Bought. Payments and deposits were not changed.';
     messages.order_reopened_need_slot = '✅ Moved back to Active. ' + psnPlural(needSlotN, 'customer') + ' still need a PSN slot assigned in Accounts & slots — the previous slot is taken or was not found. Payments and deposits were not changed.';
     messages.orders_bulk_reopened = '✅ Moved ' + psnPlural(bulkN, 'order') + ' back to Active.' + (bulkSkipped ? ' ' + bulkSkipped + ' skipped.' : '') + (needSlotN ? ' ' + psnPlural(needSlotN, 'customer') + ' still need a slot assigned in Accounts & slots.' : '');
+    messages.activity_not_undoable = '❌ That activity cannot be undone.';
+    messages.activity_already_undone = '❌ That activity was already undone.';
+    const actOrders = psnCount('orders');
+    const actCustomers = psnCount('customers');
+    const actSlots = psnCount('slots');
+    const actNeed = psnCount('need_slot');
+    const actSkipped = psnCount('skipped');
+    messages.activity_undone = '↩ Undone. ' + psnPlural(actOrders, 'order') + ' restored, ' + psnPlural(actCustomers, 'customer') + ' restored, ' + psnPlural(actSlots, 'PSN slot') + ' re-linked.' + (actNeed ? ' ' + psnPlural(actNeed, 'customer') + ' still need a PSN slot assigned in Accounts & slots.' : '') + (actSkipped ? ' ' + actSkipped + ' skipped because they changed since.' : '') + ' Payments and deposits were not changed.';
     const text = (messages[msg] || '').replace('{summary}', psnSummary.charAt(0).toUpperCase() + psnSummary.slice(1));
     if (text) {
       const toast = document.createElement('div');
