@@ -331,9 +331,10 @@
 
   function qaFillConfirm(data) {
     var buy = data.is_buy === true || data.is_buy === 'bought' || data.is_buy === 'buy' || data.is_buy === 1 || data.is_buy === '1';
+    var assigning = data.state === 'awaiting_qr';
     el('qaIcon').textContent = '✅';
-    el('qaTitle').textContent = 'Confirm payment — ' + (data.ref || '');
-    el('qaSubmit').textContent = 'Confirm payment + get message';
+    el('qaTitle').textContent = (assigning ? 'Assign slot & activate — ' : 'Confirm payment — ') + (data.ref || '');
+    el('qaSubmit').textContent = assigning ? 'Assign slot + get message' : 'Confirm payment + get message';
     el('qaName').value = data.fb_name || '';
     el('qaStRent').checked = !buy;
     el('qaStBought').checked = buy;

@@ -618,6 +618,40 @@ ok('confirm payment prefills Quick Add and normal Quick Add still opens blank', 
   assert.strictEqual(f.el('qaGame').value, 'psplus');
   assert.strictEqual(f.el('qaDays').value, '30');
 
+  const priced = { value: '12', textContent: 'Astro Bot', dataset: { nt7: '199', nt30: '599', nt7f: '249', nt30f: '699', tr7: '349', tr30: '899' } };
+  f.el('qaGame').options = [priced];
+  f.el('qaGame').selectedOptions = [priced];
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-0525',
+    state: 'awaiting_qr',
+    fb_name: '',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 30,
+    amount_due: 349,
+    payment_method: 'gcash'
+  });
+  assert.strictEqual(f.el('qaTitle').textContent, 'Assign slot & activate — PH-0525');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Assign slot + get message');
+  assert.strictEqual(f.el('qaName').value, '');
+  assert.strictEqual(f.el('qaDays').value, '30');
+  assert.strictEqual(f.el('qaPriceOverride').value, '349');
+  assert.ok(src.includes("el('qaName').focus()"));
+
+  f.win.qaOpenConfirmOrder({
+    ref: 'PH-4242',
+    state: 'verifying_payment',
+    fb_name: 'TEST DATA Renter',
+    is_buy: 'renting',
+    game_id: '12',
+    account_type: 'nt',
+    days: 7,
+    amount_due: 199
+  });
+  assert.strictEqual(f.el('qaTitle').textContent, 'Confirm payment — PH-4242');
+  assert.strictEqual(f.el('qaSubmit').textContent, 'Confirm payment + get message');
+
   f.win.qaOpen();
   assert.ok(f.el('qaOverlay').classList.contains('open'));
   assert.strictEqual(f.el('qaTitle').textContent, 'Quick Add — customer & order');

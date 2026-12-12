@@ -53,6 +53,8 @@ check('confirm payment can sign a checked payment in immediately', () => {
   // the owner assigns the slot and creates the customer while confirming.
   // A customer who has not paid still cannot skip the queue.
   assert.strictEqual(orders.canTransition('verifying_payment', 'active'), true);
+  assert.strictEqual(orders.canTransition('awaiting_qr', 'active'), true);
+  assert.strictEqual(orders.canTransition('awaiting_qr', 'qr_pending'), true);
   assert.strictEqual(orders.canTransition('awaiting_payment', 'active'), false);
   assert.strictEqual(orders.canTransition('payment_rejected', 'active'), false);
 });

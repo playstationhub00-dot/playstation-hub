@@ -5718,17 +5718,28 @@ app.post('/order/:ref/return-proof', uploadOrderFile.single('proof'), asyncRoute
 }));
 
 // ── Owner queue actions ───────────────────────────────────────────────────
-// Confirm payment for a single rental or permanent purchase that is waiting
-// in Payments to check. Updates THAT order (never a second one), creates the
-// customer row, assigns the slot, and returns the message to copy. Reservations,
-// unpaid Quick Adds, and multi-item baskets stay on /advance.
+// Confirm payment (verifying_payment) or assign a slot to an order that is
+// already paid and waiting for a sign-in code (awaiting_qr). Updates THAT
+// order (never a second one), creates or updates the customer row, assigns
+// the slot, and returns the message to copy. Unreleased reservations, unpaid
+// Quick Adds, and multi-item baskets stay on /advance.
 app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order) return res.status(404).json({ ok: false, error: 'Order not found.' });
-  if (order.state !== 'verifying_payment' || order.customer_id) {
+  if (order.state !== 'verifying_payment' && order.state !== 'awaiting_qr') {
     return res.status(409).json({ ok: false, error: 'This order was already confirmed or changed state. Refresh the page.' });
   }
-  if (order.is_reservation || order.upcoming_game_id) {
+  // A linked customer that is already a live rental or a finished one must not
+  // be created again. A reservation row (a released Coming Soon order waiting
+  // for its sign-in) is updated in place instead.
+  let existingCustomer = null;
+  if (order.customer_id) {
+    existingCustomer = getCustomer(order.customer_id);
+    if (!existingCustomer || existingCustomer.status !== 'reservation') {
+      return res.status(409).json({ ok: false, error: 'This order was already confirmed or changed state. Refresh the page.' });
+    }
+  }
+  if (order.state === 'verifying_payment' && (order.is_reservation || order.upcoming_game_id)) {
     return res.status(400).json({ ok: false, error: 'Coming Soon reservations are confirmed from the order card.' });
   }
   if (quickAddSettle.isOwnerRecordedUnpaid(order)) {
@@ -5812,16 +5823,14 @@ app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (r
       amount_due: amountDue,
       deposit_due: depositDue,
       payment_method: method,
-      paid_at: new Date().toISOString()
+      paid_at: order.paid_at || new Date().toISOString()
     });
     if (!saved) {
       return res.status(409).json({ ok: false, error: 'Order state changed before saving. Refresh and try again.' });
     }
 
-    const customerId = newCustomerId();
     const notes = String(b.notes || '').trim() || ('Web order ' + order.ref);
-    db.get('customers').push({
-      id: customerId,
+    const customerFields = {
       customer_name: name,
       game_id: isPsplus ? 'psplus' : gameId,
       game_title: gameTitle,
@@ -5829,21 +5838,31 @@ app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (r
       account_type: type,
       start_date: startDate,
       end_date: isBuy ? '' : endDate,
-      price: amountDue,
       status: isBuy ? 'bought' : 'renting',
-      notes,
-      order_ref: order.ref,
-      order_key: order.url_key,
-      created_at: new Date().toISOString(),
-      payments: amountDue > 0 ? [{
-        amount: amountDue,
-        date: startDate,
-        kind: isBuy ? 'purchase' : 'rent'
-      }] : []
-    }).write();
-    await orders.setCustomerId(order.ref, customerId);
+      notes
+    };
+    let customerId;
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+      db.get('customers').find({ id: customerId }).assign(customerFields).write();
+    } else {
+      customerId = newCustomerId();
+      db.get('customers').push(Object.assign({
+        id: customerId,
+        price: amountDue,
+        order_ref: order.ref,
+        order_key: order.url_key,
+        created_at: new Date().toISOString(),
+        payments: amountDue > 0 ? [{
+          amount: amountDue,
+          date: startDate,
+          kind: isBuy ? 'purchase' : 'rent'
+        }] : []
+      }, customerFields)).write();
+      await orders.setCustomerId(order.ref, customerId);
+    }
 
-    if (!isBuy) {
+    if (!existingCustomer && !isBuy) {
       if (isPsplus) {
         const psplusGame = getGames().find(g => g.title && (g.title.toLowerCase().includes('ps plus') || g.title.toLowerCase().includes('playstation plus')));
         if (psplusGame) {

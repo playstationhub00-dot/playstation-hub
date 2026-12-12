@@ -154,7 +154,9 @@
         <div class="oc-menu" role="menu">
           <% let openedDanger = false; card.more.forEach(action => { %>
           <% if (action.sep && !openedDanger) { openedDanger = true; %><hr><% } %>
-          <% if (action.post === 'delete') { %>
+          <% if (action.confirmOrder) { %>
+          <button type="button" class="oc-menu-btn" data-confirm-order="<%= JSON.stringify(card.confirmPayload || {}) %>"><%= action.label %></button>
+          <% } else if (action.post === 'delete') { %>
           <form method="POST" action="/admin/orders/<%= card.ref %>/delete" data-confirm-title="Erase order <%= card.ref %> completely?" data-confirm-body="Its customer record and money go too. This cannot be undone." data-confirm-ok="Erase order">
             <button type="submit" class="oc-menu-btn danger"><%= action.label %></button>
           </form>
