@@ -96,6 +96,64 @@
     return { page: p, pages: pages, per: per, start: start, end: end };
   }
 
+  // Select all only adds cards the current search is showing. A hidden real
+  // order must not ride along because it was ticked before the filter.
+  function selectVisible(cards, selected, checked) {
+    var next = Object.assign({}, selected || {});
+    (cards || []).forEach(function (card) {
+      if (!card || !card.ref) return;
+      if (card.hidden) {
+        if (checked) delete next[card.ref];
+        return;
+      }
+      if (checked) next[card.ref] = 1;
+      else delete next[card.ref];
+    });
+    return next;
+  }
+
+  function visibleCount(cards) {
+    return (cards || []).filter(function (card) { return card && !card.hidden; }).length;
+  }
+
+  function pickScope(filtering) {
+    return filtering ? 'matching' : 'in this tab';
+  }
+
+  function pruneFiltered(cards, selected, filtering) {
+    var next = Object.assign({}, selected || {});
+    if (!filtering) return next;
+    (cards || []).forEach(function (card) {
+      if (card && card.matches === false) delete next[card.ref];
+    });
+    return next;
+  }
+
+  function refsInSelection(cards, selected, filtering) {
+    return (cards || []).filter(function (card) {
+      if (!card || !selected || !selected[card.ref]) return false;
+      if (filtering && card.matches === false) return false;
+      return true;
+    }).map(function (card) { return card.ref; });
+  }
+
+  function deletePlan(cards) {
+    var priority = [];
+    var erase = [];
+    var skip = [];
+    (cards || []).forEach(function (card) {
+      var detail = [card.chip, card.plan].filter(Boolean).join(' · ');
+      var row = { ref: card.ref, name: card.name, why: '', detail: detail, extra: card.extra || '' };
+      if (card.kind === 'priority') priority.push(row);
+      else if (card.kind === 'erase') erase.push(row);
+      else {
+        row.why = card.why || '';
+        skip.push(row);
+      }
+    });
+    return { priority: priority, erase: erase, skip: skip };
+  }
+
   window.__oqFilter = {
     normalizeLedgerState: normalizeLedgerState,
     orderType: orderType,
@@ -106,7 +164,13 @@
     bulkLabel: bulkLabel,
     bulkConfirm: bulkConfirm,
     paginate: paginate,
-    PAGE_SIZE: PAGE_SIZE
+    PAGE_SIZE: PAGE_SIZE,
+    selectVisible: selectVisible,
+    visibleCount: visibleCount,
+    pickScope: pickScope,
+    pruneFiltered: pruneFiltered,
+    refsInSelection: refsInSelection,
+    deletePlan: deletePlan
   };
 
   // ── Page wiring ──────────────────────────────────────────────────────────
@@ -179,6 +243,12 @@
     var game = $('ocGame') ? $('ocGame').value : '';
     var tab = currentTab();
     var counts = {};
+    var filtering = !!(q || (type && type !== 'all') || game);
+    var described = cards().map(function (card) {
+      var match = cardMatches(card, q, type, game);
+      return { ref: card.getAttribute('data-ref'), matches: match, hidden: !match };
+    });
+    selected = window.__oqFilter.pruneFiltered(described, selected, filtering);
     cards().forEach(function (card) {
       var match = cardMatches(card, q, type, game);
       var inTab = card.getAttribute('data-tab') === tab;
@@ -196,7 +266,6 @@
       var n = btn.querySelector('.n');
       if (!n) return;
       if (!n.getAttribute('data-base')) n.setAttribute('data-base', n.textContent);
-      var filtering = !!(q || (type && type !== 'all') || game);
       n.textContent = filtering ? String(counts[id] || 0) : n.getAttribute('data-base');
     });
     toArray(document.querySelectorAll('.oc-pane')).forEach(function (pane) {
@@ -226,9 +295,16 @@
         var label = pick.parentNode;
         if (label) label.hidden = !visible.length;
         pick.checked = visible.length > 0 && visible.every(function (c) { return !!selected[c.getAttribute('data-ref')]; });
+        pick.setAttribute('aria-label', filtering ? 'Select all matching orders' : 'Select all in this tab');
       }
       var n = pane.querySelector('.oc-pick-n');
-      if (n) n.textContent = String(visible.length);
+      if (n) {
+        n.textContent = String(window.__oqFilter.visibleCount(toArray(pane.querySelectorAll('article.oc')).map(function (c) {
+          return { hidden: !!c.hidden };
+        })));
+      }
+      var scope = pane.querySelector('.oc-pick-scope');
+      if (scope) scope.textContent = window.__oqFilter.pickScope(filtering);
     });
     var also = $('ocAlso');
     var clear = $('ocClear');
@@ -265,7 +341,19 @@
   }
 
   function selectedCards() {
-    return cards().filter(function (card) { return selected[card.getAttribute('data-ref')]; });
+    var type = $('ocType') ? $('ocType').value : 'all';
+    var game = $('ocGame') ? $('ocGame').value : '';
+    var filtering = !!(query() || (type && type !== 'all') || game);
+    var described = cards().map(function (card) {
+      return {
+        ref: card.getAttribute('data-ref'),
+        matches: cardMatches(card, query(), type, game),
+        hidden: !!card.hidden
+      };
+    });
+    var wanted = {};
+    window.__oqFilter.refsInSelection(described, selected, filtering).forEach(function (ref) { wanted[ref] = 1; });
+    return cards().filter(function (card) { return wanted[card.getAttribute('data-ref')]; });
   }
 
   function toast(title, sub) {
@@ -327,6 +415,7 @@
     var h = '<div class="oc-lst ' + kind + '"><h5>' + title + ' · ' + rows.length + '</h5>';
     rows.forEach(function (row) {
       h += '<div class="oc-lst-row"><div class="who"><b>' + escapeHtml(row.name || row.ref) + '</b> <span class="oc-ref">' + escapeHtml(row.ref) + '</span>';
+      if (row.detail) h += '<small>' + escapeHtml(row.detail) + '</small>';
       if (row.why) h += '<small>' + escapeHtml(row.why) + '</small>';
       h += '</div>' + (row.extra || '') + '</div>';
     });
@@ -377,17 +466,23 @@
       '<label data-fee="kept"><input type="radio" name="fee-' + escapeHtml(ref) + '" value="kept"> Kept</label></div>';
   }
 
+  function planInput(card) {
+    return {
+      ref: card.getAttribute('data-ref'),
+      name: card.getAttribute('data-name'),
+      kind: card.getAttribute('data-bulk-delete'),
+      why: card.getAttribute('data-bulk-delete-why') || '',
+      chip: card.getAttribute('data-chip') || '',
+      plan: card.getAttribute('data-plan') || ''
+    };
+  }
+
   function openDelete() {
     var chosen = selectedCards();
-    var priority = [];
-    var erase = [];
-    var skip = [];
-    chosen.forEach(function (card) {
-      var kind = card.getAttribute('data-bulk-delete');
-      if (kind === 'priority') priority.push(rowOf(card));
-      else if (kind === 'erase') erase.push(rowOf(card));
-      else skip.push(rowOf(card, card.getAttribute('data-bulk-delete-why')));
-    });
+    var plan = window.__oqFilter.deletePlan(chosen.map(planInput));
+    var priority = plan.priority;
+    var erase = plan.erase;
+    var skip = plan.skip;
     var priRows = priority.map(function (row) {
       row.extra = feePair(row.ref);
       return row;
@@ -397,7 +492,7 @@
       : '';
     openModal({
       title: 'Delete selected?',
-      sub: 'Paid priority entries stay on record as Removed. Other rows in the first list are erased.',
+      sub: 'Paid priority entries stay on record as Removed. Everything under Deleted for good, including unconfirmed check-payment orders, is erased.',
       ok: 'Delete',
       okDisabled: true,
       body: same + listHtml('Paid priority: was the ₱100 refunded or kept?', priRows, 'ask') + listHtml('Deleted for good', erase, 'go') + listHtml('Skipped, not changed', skip, 'skip'),
@@ -697,11 +792,10 @@
       if (t.classList.contains('oc-pick-all')) {
         var pane = t.closest('.oc-pane');
         if (!pane) return;
-        toArray(pane.querySelectorAll('article.oc')).forEach(function (card) {
-          if (card.hidden) return;
-          var ref = card.getAttribute('data-ref');
-          if (t.checked) selected[ref] = 1; else delete selected[ref];
+        var rows = toArray(pane.querySelectorAll('article.oc')).map(function (card) {
+          return { ref: card.getAttribute('data-ref'), hidden: !!card.hidden };
         });
+        selected = window.__oqFilter.selectVisible(rows, selected, t.checked);
         applyFilters();
       }
     });
