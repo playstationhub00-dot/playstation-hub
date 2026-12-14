@@ -173,10 +173,13 @@
   #tab-orders .oc-more.oc-drop-up .oc-menu { top: auto; bottom: 0; }
   #tab-orders .oc-menu-btn { min-height: 48px; font-size: 15px; }
   #tab-orders .oc-choice { grid-template-columns: 1fr; }
-  #tab-orders .oc-modal { align-items: flex-end; padding: 0; }
-  #tab-orders .oc-mbox { border-radius: 18px 18px 0 0; max-height: 92vh; }
-  #tab-orders .oc-mfoot .oc-btn { flex: 1; }
+  #tab-orders .oc-modal { align-items: flex-end; padding: 0; z-index: 360; }
+  #tab-orders .oc-mbox { border-radius: 18px 18px 0 0; max-height: 92dvh; }
+  #tab-orders .oc-mfoot { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #tab-orders .oc-edit-name input { font-size: 16px; min-height: 48px; }
+  #tab-orders .oc-mfoot .oc-btn { flex: 1; min-height: 48px; }
   #tab-orders .oc-bulk-in b { flex-basis: 100%; }
   #tab-orders .oc-bulk-in .oc-btn { flex: 1; }
   #tab-orders .oc-age { margin-left: 0; }
 }
+html.fb-iab #tab-orders .oc-modal { padding-bottom: 72px; }

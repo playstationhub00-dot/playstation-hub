@@ -18,7 +18,28 @@
   }
   function $(id) { return document.getElementById(id); }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
-  function err(msg) { var el = $('ckErr'); if (!el) return; el.hidden = !msg; el.textContent = msg || ''; }
+  try {
+    if (/FBAN|FBAV|FB_IAB|FB4A|FBIOS/i.test(navigator.userAgent || '')) {
+      document.documentElement.classList.add('fb-iab');
+    }
+  } catch (e) {}
+  function scrollIntoSheet(el) {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    setTimeout(function () {
+      try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+      catch (errScroll) { try { el.scrollIntoView(true); } catch (e2) {} }
+    }, 60);
+  }
+  function err(msg) {
+    var el = $('ckErr');
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    if (!msg) return;
+    var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
+    scrollIntoSheet(field);
+    scrollIntoSheet(el);
+  }
 
   function hidePaySteps() {
     show('ckPayStep', false);
@@ -360,7 +381,7 @@
     show('ckNameWrap', true);
     show('ckChoices', true);
     var free = kind === 'line';
-    $('ckPay').hidden = true;
+    $('ckPay').hidden = free;
     $('ckMsg').hidden = free;
     $('ckJoin').hidden = !free;
     show('ckHold', false);
@@ -723,6 +744,30 @@
 
   var lineGo = $('ckLineGo');
   if (lineGo) lineGo.addEventListener('click', function () { window.checkoutJoin(); });
+  ['ckName', 'ckLineName'].forEach(function (id) {
+    var input = $(id);
+    if (!input) return;
+    input.addEventListener('focus', function () { scrollIntoSheet(input); });
+  });
+  (function bindCheckoutSheet() {
+    var sheet = root.querySelector('.ck-sheet');
+    var vv = window.visualViewport;
+    if (!sheet || !vv) return;
+    function fit() {
+      var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+      if (window.innerWidth > 820 && gap < 80) {
+        sheet.style.maxHeight = '';
+        return;
+      }
+      sheet.style.maxHeight = Math.max(240, Math.round(vv.height - 12)) + 'px';
+      if (gap > 40) {
+        var focus = document.activeElement;
+        if (focus && sheet.contains(focus)) scrollIntoSheet(focus);
+      }
+    }
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  })();
 
   function stepperHtml(step, aside) {
     var names = ['Review', 'Details', 'Pay', 'Done'];

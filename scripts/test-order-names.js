@@ -20,6 +20,14 @@ function ok(desc, fn) {
   console.log('  ok - ' + desc);
 }
 
+ok('basket storage failures cannot throw, and the name is not read from storage', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'basket.js'), 'utf8');
+  const writeFn = src.slice(src.indexOf('function write('), src.indexOf('function money'));
+  assert.ok(/try\s*\{[\s\S]*localStorage\.setItem/.test(writeFn), 'setItem stays inside try');
+  assert.ok(!/localStorage\.getItem\('ph-buyer'\)/.test(src));
+  assert.ok(src.includes('checkoutName()'));
+});
+
 ok('a customer name is trimmed and must be at least two characters', () => {
   assert.strictEqual(names.customerOrderName('  Ana Cruz  '), 'Ana Cruz');
   assert.strictEqual(names.customerOrderName(''), '');
@@ -203,6 +211,10 @@ async function main() {
 
   const home = await call('GET', '/');
   assert.ok(home.body.includes('id="checkoutFbName"'));
+  assert.ok(/id="checkoutFbName"[^>]*\brequired\b/.test(home.body));
+  assert.ok(/id="checkoutFbName"[^>]*autocomplete="name"/.test(home.body));
+  assert.ok(/id="ckName"[^>]*\brequired\b/.test(home.body));
+  assert.ok(/id="ckName"[^>]*autocomplete="name"/.test(home.body));
   assert.ok(home.body.includes('Facebook / Messenger name'));
   passed++;
   console.log('  ok - checkout asks for a Facebook / Messenger name');

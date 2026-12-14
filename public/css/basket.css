@@ -774,6 +774,15 @@ body .basket-panel > footer.basket-f {
 }
 @media (max-width: 700px) {
   .voucher-modal { align-items: flex-end; padding: 0; }
-  .voucher-sheet { width: 100%; border-radius: 18px 18px 0 0; max-height: 92vh; padding-top: 6px; }
+  .voucher-sheet {
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    max-height: 92dvh;
+    padding-top: 6px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .voucher-sheet .ck-name input { font-size: 16px; }
+  .voucher-sheet .ck-name, #checkoutNameErr { scroll-margin: 16px 0 120px; }
   .voucher-grab { display: block; width: 48px; height: 5px; border-radius: 99px; background: #6a6a6a; margin: 8px auto 4px; }
 }
+html.fb-iab .voucher-modal { padding-bottom: 72px; }
