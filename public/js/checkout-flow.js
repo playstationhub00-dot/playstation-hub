@@ -158,6 +158,20 @@
     if (name) $('ckName').value = name;
   }
 
+  function focusLineName() {
+    var field = $('ckLineName');
+    if (!field) return;
+    if (!field.value.trim()) {
+      var ids = ['resFbNameAll', 'resFbName', 'resFbNameSoon'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (el && el.value.trim()) { field.value = el.value.trim(); break; }
+      }
+    }
+    try { field.focus({ preventScroll: true }); }
+    catch (errFocus) { try { field.focus(); } catch (e2) {} }
+  }
+
   function typeNameOf(type) {
     return type === 'tr' ? 'Trophy' : type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
   }
@@ -285,6 +299,7 @@
   }
 
   function lineSuccess(info, href) {
+    err('');
     var pos = (info && info.position) || lineCounts().free;
     var s = selection();
     var n = (typeof NEXT_DAYS !== 'undefined' && NEXT_DAYS) ? NEXT_DAYS[s.type] : null;
@@ -389,6 +404,7 @@
     root.hidden = false;
     if (kind === 'line' || kind === 'priority') {
       paintLine(kind);
+      focusLineName();
       return;
     }
     paintSummary(kind);
@@ -726,6 +742,7 @@
   window.checkoutJoin = function () {
     var name = customerName();
     if (name.length < 2) { err('Enter your Facebook / Messenger name.'); return; }
+    err('');
     var s = selection();
     fetch('/api/checkout/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1038,6 +1055,8 @@
       if (!document.querySelector('.gd-dur-btn.active')) return;
       var kind = (form.querySelector('[name=kind]') || {}).value === 'queue' ? 'line' : 'priority';
       openModal(kind);
+      // The card's own submit handler would demand the hidden name field.
+      e.stopImmediatePropagation();
     }, true);
   });
 })();

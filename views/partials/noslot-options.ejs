@@ -26,7 +26,10 @@
     <input type="hidden" name="account_type" id="resType<%= suffix %>" value="">
     <input type="hidden" name="days" id="resDays<%= suffix %>" value="">
     <input type="hidden" name="kind" id="resKind<%= suffix %>" value="queue">
-    <input type="text" name="fb_name" id="resFbName<%= suffix %>" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name" aria-label="Your Facebook name">
+    <%# This name box is hidden on the game page (bridge.css). required here
+        blocks the submit event before the sheet can open, so Join the line
+        does nothing. The sheet's name field is the one the customer fills. %>
+    <input type="text" name="fb_name" id="resFbName<%= suffix %>" class="gd-order-name" placeholder="Your Facebook name" maxlength="80" autocomplete="name" aria-label="Your Facebook name">
     <button type="submit" class="gd-noslot-submit" id="noslotSubmit<%= suffix %>">Join the line</button>
   </form>
   <a id="lineAsk<%= suffix %>" class="gd-line-ask" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" data-track-source="game">💬 Have a question? <u>Message us</u></a>

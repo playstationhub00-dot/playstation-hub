@@ -4177,6 +4177,9 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
   try {
     const placed = await orders.createOrReuse(fields);
     const order = placed.order;
+    // POST /order/reserve alerts through createOrderNotified. The line sheet
+    // saves here instead, so a free join has to buzz the same way.
+    if (kind === 'line' && !placed.reused) notifyOwnerOrder(order, 'created');
     const summary = checkoutSummary(game, type, days, kind, {
       rent: rentLine, deposit: depositDue, total: amountDue + depositDue, amountDue
     });

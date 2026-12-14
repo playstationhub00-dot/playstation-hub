@@ -729,10 +729,19 @@ function updateReserveLinks() {
   });
 }
 
+// The line card's name box is display:none. A check against it focuses a
+// field the customer cannot see and never reaches the sheet.
+function reserveNameIsShown(input) {
+  if (!input || typeof window.getComputedStyle !== 'function') return !!input;
+  const style = window.getComputedStyle(input);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
 function handleReserveFormSubmit(e, valMsgId) {
   const form = e.target && e.target.closest ? e.target.closest('form') : null;
   const nameInput = form && form.querySelector('[name="fb_name"]');
-  if (!nameInput || nameInput.value.trim().length < 2) {
+  const nameMissing = !nameInput || (reserveNameIsShown(nameInput) && nameInput.value.trim().length < 2);
+  if (nameMissing) {
     e.preventDefault();
     const msg = 'Enter your Facebook / Messenger name.';
     const ids = valMsgId ? [valMsgId] : ['reserveValidationMsg1', 'reserveValidationMsg2'];
