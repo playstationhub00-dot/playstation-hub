@@ -8,7 +8,7 @@ const sharp = require('sharp');
 const session = require('express-session');
 const sessionStore = require('./lib/session-store');
 const computeAvailability = require('./lib/availability');
-const { imageFileFilter } = require('./lib/upload-filters');
+const { imageFileFilter, extensionForUpload, acceptBrandImage } = require('./lib/upload-filters');
 const buyTypeSellable = computeAvailability.buyTypeSellable;
 const buyOption = computeAvailability.buyOption;
 const orders = require('./lib/orders');
@@ -434,7 +434,11 @@ if (db.get('games').size().value() === 0) {
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
+  filename: (req, file, cb) => {
+    const ext = extensionForUpload(file);
+    if (!ext) return cb(Object.assign(new Error('unsupported image type'), { code: 'BAD_FILE_TYPE' }));
+    cb(null, Date.now() + ext);
+  }
 });
 const upload = multer({
   storage,
@@ -449,8 +453,14 @@ const uploadPosterBg = multer({
   limits: { fileSize: 20 * 1024 * 1024 }
 });
 // Promo media (homepage promo poster/video) — accepts images or short video clips.
+// Own storage so payment QR uploads keep the name they had. The `upload`
+// instance above is what game covers and the logo form use.
+const paymentMediaStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadsDir),
+  filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
+});
 const uploadPromoMedia = multer({
-  storage,
+  storage: paymentMediaStorage,
   fileFilter: (req, file, cb) => cb(null, /jpeg|jpg|png|gif|webp|mp4|webm|ogg/.test(file.mimetype)),
   limits: { fileSize: 20 * 1024 * 1024 }
 });
@@ -9416,34 +9426,59 @@ app.post('/admin/change-password', requireAuth, (req, res) => {
   res.redirect('/admin?msg=password_changed');
 });
 
+function discardUpload(file) {
+  if (!file || !file.path) return;
+  try { fs.unlinkSync(file.path); } catch (e) {}
+}
+
+function takeBrandImage(file) {
+  if (!file) return { ok: true, ext: '' };
+  let bytes = null;
+  try { bytes = fs.readFileSync(file.path); } catch (e) { bytes = null; }
+  const decided = acceptBrandImage(file, bytes);
+  if (!decided.ok) {
+    discardUpload(file);
+    return { ok: false, ext: '' };
+  }
+  return decided;
+}
+
 app.post('/admin/site-settings', requireAuth, upload.fields([{ name: 'logo', maxCount: 1 }, { name: 'favicon', maxCount: 1 }]), (req, res) => {
   const { title } = req.body;
   const existing = getSiteSettings();
   let logo_path = existing.logo_path;
   let favicon_path = existing.favicon_path || '/favicon.svg';
+  let logoInvalid = false;
+  let faviconInvalid = false;
 
-  // Handle favicon upload
+  // Favicon and logo keep the short cache (UNVERSIONED_UPLOAD_NAMES) by
+  // staying on favicon-custom.<ext> / logo-custom.<ext>. The extension is the
+  // image type, not the name the browser sent. A script or any non-image is
+  // deleted and the stored path is left as it was.
   const faviconFile = req.files && req.files['favicon'] && req.files['favicon'][0];
   if (faviconFile) {
-    const ext = path.extname(faviconFile.originalname) || '.png';
-    const destName = 'favicon-custom' + ext;
-    const dest = path.join(uploadsDir, destName);
-    fs.renameSync(faviconFile.path, dest);
-    favicon_path = '/uploads/' + destName;
+    const decided = takeBrandImage(faviconFile);
+    if (!decided.ok) {
+      faviconInvalid = true;
+    } else {
+      const destName = 'favicon-custom' + decided.ext;
+      const dest = path.join(uploadsDir, destName);
+      fs.renameSync(faviconFile.path, dest);
+      favicon_path = '/uploads/' + destName;
+    }
   }
 
-  // Handle logo upload. Still saved as logo-custom<ext> so a replacement
-  // keeps the short cache (UNVERSIONED_UPLOAD_NAMES) instead of a year-long
-  // immutable one. getSiteSettings() above rewrites that historical name to
-  // the built-in wordmark only while logo_builtin_at is unset, which this
-  // request already stamped. A file chosen here is stored and kept.
   const logoFile = req.files && req.files['logo'] && req.files['logo'][0];
   if (logoFile) {
-    const ext = path.extname(logoFile.originalname) || '.png';
-    const destName = 'logo-custom' + ext;
-    const dest = path.join(uploadsDir, destName);
-    fs.renameSync(logoFile.path, dest);
-    logo_path = '/uploads/' + destName;
+    const decided = takeBrandImage(logoFile);
+    if (!decided.ok) {
+      logoInvalid = true;
+    } else {
+      const destName = 'logo-custom' + decided.ext;
+      const dest = path.join(uploadsDir, destName);
+      fs.renameSync(logoFile.path, dest);
+      logo_path = '/uploads/' + destName;
+    }
   }
 
   // Hero background and section spacing are no longer edited. The stored
@@ -9456,6 +9491,8 @@ app.post('/admin/site-settings', requireAuth, upload.fields([{ name: 'logo', max
     const patch = siteCopy.readForm(req.body);
     db.set('site_settings.copy', Object.assign({}, prev, { hours: patch.hours, email: patch.email })).write();
   }
+  if (logoInvalid) return res.redirect('/admin?tab=settings&section=site&msg=logo_invalid');
+  if (faviconInvalid) return res.redirect('/admin?tab=settings&section=site&msg=favicon_invalid');
   res.redirect('/admin?tab=settings&section=site&msg=settings_saved');
 });
 
@@ -9525,8 +9562,9 @@ app.post('/admin/themes', requireAuth, upload.fields(themes.IDS.map(id => ({ nam
 // Hero Slides
 app.post('/admin/hero-slides/upload', requireAuth, upload.single('slide_image'), (req, res) => {
   if (!req.file) return res.redirect('/admin?msg=no_file');
-  const ext = path.extname(req.file.originalname).toLowerCase();
-  const destName = 'slide_' + Date.now() + ext;
+  const decided = takeBrandImage(req.file);
+  if (!decided.ok) return res.redirect('/admin?tab=content&msg=bad_file_type#sec-hero-slider');
+  const destName = 'slide_' + Date.now() + decided.ext;
   const destPath = path.join(uploadsDir, destName);
   fs.renameSync(req.file.path, destPath);
   const slides = db.get('site_settings.hero_slides').value() || [];

@@ -2,14 +2,18 @@
   // Header / footer / hero wordmark. Stock paths (missing, the old SVG, or
   // /uploads/logo-custom.* before the one-time migration) render the built-in
   // transparent files. After site_settings.logo_builtin_at is set, logo-custom.*
-  // is an admin upload and is shown as stored. Keep this in lockstep with
-  // lib/brand-logo.js — scripts/test-brand-logo.js compares the two.
+  // is an admin upload and is shown as stored — but only for png/jpg/jpeg/webp/gif.
+  // Any other extension (a .js probe stored as the logo) uses the built-in
+  // wordmark. Keep this in lockstep with lib/brand-logo.js —
+  // scripts/test-brand-logo.js compares the two.
   var _s = (typeof settings !== 'undefined' && settings) ? settings : {};
   var _path = _s.logo_path || '';
+  var _pathOnly = String(_path).split('?')[0].split('#')[0];
   var _stamped = !!_s.logo_builtin_at;
   var _legacy = !_path || _path === '/logo.svg' || _path === '/logo.png' || /^\/uploads\/logo-custom\.[A-Za-z0-9]+$/.test(_path);
   var _builtin = _path === '/logo-hub-light.png' || _path === '/logo-hub-light-4x.png' || _path === '/logo-hub-dark.png' || _path === '/logo-hub-dark-4x.png';
-  var _stock = _builtin || !_path || (_legacy && !_stamped);
+  var _safeExt = /\.(png|jpe?g|webp|gif)$/i.test(_pathOnly);
+  var _stock = _builtin || !_path || !_safeExt || (_legacy && !_stamped);
   var _themeLogo = (typeof siteTheme !== 'undefined' && siteTheme && siteTheme.logo) ? siteTheme.logo : '';
   var _variant = (typeof logoVariant !== 'undefined' && logoVariant) ? logoVariant : (_themeLogo || 'light');
   var _src, _srcset, _w, _h;
