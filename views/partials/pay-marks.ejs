@@ -2,6 +2,15 @@
   // The methods payWith() lists, each with its logo. Empty when none are on.
   const rows = (typeof payMarks === 'function') ? payMarks(typeof settings !== 'undefined' ? settings : null) : [];
   const markSize = (typeof size !== 'undefined' && size === 'sm') ? 'sm' : 'md';
+  // Game-page "Pay with" row only. Other lists keep the pay-logos order.
+  if (typeof payNamed !== 'undefined' && payNamed) {
+    const payOrder = { gcash: 0, maya: 1, qrph: 2, paypal: 3, bank: 4 };
+    rows.sort(function (a, b) {
+      const ai = Object.prototype.hasOwnProperty.call(payOrder, a.key) ? payOrder[a.key] : 99;
+      const bi = Object.prototype.hasOwnProperty.call(payOrder, b.key) ? payOrder[b.key] : 99;
+      return ai - bi;
+    });
+  }
 %>
 <% if (rows.length) { %>
 <div class="pay-marks"><% rows.forEach(function (m) { %><%- include('pay-chip', { key: m.key, label: m.label, logo: m.src, alt: m.alt, size: markSize }) %><% }) %></div>

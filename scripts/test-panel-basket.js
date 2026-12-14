@@ -240,6 +240,7 @@ async function main() {
     page.run("selectedType = 'nt'; selectedDays = 30; updateCtaState();");
     assert.strictEqual(page.els.ctaBtn.disabled, false);
     assert.strictEqual(page.els.ctaBtn.textContent, 'Add to basket — ₱699');
+    assert.ok(String(page.els.ctaBtn.innerHTML).includes('gd-basket-icon'));
     assert.ok(!page.els.ctaBtn.classList.contains('gd-cta-wait'));
     page.run('addRentToBasket()');
     assert.deepStrictEqual(page.lines(), [{ id: 101, type: 'nt', days: 30 }]);
@@ -357,6 +358,14 @@ async function main() {
     assert.strictEqual(open.status, 200, open.body.slice(0, 240));
     const rent = sliceBetween(open.body, 'id="rentPanel"', '<!-- /rentPanel -->');
     assert.ok(rent.includes('onclick="addRentToBasket()"'));
+    assert.ok(rent.includes('id="totalBreak"') && rent.includes('>Pay with</span>'));
+    const payStart = rent.indexOf('gd-pay-with');
+    const payWith = rent.slice(payStart, rent.indexOf('</form>', payStart));
+    const payAt = ['GCash', 'Maya', 'PayPal', 'Bank transfer'].map(name => payWith.indexOf(name));
+    assert.ok(payAt.every((at, i) => at > (i ? payAt[i - 1] : -1)), payWith);
+    assert.ok(!rent.includes('Total to send'));
+    assert.ok(open.body.includes('class="gp-tabs gp-acc"') && open.body.includes('aria-expanded="false"'));
+    assert.ok(open.body.includes('Play it now for a fraction of the price'));
     assert.ok(!rent.includes("checkoutOpen('rent')"));
     assert.ok(!rent.includes('id="voucherToggle"'));
     assert.ok(!rent.includes('id="voucherBox"'));

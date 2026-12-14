@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/css/game-psn.css?v=<%= assetV %>">
   <link rel="stylesheet" href="/css/game-page.css?v=<%= assetV %>">
 </head>
-<body class="gd-page-booking-v2 gp-redesign hub gd-compact">
+<body class="gd-page-booking-v2 gp-redesign hub gd-compact gd-single-total">
 <%- include('partials/announcement') %>
 <%- include('partials/nav', { active: 'browse' }) %>
 
@@ -218,8 +218,10 @@
         <% } %>
       </div>
 
-      <!-- ══ PRICE HEADER: shared by rent and buy modes ══ -->
-      <div class="gd-price-header">
+      <!-- Price header stays in the DOM for the from-price and buy figures the
+           scripts already read. The card no longer shows it: the TOTAL below
+           is the only rent figure. -->
+      <div class="gd-price-header" hidden>
         <div>
           <div class="gd-ph-amount">
             <span id="phAmount" data-default-amount="<%= gdFromPrice %>" data-default-buy-amount="<%= gdBuyFromPrice %>">₱<%= gdFromPrice %></span>
@@ -305,15 +307,38 @@
         <p class="gd-muted" id="gdTrial"><% if (ntAvail) { %>Non-Trophy: free 3-hour trial, no deposit.<% } %><% if (!showPs4) { %> PS4 Primary not offered.<% } %></p>
         <% } %>
 
-        <div class="gd-total-box" id="totalBox">
-          <div class="gd-total-rows" id="totalRows"></div>
-          <div class="gd-total-final">
-            <span>Total to send</span>
-            <span id="totalFinal"></span>
-          </div>
+        <div class="gd-total-box gd-total-card" id="totalBox">
+          <div class="gd-total-tag" id="totalTag" hidden></div>
+          <div class="gd-total-amount" id="totalFinal"></div>
+          <div class="gd-total-break" id="totalBreak" hidden></div>
+          <div class="gd-total-rows" id="totalRows" hidden></div>
           <div class="gd-total-refund" id="totalRefund" style="display:none;"></div>
           <div class="gd-total-hint" id="totalHint" style="display:none;"></div>
         </div>
+
+        <% if (!allUnavail) { %>
+        <div id="gdOrderBlock">
+          <form method="POST" action="/order/create" class="gd-order-form" id="gdOrderForm" data-order-once>
+            <input type="hidden" name="game_id" value="<%= game.id %>">
+            <%- include('partials/order-token') %>
+            <input type="hidden" name="account_type" id="orderType" value="">
+            <input type="hidden" name="days" id="orderDays" value="">
+            <input type="hidden" name="promo_code" id="orderPromoCode" value="">
+            <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
+            <label class="gd-agree">
+              <input type="checkbox" name="agree_rules" required>
+              <span>I agree to the rental rules. Trophy and PS4 Primary include a ₱<%= promo.deposit || 0 %> refundable deposit and ₱<%= promo.late_fee_per_day != null ? promo.late_fee_per_day : 20 %> per late day. Non-Trophy has no deposit and no late fee.<% if (ntAvail) { %> The Non-Trophy free trial is 3 hours.<% } %></span>
+            </label>
+            <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="addRentToBasket()">Pick an account type</button>
+            <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
+            <div class="gd-pay-area gd-pay-with">
+              <span class="gd-pay-with-label">Pay with</span>
+              <%- include('partials/pay-marks', { payNamed: true, size: 'sm' }) %>
+            </div>
+          </form>
+        </div>
+        <% } %>
+        <%- include('partials/bp-trust') %>
 
         <!-- PRIMARY: Messenger. It always opens, whatever has (or has not) been
              picked; a picked type and duration just fill in the message.
@@ -386,30 +411,8 @@
           <% } %>
         </div>
         <% if (!allUnavail) { %>
-        <div id="gdOrderBlock">
-          <form method="POST" action="/order/create" class="gd-order-form" id="gdOrderForm" data-order-once>
-            <input type="hidden" name="game_id" value="<%= game.id %>">
-            <%- include('partials/order-token') %>
-            <input type="hidden" name="account_type" id="orderType" value="">
-            <input type="hidden" name="days" id="orderDays" value="">
-            <input type="hidden" name="promo_code" id="orderPromoCode" value="">
-            <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
-            <label class="gd-agree">
-              <input type="checkbox" name="agree_rules" required>
-              <span>I agree to the rental rules. Trophy and PS4 Primary include a ₱<%= promo.deposit || 0 %> refundable deposit and ₱<%= promo.late_fee_per_day != null ? promo.late_fee_per_day : 20 %> per late day. Non-Trophy has no deposit and no late fee.<% if (ntAvail) { %> The Non-Trophy free trial is 3 hours.<% } %></span>
-            </label>
-            <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="addRentToBasket()">Pick an account type</button>
-            <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
-          </form>
-          <div class="gd-pay-area">
-            <%- include('partials/pay-marks') %>
-          </div>
-        </div>
-        <% } %>
-        <% if (!allUnavail) { %>
         <a href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener" class="gd-ask" id="ctaMsgAsk" data-track-source="game">or message us on Facebook instead</a>
         <% } %>
-        <%- include('partials/bp-trust') %>
 
         <% if (!allUnavail) { %>
         <div id="ctaValidationMsg" style="display:none;text-align:center;margin-top:0.5rem;font-size:0.82rem;color:#ef4444;font-weight:600;"></div>
@@ -555,17 +558,38 @@
 
     <%- include('partials/game-film', { images: gpFilm, title: game.title, filmTitle: 'Screenshots', filmClass: gdPsn.hideGallery ? 'gp-gal' : 'rsv-gallery-section' }) %>
 
-    <div class="gp-tabs" id="gpTabs">
-      <div class="gp-tablist gd-tabs" role="tablist">
-        <button type="button" class="gp-tab gd-tab on" id="gpTabBefore" role="tab" aria-selected="true" onclick="gpTab('gpPaneBefore', this)">Why rent it</button>
-        <button type="button" class="gp-tab gd-tab" id="gpTabSignin" role="tab" aria-selected="false" onclick="gpTab('gpPaneSignin', this)">Sign-in</button>
-        <button type="button" class="gp-tab gd-tab" role="tab" aria-selected="false" onclick="gpTab('gpPaneFaq', this)">FAQ<% if (gdSeo.faqs && gdSeo.faqs.length) { %> (<%= gdSeo.faqs.length %>)<% } %></button>
-        <button type="button" class="gp-tab gd-tab" role="tab" aria-selected="false" onclick="gpTab('gpPaneReviews', this)">Reviews</button>
+    <%
+      const gdRec = (typeof recommend !== 'undefined' && recommend) ? recommend : null;
+      const gdStats = (typeof reviewStats !== 'undefined' && reviewStats) ? reviewStats : null;
+      const gdReviewN = (typeof reviews !== 'undefined' && reviews) ? reviews.length : 0;
+      let gdReviewSum = 'What renters say';
+      if (gdRec && gdRec.total > 0) gdReviewSum = gdRec.pct + '% would recommend · ' + gdRec.total + (gdRec.total === 1 ? ' review' : ' reviews');
+      else if (gdStats && gdStats.count > 0) gdReviewSum = Number(gdStats.average).toFixed(1) + ' · ' + gdStats.count + (gdStats.count === 1 ? ' review' : ' reviews');
+      else if (gdReviewN > 0) gdReviewSum = gdReviewN + (gdReviewN === 1 ? ' review' : ' reviews');
+      const gdChevron = '<svg class="gp-acc-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    %>
+    <div class="gp-tabs gp-acc" id="gpTabs">
+      <div class="gp-acc-item">
+        <button type="button" class="gp-acc-btn" id="gpTabBefore" aria-expanded="false" aria-controls="gpPaneBefore" onclick="gpAccToggle(this)">
+          <span class="gp-acc-copy">
+            <span class="gp-acc-title">Why rent it</span>
+            <span class="gp-acc-sum">Play it now for a fraction of the price</span>
+          </span>
+          <%- gdChevron %>
+        </button>
+        <div class="gp-pane gd-panel gp-acc-panel" id="gpPaneBefore" role="region" aria-labelledby="gpTabBefore" hidden>
+          <%- include('partials/why-rent', { showTrophy: hasTrophy, deposit: promo.deposit || 0, showPs4: showPs4, recommend: (typeof recommend !== 'undefined' ? recommend : null), renterCount: (typeof renterCount !== 'undefined' ? renterCount : null), skipTrust: true }) %>
+        </div>
       </div>
-      <div class="gp-pane gd-panel" id="gpPaneBefore">
-        <%- include('partials/why-rent', { showTrophy: hasTrophy, deposit: promo.deposit || 0, showPs4: showPs4, recommend: (typeof recommend !== 'undefined' ? recommend : null), renterCount: (typeof renterCount !== 'undefined' ? renterCount : null) }) %>
-      </div>
-      <div class="gp-pane gd-panel" id="gpPaneSignin" hidden>
+      <div class="gp-acc-item">
+        <button type="button" class="gp-acc-btn" id="gpTabSignin" aria-expanded="false" aria-controls="gpPaneSignin" onclick="gpAccToggle(this)">
+          <span class="gp-acc-copy">
+            <span class="gp-acc-title">Sign-in</span>
+            <span class="gp-acc-sum">QR sign-in on Messenger, no password shared</span>
+          </span>
+          <%- gdChevron %>
+        </button>
+        <div class="gp-pane gd-panel gp-acc-panel" id="gpPaneSignin" role="region" aria-labelledby="gpTabSignin" hidden>
         <div class="how-mini">
           <div class="how-step"><div class="num">STEP 1</div><h3>Place the order</h3><p>Pick an account type and Weekly or Monthly. You’ll get an order page with your reference number.</p></div>
           <div class="how-step"><div class="num">STEP 2</div><h3>Pay</h3><p>QR Ph or PayPal on that page when they’re on. GCash, Maya, and bank transfer stay on Messenger.</p></div>
@@ -573,8 +597,17 @@
           <div class="how-step"><div class="num">STEP 4</div><h3>Play or swap</h3><p>Trophy: enable Console Sharing. Non-Trophy: play on our account. A free 3-hour trial applies when a Non-Trophy slot is open.</p></div>
         </div>
         <p class="how-note"><a href="/how-to-sign-in">Full sign-in steps</a></p>
+        </div>
       </div>
-      <div class="gp-pane gd-panel" id="gpPaneFaq" hidden>
+      <div class="gp-acc-item">
+        <button type="button" class="gp-acc-btn" id="gpTabFaq" aria-expanded="false" aria-controls="gpPaneFaq" onclick="gpAccToggle(this)">
+          <span class="gp-acc-copy">
+            <span class="gp-acc-title">FAQ</span>
+            <span class="gp-acc-sum">Deposits, game changes, refunds</span>
+          </span>
+          <%- gdChevron %>
+        </button>
+        <div class="gp-pane gd-panel gp-acc-panel" id="gpPaneFaq" role="region" aria-labelledby="gpTabFaq" hidden>
         <% if (gdSeo.faqs && gdSeo.faqs.length) { %>
         <section class="gd-faq" id="game-faq">
           <h2 class="gd-faq-title"><%= game.title %> rental FAQ</h2>
@@ -586,10 +619,23 @@
         <% } else { %>
         <p class="gp-details-copy">Deposit, payment, and how to sign in are on the <a href="/faq">FAQ</a>.</p>
         <% } %>
+        </div>
       </div>
-      <div class="gp-pane gd-panel" id="gpPaneReviews" hidden>
-        <%- include('partials/review-block', { reviews: reviews, reviewStats: reviewStats, recommend: (typeof recommend !== 'undefined' ? recommend : null), reviewBadge: reviewBadge, reviewDisplayName: reviewDisplayName }) %>
+      <div class="gp-acc-item">
+        <button type="button" class="gp-acc-btn" id="gpTabReviews" aria-expanded="false" aria-controls="gpPaneReviews" onclick="gpAccToggle(this)">
+          <span class="gp-acc-copy">
+            <span class="gp-acc-title">Reviews</span>
+            <span class="gp-acc-sum"><%= gdReviewSum %></span>
+          </span>
+          <%- gdChevron %>
+        </button>
+        <div class="gp-pane gd-panel gp-acc-panel" id="gpPaneReviews" role="region" aria-labelledby="gpTabReviews" hidden>
+          <%- include('partials/review-block', { reviews: reviews, reviewStats: reviewStats, recommend: (typeof recommend !== 'undefined' ? recommend : null), reviewBadge: reviewBadge, reviewDisplayName: reviewDisplayName }) %>
+        </div>
       </div>
+    </div>
+    <div class="gp-acc-trust">
+      <%- include('partials/why-rent-trust') %>
     </div>
 
     <% if (gdPsn.media.length) { %>
@@ -608,6 +654,7 @@
     <div class="gd-sb-info">
       <div class="gd-sb-kicker" id="gdSbKicker">From</div>
       <div class="gd-sb-amount" id="gdSbAmount">₱<%= gdFromPrice %></div>
+      <div class="gd-sb-deposit" id="gdSbDeposit"></div>
       <div class="gd-sb-code" id="gdSbCode"></div>
     </div>
     <button type="button" class="gd-sb-btn" id="gdSbBtn" onclick="handleStickyBarClick()"><%= allUnavail ? 'Join the line' : 'Rent now' %></button>
