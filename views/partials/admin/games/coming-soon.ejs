@@ -12,6 +12,16 @@
     return label + ' ' + csBit(weekly) + ' weekly · ' + csBit(monthly) + ' monthly';
   };
 %>
+<% const csReady = csRows.filter(u => u.ready); %>
+<% if (csReady.length) { %>
+<div class="gm-cs-hint" id="releasedComingSoon">
+  <b>Released but still marked Coming soon</b>
+  <p>These dates have passed in the Philippines. Customers see them as out now. Release each one when the accounts are ready, or leave it if you still need to set slots up.</p>
+  <ul>
+    <% csReady.forEach(u => { %><li><%= u.title %> — out since <%= u.outSince %></li><% }) %>
+  </ul>
+</div>
+<% } %>
 <% if (!csRows.length) { %>
 <div class="gm-empty">No upcoming games. Use + Add New → Upcoming Game.</div>
 <% } else { %>
@@ -25,7 +35,7 @@
         <div class="gm-title"><%= u.title %></div>
         <div class="gm-sub"><%= u.platform %> · <span class="gm-soon-tag">Coming soon</span></div>
         <% if (u.reserved) { %><div class="gm-cs-reserved"><%= u.reserved %> reserved</div><% } %>
-        <% if (u.ready) { %><div class="gm-cs-ready">📅 Out since <%= u.outSince %> — ready to release</div><% } %>
+        <% if (u.ready) { %><div class="gm-cs-ready">📅 Out since <%= u.outSince %> — ready to release. Released but still marked Coming soon.</div><% } %>
       </div>
     </div>
     <div class="gm-c-release"><%= u.releaseLabel %></div>

@@ -18,6 +18,11 @@
 //
 // See docs/superpowers/specs/2026-10-11-buy-game-shop-design.md.
 (function (root) {
+  var homeSearch = null;
+  if (typeof module !== 'undefined' && module.exports) {
+    try { homeSearch = require('./home-search-core'); } catch (e) { homeSearch = null; }
+  } else if (root && root.HomeSearchCore) homeSearch = root.HomeSearchCore;
+
   var TABS = [
     ['all', 'All games'], ['best-sellers', 'Best sellers'], ['ready-today', 'Ready today'], ['box-sets', 'Box sets'],
     ['under-1000', 'Under ₱1,000'], ['1000-1999', '₱1,000 – ₱1,999'], ['2000-up', '₱2,000 and up']
@@ -196,6 +201,7 @@
   }
 
   function searchHit(text, s) {
+    if (homeSearch && homeSearch.matches) return homeSearch.matches(text, s && s.search);
     var q = s.search.toLowerCase();
     return !q || String(text).toLowerCase().indexOf(q) >= 0;
   }

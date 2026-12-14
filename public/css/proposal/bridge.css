@@ -1277,8 +1277,8 @@ body.gp-redesign.hub .gd-about:not(.is-open) {
 }
 body.gp-redesign.hub .gd-about.is-open { display: block; }
 body.gp-redesign.hub .gd-about-more {
-  margin-top: 4px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: #F5B800; font-weight: 700; font-size: 14px;
+  margin-top: 4px; padding: 12px 0; border: 0; background: none; cursor: pointer;
+  color: #F5B800; font-weight: 700; font-size: 15px; min-height: 44px;
 }
 body.gp-redesign.hub .gd-about-more[hidden] { display: none !important; }
 body.gp-redesign.hub .gp-trailer { grid-column: 1; }
@@ -2053,7 +2053,7 @@ body.gp-redesign.hub .bp-voucher-toggle {
 .ck-modal [hidden] { display: none !important; }
 .ck-sheet { width: min(460px, 100%); max-height: min(90vh, 980px); overflow: auto; background: #14120c; border: 1.5px solid #F5B800; border-radius: 16px; padding: 18px 16px 16px; position: relative; color: #fff; }
 .ck-sheet.ck-paying { width: min(560px, 100%); }
-.ck-x { position: absolute; top: 8px; right: 8px; z-index: 3; width: 36px; height: 36px; background: none; border: 0; color: #fff; font-size: 22px; line-height: 36px; cursor: pointer; }
+.ck-x { position: sticky; top: 0; right: 8px; z-index: 5; width: 44px; height: 44px; margin-left: auto; background: rgba(17,17,17,0.92); border: 0; color: #fff; font-size: 22px; line-height: 44px; cursor: pointer; }
 .ck-hold { display: inline-flex; align-items: center; gap: 6px; color: #F5B800; font-weight: 800; margin: 0 36px 10px 0; background: #2a2208; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
 .ck-hold[hidden] { display: none !important; }
 .ck-sheet h2, .ck-sheet h3 { margin: 0 0 8px; }

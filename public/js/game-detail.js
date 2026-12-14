@@ -458,7 +458,7 @@ function updateOwnStripRent() {
   const name = selectedType === 'tr' ? 'Trophy' : 'Non-Trophy';
   strip.querySelectorAll('.ud-own-type').forEach(el => { el.textContent = name; });
   const go = document.getElementById('gdOwnGo');
-  if (go) go.textContent = 'Buy ₱' + price + ' →';
+  if (go) go.textContent = 'Buy ₱' + Number(price).toLocaleString('en-US') + ' →';
 }
 
 function ownInsteadRent() {
@@ -641,9 +641,16 @@ function syncStickyBar() {
     aEl.textContent = '₱' + (amtEl ? amtEl.dataset.defaultAmount : '0');
   } else {
     const rt = chargedRent(selectedType, selectedDays);
-    bEl.textContent = 'Rent now · ₱' + rt.total;
-    kEl.textContent = 'Your total';
-    aEl.textContent = '₱' + rt.total;
+    const rentPart = rt.base - rt.discount;
+    if (rt.deposit > 0) {
+      bEl.textContent = 'Rent now';
+      kEl.textContent = 'Your total';
+      aEl.textContent = '₱' + rentPart + ' + ₱' + rt.deposit + ' deposit';
+    } else {
+      bEl.textContent = 'Rent now · ₱' + rt.total;
+      kEl.textContent = 'Your total';
+      aEl.textContent = '₱' + rt.total;
+    }
     const note = document.getElementById('gdSbCode');
     if (note) note.textContent = rt.voucher && rt.discount > 0 ? rt.code + ' −₱' + rt.discount : '';
   }

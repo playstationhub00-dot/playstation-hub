@@ -36,9 +36,8 @@
     el.hidden = !msg;
     el.textContent = msg || '';
     if (!msg) return;
-    var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
-    scrollIntoSheet(field);
-    scrollIntoSheet(el);
+    var sheet = root.querySelector('.ck-sheet');
+    if (sheet) sheet.scrollTop = 0;
   }
 
   function hidePaySteps() {
@@ -241,7 +240,7 @@
       : 'Free · wait your turn · nothing due today';
     $('ckLinePill').textContent = kind === 'priority'
       ? '₱100 is taken off your next rent'
-      : 'No slot held · free line takes no slot';
+      : 'Free line: no slot is held until it\'s your turn.';
     var cover = root.dataset.cover ? '<img src="' + esc(root.dataset.cover) + '" alt="">' : '';
     $('ckLineGame').innerHTML = cover + '<div><b>' + esc(root.dataset.title) + '</b><span>' +
       esc(typeNameOf(s.type)) + ' · ' + (Number(s.days) === 7 ? 'Weekly' : 'Monthly') + '</span></div>';
@@ -267,7 +266,7 @@
       $('ckLineGo').hidden = true;
       $('ckLineChoices').hidden = false;
       $('ckLineChoices').innerHTML =
-        '<button type="button" class="ck-choice" id="ckLinePay"><b>Pay on the website</b><span>GCash, Maya, QR Ph, PayPal or bank transfer. Then upload a screenshot.</span></button>' +
+        '<button type="button" class="ck-choice" id="ckLinePay"><b>Pay on the website</b><span>' + esc(root.dataset.pay || 'Pay on the website, then upload a screenshot.') + '</span></button>' +
         '<button type="button" class="ck-choice" id="ckLineMsg"><b>Message us on Messenger</b><span>We save the reservation first, then open Messenger.</span></button>';
       $('ckLineFoot').textContent = '';
     } else {
@@ -425,6 +424,7 @@
         '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
     }
     startClock(res.j.hold_expires_at);
+    paintHoldRef();
   }
 
   // The order is created only after a real name. Opening the modal used to
@@ -477,7 +477,7 @@
 
   function realMethods() {
     return (session && session.methods || []).filter(function (m) {
-      return m && !m.example && (m.account_number || m.qr_image);
+      return m && !m.example && (m.key === 'qrph' || m.account_number || m.qr_image);
     });
   }
 
@@ -497,10 +497,26 @@
     if ($('ckSubmitNote')) $('ckSubmitNote').hidden = false;
   }
 
+  function paintHoldRef() {
+    var ref = session && session.ref;
+    var el = $('ckHoldRef');
+    if (el) {
+      el.textContent = ref || '';
+      el.hidden = !ref;
+    }
+    var hold = $('ckHold');
+    if (hold && ref) hold.hidden = false;
+  }
+
   function renderMethods(methods) {
     $('ckMethods').hidden = false;
     show('ckChoices', false);
-    $('ckMethods').innerHTML = '<button type="button" class="ck-back" onclick="checkoutBack()">Back to choices</button>' +
+    show('ckNameWrap', false);
+    paintHoldRef();
+    var refLine = (session && session.ref)
+      ? '<p class="ck-hold-ref">Your reference <b>' + esc(session.ref) + '</b></p>'
+      : '';
+    $('ckMethods').innerHTML = refLine + '<button type="button" class="ck-back" onclick="checkoutBack()">Back to choices</button>' +
       methods.map(function (m) {
         return '<button type="button" class="ck-method" data-key="' + esc(m.key) + '"><b>' + esc(m.label) + '</b><span>' + esc(m.hint) + '</span></button>';
       }).join('');

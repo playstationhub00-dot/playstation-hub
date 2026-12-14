@@ -1,3 +1,4 @@
+<% if (typeof fixTitle !== 'function') { fixTitle = function (s) { return s; }; } %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -45,7 +46,7 @@
         <span class="shop-slide-shade"></span>
         <span class="shop-slide-body">
           <span class="shop-kicker">Spotlight · own it forever</span>
-          <span class="shop-slide-title"><%= isBox ? it.name : it.title %></span>
+          <span class="shop-slide-title"><%= fixTitle(isBox ? it.name : it.title) %></span>
           <span class="shop-slide-meta">
             <% if (isBox) { %><%= it.gameCount %> game<%= it.gameCount !== 1 ? 's' : '' %> on one account<% } else { %><%= it.platform %><%= it.genre ? ' · ' + it.genre : '' %>
             <span class="shop-stock <%= it.ready ? 'shop-in' : 'shop-wait' %>"><%= it.ready ? 'In stock' : 'Set up on order' %></span><% } %>

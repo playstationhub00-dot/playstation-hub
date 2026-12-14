@@ -72,8 +72,12 @@
     </label>
     <p class="bv-err" id="checkoutNameErr" hidden></p>
     <button type="button" class="basket-checkout" id="voucherContinue">Continue to payment</button>
-    <p class="voucher-pay">You'll pay with GCash, Maya, QR Ph, PayPal or bank transfer.</p>
-    <div class="voucher-chips" aria-hidden="true"><span>GCash</span><span>Maya</span><span>QR Ph</span><span>PayPal</span><span>Bank transfer</span></div>
+    <%
+      const basketPay = (typeof payWith === 'function') ? payWith(typeof settings !== 'undefined' ? settings : null) : 'Pay with GCash, Maya, PayPal or bank transfer.';
+      const basketPayLabels = (typeof payMethodLabels === 'function') ? payMethodLabels(typeof settings !== 'undefined' ? settings : null) : ['GCash', 'Maya', 'PayPal', 'bank transfer'];
+    %>
+    <p class="voucher-pay"><%= basketPay %></p>
+    <div class="voucher-chips" aria-hidden="true"><% basketPayLabels.forEach(function (label) { %><span><%= label %></span><% }) %></div>
   </div>
 </div>
 <div class="free-modal" id="freeModal" hidden>

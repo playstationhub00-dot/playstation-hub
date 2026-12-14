@@ -158,6 +158,13 @@
   input.addEventListener('blur', function () { if (!String(input.value || '').trim()) resumeType(); });
   armType();
   input.addEventListener('input', function () { load(render); render(); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var q = String(input.value || '').trim();
+    if (!q) return;
+    window.location.href = '/search?q=' + encodeURIComponent(q);
+  });
   dim.addEventListener('click', close);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   document.addEventListener('click', function (e) { if (!e.target.closest('.hs-box')) close(); });

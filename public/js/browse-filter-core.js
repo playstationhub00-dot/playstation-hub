@@ -382,13 +382,11 @@
   }
 
   function searchHit(text, s) {
+    if (homeSearch && homeSearch.matches) return homeSearch.matches(text, s && s.search);
     var q = fold(s.search);
     if (!q) return true;
     var hay = fold(text);
-    if (hay.indexOf(q) >= 0) return true;
-    // "cod" is the short name players type for Call of Duty.
-    if (/(^| )cod( |$)/.test(q) && hay.indexOf(q.replace(/\bcod\b/g, 'call of duty')) >= 0) return true;
-    return false;
+    return hay.indexOf(q) >= 0;
   }
 
   // open = a slot is free and it is not the last one; last = exactly one slot

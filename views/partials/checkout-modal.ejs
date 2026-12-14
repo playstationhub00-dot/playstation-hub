@@ -1,7 +1,7 @@
-<div class="ck-modal" id="checkoutModal" hidden data-upcoming="<%= upcoming ? '1' : '0' %>" data-game-id="<%= gameId %>" data-title="<%= title %>" data-cover="<%= cover %>" data-buy-nt="<%= typeof buyNt !== 'undefined' ? buyNt : 0 %>" data-buy-tr="<%= typeof buyTr !== 'undefined' ? buyTr : 0 %>">
+<div class="ck-modal" id="checkoutModal" hidden data-upcoming="<%= upcoming ? '1' : '0' %>" data-game-id="<%= gameId %>" data-title="<%= title %>" data-cover="<%= cover %>" data-buy-nt="<%= typeof buyNt !== 'undefined' ? buyNt : 0 %>" data-buy-tr="<%= typeof buyTr !== 'undefined' ? buyTr : 0 %>" data-pay="<%= typeof payWith === 'function' ? payWith(typeof settings !== 'undefined' ? settings : null) : 'Pay with GCash, Maya, PayPal or bank transfer.' %>">
   <div class="ck-sheet" role="dialog" aria-modal="true" aria-labelledby="ckTitle">
     <button type="button" class="ck-x" onclick="checkoutClose()" aria-label="Close">×</button>
-    <div class="ck-hold" id="ckHold" hidden>Slot held for you · <b id="ckClock">15:00</b></div>
+    <div class="ck-hold" id="ckHold" hidden>Slot held for you · <b id="ckHoldRef" hidden></b><span id="ckHoldDot"> · </span><b id="ckClock">15:00</b></div>
     <h2 id="ckTitle">Confirm reservation</h2>
     <div id="ckSummary"></div>
     <div id="ckLine" hidden>

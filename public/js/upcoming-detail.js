@@ -176,16 +176,18 @@ function updateCta() {
   syncUpcomingSticky();
   if (!selectedDays) return setWait('Pick a duration');
 
+  if (btn.tagName === 'A') return;
   const price   = getPrices()[selectedDays] || 0;
   const deposit = selectedType === 'tr' ? 100 : 0;
-  const total   = price + deposit;
+  const rentLabel = deposit > 0 ? ('₱' + price + ' + ₱' + deposit + ' deposit') : ('₱' + (price + deposit));
   // A full type is not reservable. The pill already says Full Slot; the
   // button must not take payment for a slot Admin shows as taken.
   if (getSlots() <= 0) return setWait('Full');
   const payNote = (typeof PAY_NOTE === 'string' && PAY_NOTE)
     ? PAY_NOTE
-    : 'GCash or Maya for local customers · PayPal for international customers';
-  setReady('Reserve now — ₱' + total,
+    : 'Pay with GCash, Maya, PayPal or bank transfer.';
+  const verb = (document.getElementById('udStickyBar') || {}).getAttribute && document.getElementById('udStickyBar').getAttribute('data-release') === 'available' ? 'Rent now' : 'Reserve now';
+  setReady(verb + ' — ' + rentLabel,
     'Pay in full · ' + payNote + ' · nothing more due on release');
 }
 
@@ -289,7 +291,7 @@ function syncUpcomingSticky() {
   const kicker = document.getElementById('udSbKicker');
   const amount = document.getElementById('udSbAmount');
   const btn = document.getElementById('udSbBtn');
-  if (!btn) return;
+  if (!btn || btn.tagName === 'A') return;
   if (upcomingMode === 'buy') {
     if (kicker) kicker.textContent = 'Buy permanent';
     const price = selectedBuyType ? (BUY_FINAL[selectedBuyType] || 0) : 0;
@@ -302,8 +304,12 @@ function syncUpcomingSticky() {
   const price = ready ? (getPrices()[selectedDays] || 0) : 0;
   const deposit = ready && selectedType === 'tr' ? 100 : 0;
   const total = price + deposit;
-  if (kicker) kicker.textContent = ready ? (selectedDays === 7 ? 'Weekly' : 'Monthly') : 'Reserve';
-  if (amount) amount.textContent = ready && total ? ('₱' + total) : 'Pick a duration';
+  const out = (document.getElementById('udStickyBar') || {}).getAttribute && document.getElementById('udStickyBar').getAttribute('data-release') === 'available';
+  if (kicker) kicker.textContent = ready ? (selectedDays === 7 ? 'Weekly' : 'Monthly') : (out ? 'Rent' : 'Reserve');
+  if (amount) {
+    if (ready && deposit > 0) amount.textContent = '₱' + price + ' + ₱' + deposit + ' deposit';
+    else amount.textContent = ready && total ? ('₱' + total) : 'Pick a duration';
+  }
   const open = getSlots() > 0;
   if (!open) {
     if (kicker) kicker.textContent = 'Waitlist';
@@ -312,7 +318,7 @@ function syncUpcomingSticky() {
     btn.classList.remove('gd-cta-wait');
     return;
   }
-  btn.textContent = ready ? 'Reserve' : 'Reserve';
+  btn.textContent = ready ? (out ? 'Rent now' : 'Reserve') : (out ? 'Rent now' : 'Reserve');
   btn.classList.toggle('gd-cta-wait', !ready);
 }
 
@@ -395,7 +401,7 @@ function updateOwnStrip() {
   if (!show) return;
   const name = selectedType === 'tr' ? 'Trophy' : 'Non-Trophy';
   strip.querySelectorAll('.ud-own-type').forEach(el => { el.textContent = name; });
-  document.getElementById('udOwnGo').textContent = 'Buy ₱' + price + ' →';
+  document.getElementById('udOwnGo').textContent = 'Buy ₱' + Number(price).toLocaleString('en-US') + ' →';
 }
 
 function ownInstead() {

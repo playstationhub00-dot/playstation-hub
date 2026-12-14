@@ -88,11 +88,11 @@
   function basketHeadline(rows) {
     var n = rows.length;
     var head = n + (n === 1 ? ' game' : ' games');
-    if (!n) return '0 games · mix Weekly and Monthly as you like';
+    if (!n) return '0 games · mix Weekly and Monthly';
     var buys = rows.filter(function (row) { return row && row.buy; }).length;
     if (buys && buys < n) return head + ' · rent and Permanent';
     if (buys) return head + ' · Permanent';
-    return head + ' · mix Weekly and Monthly as you like';
+    return head + ' · mix Weekly and Monthly';
   }
 
   function paintCount() {
@@ -507,6 +507,9 @@
   }
 
   window.phBasket = { read: read, addOrReplace: addOrReplace, open: openPanel };
+  try {
+    if (panel && new URLSearchParams(window.location.search).get('basket') === '1') openPanel();
+  } catch (e) {}
 
   document.addEventListener('click', function (e) {
     var add = e.target.closest && e.target.closest('.basket-add');

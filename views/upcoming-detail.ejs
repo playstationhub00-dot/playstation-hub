@@ -38,8 +38,13 @@
     const udToday0 = new Date(); udToday0.setHours(0,0,0,0);
     udDaysLeft = Math.ceil((udReleaseDate - udToday0) / 86400000);
   }
+  const udReleaseState = game.releaseState || 'soon';
+  const udOut = udReleaseState === 'available' || udReleaseState === 'message';
+  const udMessage = udReleaseState === 'message';
   let udCountLabel = 'Date TBA';
-  if (!udIsTba && udDaysLeft > 1) udCountLabel = udDaysLeft + ' days until release';
+  if (udMessage) udCountLabel = 'Out now';
+  else if (udReleaseState === 'available') udCountLabel = 'Out now';
+  else if (!udIsTba && udDaysLeft > 1) udCountLabel = udDaysLeft + ' days until release';
   else if (!udIsTba && udDaysLeft === 1) udCountLabel = '1 day until release';
   else if (!udIsTba) udCountLabel = 'Any day now';
 
@@ -143,7 +148,7 @@
           <span class="gp-tag gp-tag-y"><%= udCountLabel %></span>
           <% if (allFull) { %><span class="gp-tag">Full</span><% } %>
           <% if (game.platform) { %><span class="gp-tag"><%= game.platform %></span><% } %>
-          <span class="gp-tag">Coming soon</span>
+          <span class="gp-tag"><%= udOut ? (udMessage ? 'Out now' : 'Available') : 'Coming soon' %></span>
           <% if (udGenre) { udGenre.split('/').forEach(g => { if (g.trim()) { %><span class="gp-tag"><%= g.trim() %></span><% } }) } %>
         </div>
         <h1 class="usd-title"><%= game.title %></h1>
@@ -261,7 +266,11 @@
             <input type="hidden" name="account_type" id="reserveType" value="">
             <input type="hidden" name="days" id="reserveDays" value="">
             <input type="text" name="fb_name" id="reserveFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
-            <button type="button" id="ctaReserveBtn" class="gd-order-btn" onclick="checkoutOpen('rent')">Reserve now</button>
+            <% if (udMessage) { %>
+            <a class="gd-order-btn" id="ctaReserveBtn" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener">Out now — message us</a>
+            <% } else { %>
+            <button type="button" id="ctaReserveBtn" class="gd-order-btn" onclick="checkoutOpen('rent')"><%= udReleaseState === 'available' ? 'Rent now' : 'Reserve now' %></button>
+            <% } %>
             <div class="gd-order-sub" id="ctaReserveSub" style="display:none;">Pay in full · <%- include('partials/pay-note').trim() %> · nothing more due on release</div>
           </form>
           <a id="reserveLinkSlot" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener"
@@ -418,12 +427,16 @@
 
   <%- include('partials/similar-games') %>
 
-  <div class="gd-sticky-bar" id="udStickyBar">
+  <div class="gd-sticky-bar" id="udStickyBar" data-release="<%= udReleaseState %>">
     <div class="gd-sb-info">
-      <div class="gd-sb-kicker" id="udSbKicker">Reserve</div>
+      <div class="gd-sb-kicker" id="udSbKicker"><%= udMessage ? 'Out now' : (udReleaseState === 'available' ? 'Rent' : 'Reserve') %></div>
       <div class="gd-sb-amount" id="udSbAmount"></div>
     </div>
-    <button type="button" class="gd-sb-btn" id="udSbBtn" onclick="upcomingStickyClick()">Reserve</button>
+    <% if (udMessage) { %>
+    <a class="gd-sb-btn" id="udSbBtn" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener">Message us</a>
+    <% } else { %>
+    <button type="button" class="gd-sb-btn" id="udSbBtn" onclick="upcomingStickyClick()"><%= udReleaseState === 'available' ? 'Rent now' : 'Reserve' %></button>
+    <% } %>
   </div>
 </div>
 

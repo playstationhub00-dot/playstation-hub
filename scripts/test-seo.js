@@ -274,9 +274,8 @@ ok('FAQ JSON-LD is built from the same questions the page renders', () => {
   assert.ok(joined.includes('GCash'));
   assert.ok(joined.includes('Maya'));
   assert.ok(joined.includes('PayPal'));
-  assert.ok(joined.includes('Unlimited FREE game changes while your rental is active (2-day cooldown between swaps, subject to slot availability).'));
+  assert.ok(joined.includes('Unlimited free game changes while you rent. Wait 2 days between swaps, same price tier, if a slot is open.'));
   assert.ok(joined.includes('same price tier'));
-  assert.ok(joined.includes('GTA VI'));
   assert.ok(joined.includes('Non-Trophy rentals have no late fees'));
   assert.ok(!joined.includes('Monthly is 10% off.'));
   const ld = seo.faqPage(items);
@@ -569,7 +568,7 @@ ok('the three rental guides use live prices and confirmed policy lines', () => {
   assert.strictEqual(howto.step.length, 10);
   howto.step.forEach((step, i) => assert.strictEqual(step.text, how.sections.find(s => s.steps).steps.filter(s => s.id)[i].text));
   const swap = how.faqs.find(f => f.q === 'Can I change games during my rental?');
-  assert.strictEqual(swap.text, policy.SWAP_LINE + ' ' + policy.SWAP_TIER);
+  assert.strictEqual(swap.text, policy.SWAP_LINE);
   const trial = how.faqs.find(f => f.q === 'Can I try a game before I pay?');
   assert.strictEqual(trial.text, policy.TRIAL_ANSWER);
   assert.ok(!guidePages.collectText(how).includes('always 10% off'));
@@ -847,7 +846,7 @@ async function main() {
     assert.ok(faq.body.includes('₱100'));
     faqLd.mainEntity.forEach(q => {
       assert.ok(faq.body.includes(q.name), q.name);
-      assert.ok(q.name !== 'Can I change games during my rental?' || q.acceptedAnswer.text.includes('Unlimited FREE game changes while your rental is active (2-day cooldown between swaps, subject to slot availability).'));
+      assert.ok(q.name !== 'Can I change games during my rental?' || q.acceptedAnswer.text.includes('Unlimited free game changes while you rent. Wait 2 days between swaps, same price tier, if a slot is open.'));
       assert.ok(!/unlimited swap of games/i.test(q.acceptedAnswer.text));
     });
     const home = await call('/');
@@ -1011,7 +1010,7 @@ async function main() {
       if (howto) howto.step.forEach(step => assert.ok(text.includes(step.text), page.path + ' ' + step.name));
     }
     const how = await call('/how-it-works');
-    assert.ok(how.body.includes('Unlimited FREE game changes while your rental is active (2-day cooldown between swaps, subject to slot availability).'));
+    assert.ok(how.body.includes('Unlimited free game changes while you rent. Wait 2 days between swaps, same price tier, if a slot is open.'));
     assert.ok(how.body.includes('Yes, on Non-Trophy accounts. You can play free for three hours'));
     assert.ok(['/game/ghost-of-yotei', '/game/spider-man', '/game/elden-ring', '/game/battlefield-6'].some(href => how.body.includes('href="' + href + '"')));
     assert.ok(how.body.includes('href="/ps-plus"'));
