@@ -1,0 +1,39 @@
+Local copies only. Nothing on the site hotlinks these files.
+These marks are trademarks of their owners and are shown so customers
+can see which ways to pay are switched on. PlayStation Hub is not
+those companies, and the marks are not an endorsement.
+
+gcash.svg
+  The GCash wordmark. File from Wikimedia Commons, File:GCash_logo.svg
+  (https://commons.wikimedia.org/wiki/File:GCash_logo.svg). The uploader
+  marked it as a simple text logo below the copyright threshold
+  (PD-textlogo). The name and mark are trademarks of G-Xchange, Inc.
+  Shown on a white tile because the blue wordmark is drawn for a light background.
+
+maya.svg
+  The Maya wordmark, downloaded from Maya's own site:
+  https://www.maya.ph/hubfs/Maya/maya_logo_electricpurple.svg
+  The same file is also on Wikimedia Commons as File:Maya_logo.svg,
+  credited to Maya Philippines, Inc., under Creative Commons
+  Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Trademark of Maya Philippines, Inc. The file includes a white background.
+
+qrph.svg
+  A redraw of the QR Ph mark, Wikimedia Commons File:QR_Ph_Logo.svg
+  (https://commons.wikimedia.org/wiki/File:QR_Ph_Logo.svg), dedicated
+  to the public domain under CC0 1.0 by the uploader. It is not a file
+  published by the Bangko Sentral ng Pilipinas. QR Ph is the national
+  QR standard of the Bangko Sentral ng Pilipinas. Colors are the mark's
+  blue, red, and yellow, so it sits on a white tile.
+
+paypal.svg
+  The two-tone PayPal wordmark. File from Wikimedia Commons, File:PayPal.svg
+  (https://commons.wikimedia.org/wiki/File:PayPal.svg). PayPal's logo
+  center asks merchants to use PayPal-hosted images so an update shows
+  up on its own. This copy is stored locally because this site does not
+  hotlink. Trademark of PayPal, Inc. The blues are drawn for a white
+  background, so the mark sits on a white tile. At 18px tall the wordmark
+  is still wider than PayPal's 50px digital minimum.
+
+bank.svg
+  An original bank-building icon drawn for this site. It is not a bank's logo.

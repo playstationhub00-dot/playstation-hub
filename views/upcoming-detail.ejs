@@ -272,6 +272,7 @@
             <button type="button" id="ctaReserveBtn" class="gd-order-btn" onclick="checkoutOpen('rent')"><%= udReleaseState === 'available' ? 'Rent now' : 'Reserve now' %></button>
             <% } %>
             <div class="gd-order-sub" id="ctaReserveSub" style="display:none;">Pay in full · <%- include('partials/pay-note').trim() %> · nothing more due on release</div>
+            <div class="gd-pay-area"><%- include('partials/pay-marks') %></div>
           </form>
           <a id="reserveLinkSlot" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>" target="_blank" rel="noopener"
              onclick="return handleReserveClick(event,'reserve')" class="gd-cta-link">or message us on Facebook instead</a>

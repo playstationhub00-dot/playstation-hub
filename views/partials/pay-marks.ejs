@@ -1,0 +1,8 @@
+<%
+  // The methods payWith() lists, each with its logo. Empty when none are on.
+  const rows = (typeof payMarks === 'function') ? payMarks(typeof settings !== 'undefined' ? settings : null) : [];
+  const markSize = (typeof size !== 'undefined' && size === 'sm') ? 'sm' : 'md';
+%>
+<% if (rows.length) { %>
+<div class="pay-marks"><% rows.forEach(function (m) { %><%- include('pay-chip', { key: m.key, label: m.label, logo: m.src, alt: m.alt, size: markSize }) %><% }) %></div>
+<% } %>

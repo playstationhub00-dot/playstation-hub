@@ -2070,8 +2070,10 @@ body.gp-redesign.hub .bp-voucher-toggle {
 .ck-name input, .ck-file input { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
 .ck-name input { background: #0c0c0c; color: #fff; border: 1px solid #333; border-radius: 10px; padding: 12px; }
 .ck-choice, .ck-method, .ck-back { display: block; width: 100%; text-align: left; margin-top: 8px; background: #101010; color: #fff; border: 1px solid #333; border-radius: 12px; padding: 12px; cursor: pointer; }
-.ck-choice b, .ck-method b { display: block; }
-.ck-choice span, .ck-method span { color: #aaa; font-size: 12px; }
+.ck-method { display: flex; align-items: center; gap: 12px; }
+.ck-method-text { display: block; min-width: 0; }
+.ck-choice b, .ck-method b { display: block; color: #fff; }
+.ck-choice span, .ck-method-text span { color: #aaa; font-size: 12px; }
 .ck-method.is-example { border-style: dashed; }
 .ck-go { display: block; width: 100%; margin-top: 12px; text-align: center; text-decoration: none; background: #F5B800; color: #111; font-weight: 900; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; }
 #ckLine[hidden] { display: none !important; }
@@ -2168,7 +2170,19 @@ body.gp-redesign.hub .bp-voucher-toggle {
 .ck-ref b { color: #f5b800; font-size: 17px; letter-spacing: 0; }
 #ckPayStep h2, #ckDoneStep h2 { font-size: 20px; margin: 14px 0 4px; }
 .ck-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ck-chip { border: 1px solid #3a3a40; border-radius: 999px; padding: 6px 10px; background: transparent; color: #ddd; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ck-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a3a40; border-radius: 999px; padding: 4px 10px 4px 4px; background: transparent; color: #ddd; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pay-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pay-tile { display: inline-flex; align-items: center; justify-content: center; background: #fff; line-height: 0; flex: 0 0 auto; }
+.pay-tile img { display: block; width: auto; object-fit: contain; }
+.pay-tile-md { height: 32px; padding: 2px 4px; border-radius: 8px; }
+.pay-tile-md img { height: 28px; }
+.pay-tile-sm { height: 22px; padding: 2px 3px; border-radius: 4px; }
+.pay-tile-sm img { height: 18px; }
+.pay-badge { display: inline-flex; align-items: center; gap: 6px; }
+.voucher-chips .pay-marks { width: 100%; justify-content: center; }
+.voucher-chips .pay-tile { border: 0; border-radius: 8px; padding: 2px 4px; }
+.ord-pay-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gd-pay-area { margin-top: 10px; }
 .ck-chip.on { border-color: #f5b800; color: #f5b800; }
 .ck-sendbox { border: 1px solid #26262c; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 .ck-send-h { font-size: 10px; color: #888; letter-spacing: 0.08em; font-weight: 800; margin-bottom: 8px; }

@@ -516,6 +516,15 @@
     });
   }
 
+  function payLogoHtml(m) {
+    if (!m) return '';
+    var key = String(m.key || '').toLowerCase();
+    if (key === 'card' || key === 'cards' || key === 'credit_card') return '';
+    if (!{ gcash: 1, maya: 1, qrph: 1, paypal: 1, bank: 1 }[key]) return '';
+    var src = m.logo || ('/img/pay/' + key + '.svg');
+    return '<span class="pay-tile pay-tile-md"><img src="' + esc(src) + '" alt="' + esc(m.label || '') + '"></span>';
+  }
+
   function clearFileUi() {
     file = null;
     var input = $('ckFile');
@@ -532,7 +541,9 @@
     show('ckNameWrap', false);
     $('ckMethods').innerHTML = '<button type="button" class="ck-back" onclick="checkoutBack()">Back to choices</button>' +
       methods.map(function (m) {
-        return '<button type="button" class="ck-method" data-key="' + esc(m.key) + '"><b>' + esc(m.label) + '</b><span>' + esc(m.hint) + '</span></button>';
+        return '<button type="button" class="ck-method" data-key="' + esc(m.key) + '">' +
+          payLogoHtml(m) +
+          '<span class="ck-method-text"><b>' + esc(m.label) + '</b><span>' + esc(m.hint) + '</span></span></button>';
       }).join('');
     $('ckMethods').querySelectorAll('.ck-method').forEach(function (btn) {
       btn.addEventListener('click', function () { showMethod(btn.dataset.key); });
@@ -894,7 +905,8 @@
     var box = $('ckChips');
     if (!box) return;
     box.innerHTML = (session.methods || []).map(function (m) {
-      return '<button type="button" class="ck-chip' + (m.key === key ? ' on' : '') + '" data-key="' + esc(m.key) + '">' + esc(m.label) + '</button>';
+      return '<button type="button" class="ck-chip' + (m.key === key ? ' on' : '') + '" data-key="' + esc(m.key) + '">' +
+        payLogoHtml(m) + esc(m.label) + '</button>';
     }).join('');
     box.querySelectorAll('.ck-chip').forEach(function (btn) {
       btn.addEventListener('click', function () { paintChips(btn.getAttribute('data-key')); });

@@ -99,6 +99,27 @@ ok('customers get no payment methods when nothing is configured', () => {
   });
 });
 
+ok('a stored logo replaces the bundled mark, and a payable QR does not', () => {
+  const logos = require('../lib/pay-logos');
+  assert.strictEqual(logos.srcFor({ key: 'gcash' }), '/img/pay/gcash.svg');
+  assert.strictEqual(logos.srcFor({ key: 'gcash', qr_image: '/uploads/pay-qr.png' }), '/img/pay/gcash.svg');
+  assert.strictEqual(logos.srcFor({ key: 'maya', logo: '/uploads/maya-mark.png' }), '/uploads/maya-mark.png');
+  assert.strictEqual(logos.srcFor({ key: 'card', logo: '/uploads/card.png' }), '');
+  assert.strictEqual(logos.srcFor({ key: 'paypal', logo: 'https://example.com/pp.svg' }), '/img/pay/paypal.svg');
+  const marks = logos.marksFor({ payment_methods: [
+    { key: 'gcash', enabled: true },
+    { key: 'card', enabled: true, label: 'Card' }
+  ]});
+  assert.deepStrictEqual(marks.map(m => m.key), ['gcash']);
+  const paired = logos.marksFor({ payment_methods: [
+    { key: 'gcash', enabled: true },
+    { key: 'qrph', enabled: true },
+    { key: 'bank', enabled: true }
+  ]});
+  assert.deepStrictEqual(paired.map(m => m.key + ':' + m.label), ['qrph:QR Ph', 'gcash:GCash', 'bank:Bank transfer']);
+  assert.deepStrictEqual(paired.map(m => m.src), ['/img/pay/qrph.svg', '/img/pay/gcash.svg', '/img/pay/bank.svg']);
+});
+
 ok('an enabled saved method is listed and a disabled one is not', () => {
   withoutPaymentEnv(() => {
     const rows = payments.publicMethods({

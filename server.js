@@ -88,6 +88,7 @@ const requestBoard = require('./lib/request-board');
 const titleFixes = require('./lib/title-fixes');
 const genreMigration = require('./lib/genre-migration');
 const paymentCopy = require('./lib/payment-copy');
+const payLogos = require('./lib/pay-logos');
 const messenger = require('./lib/messenger');
 const siteCopy = require('./lib/site-copy');
 const { normalizeCustomerPayments, priceDeltaPayment } = require('./lib/payments');
@@ -608,6 +609,7 @@ app.locals.payMethodLabels = (settings) => {
   const keys = paymentCopy.enabledKeys(settings && settings.payment_methods) || ['gcash', 'maya', 'paypal', 'bank'];
   return paymentCopy.labelsFor ? paymentCopy.labelsFor(keys) : [];
 };
+app.locals.payMarks = (settings) => payLogos.marksFor(settings);
 app.locals.fixTitle = (value) => titleFixes.fixString(value);
 app.locals.releaseState = (game) => releaseStatus.publicState(game);
 app.locals.manilaToday = () => releaseStatus.manilaToday();
