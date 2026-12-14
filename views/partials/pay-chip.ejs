@@ -1,17 +1,18 @@
 <%
-  // One payment chip: the method name, plus its brand mark when we have one.
-  // `key` matches the .pay-<key> colour. `size` is "sm" (footer, about 18px)
-  // or "md" (list rows, about 28px inside a 32px tile). An uploaded `logo`
-  // path is used when it is a local image; otherwise the bundled mark.
+  // One payment chip: the method name as text, plus a square icon.
+  // `size` is "sm" (footer, 18px) or "md" (list rows, 28px).
+  // payMarkStyle is 'tile' or 'transparent' (lib/pay-logos.js STYLE).
   const k = String(typeof key !== 'undefined' ? key : '').toLowerCase();
   const card = k === 'card' || k === 'cards' || k === 'credit_card';
   const known = { gcash: 1, maya: 1, qrph: 1, paypal: 1, bank: 1 };
   const uploaded = typeof logo !== 'undefined' ? String(logo || '').trim() : '';
   const uploadedOk = uploaded.charAt(0) === '/' && uploaded.indexOf('..') === -1 && /\.(svg|png|jpe?g|webp|gif|avif)$/i.test(uploaded.split('?')[0]);
-  const src = (!card && known[k]) ? (uploadedOk ? uploaded : ('/img/pay/' + k + '.svg')) : '';
+  const bundled = (typeof payIcon === 'function') ? payIcon({ key: k }) : '';
+  const src = (!card && known[k]) ? (uploadedOk ? uploaded : bundled) : '';
   const sm = typeof size !== 'undefined' && size === 'sm';
+  const markStyle = (typeof payMarkStyle !== 'undefined' && payMarkStyle === 'tile') ? 'tile' : 'transparent';
   const altText = (typeof alt !== 'undefined' && alt) ? alt : (typeof label !== 'undefined' ? label : '');
 %>
 <% if (!card) { %>
-<span class="pay-badge pay-<%= k %>"><% if (src) { %><span class="pay-tile <%= sm ? 'pay-tile-sm' : 'pay-tile-md' %>"><img src="<%= src %>" alt="<%= altText %>"></span><% } %><%= label %></span>
+<span class="pay-badge pay-<%= k %>"><% if (src) { %><span class="pay-tile <%= sm ? 'pay-tile-sm' : 'pay-tile-md' %> pay-style-<%= markStyle %>"><img src="<%= src %>" alt="<%= altText %>"></span><% } %><%= label %></span>
 <% } %>

@@ -521,8 +521,11 @@
     var key = String(m.key || '').toLowerCase();
     if (key === 'card' || key === 'cards' || key === 'credit_card') return '';
     if (!{ gcash: 1, maya: 1, qrph: 1, paypal: 1, bank: 1 }[key]) return '';
-    var src = m.logo || ('/img/pay/' + key + '.svg');
-    return '<span class="pay-tile pay-tile-md"><img src="' + esc(src) + '" alt="' + esc(m.label || '') + '"></span>';
+    var style = (root && root.dataset.payStyle === 'tile') ? 'tile' : 'transparent';
+    var light = { maya: 'maya-icon-light', paypal: 'paypal-icon-light', bank: 'bank-icon-light' };
+    var file = style === 'tile' ? (key + '-icon') : (light[key] || (key + '-icon'));
+    var src = m.logo || ('/img/pay/' + file + '.svg');
+    return '<span class="pay-tile pay-tile-md pay-style-' + style + '"><img src="' + esc(src) + '" alt="' + esc(m.label || '') + '"></span>';
   }
 
   function clearFileUi() {

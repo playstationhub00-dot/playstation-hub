@@ -610,6 +610,8 @@ app.locals.payMethodLabels = (settings) => {
   return paymentCopy.labelsFor ? paymentCopy.labelsFor(keys) : [];
 };
 app.locals.payMarks = (settings) => payLogos.marksFor(settings);
+app.locals.payMarkStyle = payLogos.STYLE === 'tile' ? 'tile' : 'transparent';
+app.locals.payIcon = (method) => payLogos.srcFor(method || {});
 app.locals.fixTitle = (value) => titleFixes.fixString(value);
 app.locals.releaseState = (game) => releaseStatus.publicState(game);
 app.locals.manilaToday = () => releaseStatus.manilaToday();
