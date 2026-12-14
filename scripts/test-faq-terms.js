@@ -38,6 +38,7 @@ const locals = {
     payViaGateway: !!gateway,
     payment_methods: settings && settings.payment_methods
   }),
+  payWith: (settings) => pay.payWith({ payment_methods: settings && settings.payment_methods }),
   seo,
   faqPages,
   policy
@@ -63,14 +64,13 @@ ok('both pages render and the footer links them, with the contact email beside M
     assert.ok(html.includes('Trophy'));
     assert.ok(html.includes('PS4 Primary'));
     assert.ok(html.includes('₱100'));
-    assert.ok(html.includes('GCash or Maya for local customers'));
-    assert.ok(html.includes('PayPal for international customers'));
+    assert.ok(html.includes('Pay with GCash, Maya, PayPal or bank transfer.'));
     assert.ok(html.includes('playstationhub00@gmail.com'));
     assert.ok(html.includes('http://m.me/PlaystationHub00'));
     assert.ok(html.includes('https://facebook.com/PlaystationHub00'));
     assert.ok(html.includes('QR'));
     assert.ok(/never share a password|Customers never share a password/.test(html));
-    assert.ok(html.includes('refunded when the account is returned with proof') || html.includes('refunded when the account is returned with proof.'));
+    assert.ok(html.includes('Return the account and send a signed-out screenshot') || html.includes('refunded when the account is returned with proof'));
     assert.ok(/[Bb]ought games are permanent/.test(html));
     assert.ok(/free waitlist/.test(html));
     assert.ok(html.includes('/how-it-works'));
@@ -84,11 +84,11 @@ ok('both pages render and the footer links them, with the contact email beside M
   assert.ok(render('terms.ejs').includes('mailto:playstationhub00@gmail.com'));
   assert.ok(render('data-deletion.ejs').includes('mailto:playstationhub00@gmail.com'));
   assert.ok(!faq.includes('10% off'), 'faq must not claim 10% off unless a monthly promo is live');
-  assert.ok(faq.includes('Unlimited FREE game changes while your rental is active (2-day cooldown between swaps, subject to slot availability).'));
+  assert.ok(faq.includes('Unlimited free game changes while you rent. Wait 2 days between swaps, same price tier, if a slot is open.'));
   assert.ok(faq.includes('same price tier'));
   assert.ok(faq.includes('Non-Trophy rentals have no late fees'));
-  assert.ok(terms.includes('When the monthly promo is on'));
-  assert.ok(terms.includes('10% off'));
+  assert.ok(terms.includes('Monthly includes unlimited game changes'));
+  assert.ok(!terms.includes('When the monthly promo is on'));
   assert.ok(!faq.includes('Playstation Hub'));
   assert.ok(!terms.includes('Playstation Hub'));
   const disclaimer = 'PlayStation Hub is an independent rental shop, not affiliated with Sony Interactive Entertainment.';
@@ -112,7 +112,7 @@ ok('terms state the rental rules and do not add court clauses', () => {
   assert.ok(terms.includes('₱20'));
   assert.ok(terms.includes('costs the same as a ps5 trophy rental'));
   assert.ok(!terms.includes('priced like non-trophy'));
-  assert.ok(terms.includes('unlimited free game changes while your rental is active'));
+  assert.ok(terms.includes('unlimited free game changes while you rent'));
   assert.ok(terms.includes('same price tier'));
   assert.ok(terms.includes('gta vi'));
   assert.ok(terms.includes('psn password'));
@@ -127,9 +127,10 @@ ok('privacy and data deletion are public pages linked from the footer', () => {
   const footer = fs.readFileSync(path.join(ROOT, 'views/partials/footer.ejs'), 'utf8');
   assert.ok(privacy.includes('Privacy Policy'));
   assert.ok(privacy.includes('Messenger PSID'));
-  assert.ok(privacy.includes('Anthropic Claude'));
-  assert.ok(privacy.includes('MongoDB'));
-  assert.ok(privacy.includes('Railway'));
+  assert.ok(!privacy.includes('Anthropic'));
+  assert.ok(!privacy.includes('MongoDB'));
+  assert.ok(!privacy.includes('Railway'));
+  assert.ok(!privacy.includes('pshub'));
   assert.ok(privacy.includes('PayMongo'));
   assert.ok(privacy.includes('GCash'));
   assert.ok(privacy.includes('Maya'));
@@ -152,17 +153,17 @@ ok('the shared payment sentence never names card checkout', () => {
   function note(extra) {
     return ejs.render(src, Object.assign({}, locals, extra), { filename: file }).trim();
   }
-  assert.strictEqual(note({}), pay.paymentNote({ payment_methods: locals.settings.payment_methods, payViaGateway: false }));
+  assert.strictEqual(note({}), pay.payWith({ payment_methods: locals.settings.payment_methods }));
   const withExtras = {
     payViaGateway: true,
     settings: { payment_methods: [{ key: 'bank', enabled: true }] }
   };
   assert.strictEqual(
     note(withExtras),
-    pay.paymentNote({ payViaGateway: true, payment_methods: withExtras.settings.payment_methods })
+    pay.payWith({ payment_methods: withExtras.settings.payment_methods })
   );
   assert.ok(!note(withExtras).toLowerCase().includes('card'));
-  assert.ok(note(withExtras).includes('bank transfer is also available'));
+  assert.ok(note(withExtras).includes('Pay with bank transfer.'));
 });
 
 const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');

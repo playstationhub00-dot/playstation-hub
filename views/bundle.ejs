@@ -1,8 +1,9 @@
+<% if (typeof fixTitle !== 'function') { fixTitle = function (s) { return s; }; } %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <%- include('partials/head', {
-    title: 'Buy ' + bundle.name + ' | PlayStation Hub',
+    title: 'Buy ' + fixTitle(bundle.name) + ' | PlayStation Hub',
     description: 'Buy the ' + bundle.name + ' game bundle from PlayStation Hub in the Philippines. One payment, permanent access. Pay with GCash, Maya, or PayPal.',
     canonicalPath: '/bundle/' + (bundle.slug || '')
   }) %>
@@ -13,11 +14,11 @@
 <%- include('partials/nav', { active: 'buy' }) %>
 
 <div class="buy-page bundle-page">
-  <div class="bundle-crumb"><a href="/buy">Buy</a> › <%= bundle.name %></div>
+  <div class="bundle-crumb"><a href="/buy">Buy</a> › <%= fixTitle(bundle.name) %></div>
 
   <div class="bundle-layout">
     <div class="bundle-main">
-      <h1 class="bundle-title"><%= bundle.name %></h1>
+      <h1 class="bundle-title"><%= fixTitle(bundle.name) %></h1>
       <div class="bundle-meta"><%= bundle.gameCount %> game<%= bundle.gameCount !== 1 ? 's' : '' %></div>
       <% if (bundle.savings) { %>
       <div class="bundle-savings">₱<%= bundle.savings.sum.toLocaleString() %> if bought separately — save ₱<%= bundle.savings.save.toLocaleString() %></div>
@@ -41,7 +42,7 @@
         <div class="bundle-game-tile">
           <% if (g.cover_image) { %><img <%- imgCard(g.cover_image) %> alt="<%= g.title %>" class="bundle-game-cover" loading="lazy">
           <% } else { %><div class="bundle-game-cover buy-cover-placeholder"></div><% } %>
-          <div class="bundle-game-title"><%= g.title %></div>
+          <div class="bundle-game-title"><%= fixTitle(g.title) %></div>
           <% if (bundleTilePrice) { %><div class="bundle-game-price">Buy ₱<%= bundleTilePrice %></div><% } %>
         </div>
         <% }) %>

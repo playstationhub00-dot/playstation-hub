@@ -142,9 +142,11 @@ function renderHead(settings) {
 
 ok('the built-in wordmark is not the og:image; a later upload can be', () => {
   const stock = renderHead({ title: 'PlayStation Hub', favicon_path: '/favicon.svg', logo_path: '/logo-hub-light.png' });
-  assert.ok(stock.includes('property="og:image" content="https://www.playstation-hub.com/logo.svg"'));
+  assert.ok(stock.includes('property="og:image" content="https://www.playstation-hub.com/og-cover.png"'));
+  assert.strictEqual((stock.match(/property="og:image"/g) || []).length, 1);
   const legacy = renderHead({ title: 'PlayStation Hub', favicon_path: '/favicon.svg', logo_path: '/uploads/logo-custom.png' });
-  assert.ok(legacy.includes('property="og:image" content="https://www.playstation-hub.com/logo.svg"'));
+  assert.ok(legacy.includes('property="og:image" content="https://www.playstation-hub.com/og-cover.png"'));
+  assert.strictEqual((legacy.match(/property="og:image"/g) || []).length, 1);
   const custom = renderHead({
     title: 'PlayStation Hub',
     favicon_path: '/favicon.svg',

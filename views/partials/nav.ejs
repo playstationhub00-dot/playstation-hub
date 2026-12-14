@@ -185,6 +185,7 @@
   💬 <span>Message Us</span>
 </a>
 
+<script src="/js/home-search-core.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>"></script>
 <script>
 (function(){
   const hamburger = document.getElementById('navHamburger');
@@ -247,8 +248,11 @@
     const t = term.trim().toLowerCase();
     // Match the title, or a bundle's hidden contained-game keywords, so searching a
     // title that only lives inside a bundle still surfaces that bundle.
-    const matches = index.filter(x => x.t.toLowerCase().includes(t) || (x.k || '').toLowerCase().includes(t));
-    const now = matches.filter(x => x.y === 'now').slice(0, 6);
+    const core = window.HomeSearchCore;
+    const matches = core && core.search
+      ? core.search(index, term, index.length)
+      : index.filter(x => x.t.toLowerCase().includes(t) || (x.k || '').toLowerCase().includes(t));
+    const now = matches.filter(x => x.y === 'now' || x.y === 'out').slice(0, 6);
     const psplus = matches.filter(x => x.y === 'psplus').slice(0, 3);
     const soon = matches.filter(x => x.y === 'soon').slice(0, 3);
     const requested = matches.filter(x => x.y === 'requested').slice(0, 3);
@@ -257,9 +261,11 @@
     if (now.length) {
       h += '<div class="navsearch-head">Available now</div>';
       now.forEach(x => {
-        const av = x.s > 0
+        const av = x.y === 'out'
+          ? '<span class="navsearch-avail-yes">Out now</span>'
+          : (x.s > 0
           ? '<span class="navsearch-avail-yes">Available</span>'
-          : '<span class="navsearch-avail-no">Full</span>';
+          : '<span class="navsearch-avail-no">Full</span>');
         const thumb = x.img ? '<img src="' + x.img + '" alt="' + esc(x.t) + '" loading="lazy">' : '🎮';
         // A bundle that matched on its contents (not its own name) needs to say why
         // it's in the results, otherwise the hit looks unrelated to what was typed.
@@ -272,7 +278,7 @@
           '<div class="navsearch-meta"><span>' + x.p + '</span>' + bundleNote + av + '</div></div>' +
           '<div class="navsearch-price-col">' +
           (x.pr ? '<span class="navsearch-way">Rent from ₱' + x.pr + '</span>' : '') +
-          (x.bpr ? '<span class="navsearch-way">Buy ₱' + x.bpr + '</span>' : '') +
+          (x.bpr ? '<span class="navsearch-way">Buy ₱' + Number(x.bpr).toLocaleString('en-US') + '</span>' : '') +
           (x.deluxe ? '<span class="navsearch-way navsearch-way-plus">Included in Deluxe</span>' : '') +
           '</div></a>';
       });
@@ -338,7 +344,12 @@
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-    else if (e.key === 'Enter' && sel >= 0) { e.preventDefault(); items[sel].click(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (sel >= 0 && items[sel]) { items[sel].click(); return; }
+      var q = input.value.trim();
+      if (q) window.location.href = '/search?q=' + encodeURIComponent(q);
+    }
     else if (e.key === 'Escape') { input.blur(); box.classList.remove('show'); }
   });
   document.addEventListener('keydown', e => {

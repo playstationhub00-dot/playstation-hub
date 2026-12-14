@@ -51,7 +51,7 @@ ok('empty fields fall back to the exact current wording', () => {
   const home = siteCopy.home({}, { deposit: 100, late: 20 });
   assert.strictEqual(home.tagline, 'Rent the latest PS5 & PS4 games. Sign in by QR \u2014 no password.');
   assert.strictEqual(home.how_heading, 'How renting works');
-  assert.strictEqual(home.how_2_body, 'GCash or Maya for local customers, PayPal for international customers. Bank transfer is also available.');
+  assert.strictEqual(home.how_2_body, 'Pay with GCash, Maya, PayPal or bank transfer.');
   assert.strictEqual(home.tr_lines[2], '\u20b1100 refundable deposit');
   assert.strictEqual(home.tr_lines[3], '\u20b120 per late day, from the deposit');
   const custom = siteCopy.home({ copy: { home: { tagline: 'Hello' } } }, { deposit: 100, late: 20 });

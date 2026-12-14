@@ -352,7 +352,7 @@
     <% } else { %>
       <div class="ord-pay-tabs">
         <% payMethods.forEach((m, i) => { %>
-        <button type="button" class="ord-pay-tab<%= i === 0 ? ' ord-pay-tab-on' : '' %>" data-m="<%= m.key %>"><%= m.label %></button>
+        <button type="button" class="ord-pay-tab<%= i === 0 ? ' ord-pay-tab-on' : '' %>" data-m="<%= m.key %>"><% if (m.key === 'gcash' || m.key === 'maya' || m.key === 'qrph' || m.key === 'paypal' || m.key === 'bank') { %><span class="pay-tile pay-tile-md pay-style-<%= (typeof payMarkStyle !== 'undefined' && payMarkStyle === 'tile') ? 'tile' : 'transparent' %>"><img src="<%= (typeof payIcon === 'function' ? payIcon(m) : '') %>" alt="<%= m.label %>"></span><% } %><%= m.label %></button>
         <% }) %>
       </div>
       <% payMethods.forEach((m, i) => { %>

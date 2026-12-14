@@ -72,6 +72,7 @@
       <% if (r.cover) { %><img src="<%= r.cover %>" class="gm-cover" alt="" loading="lazy"><% } else { %><div class="gm-cover gm-cover-ph">🎮</div><% } %>
       <div class="gm-name">
         <div class="gm-title"><%= r.title %></div>
+        <% if (r.hiddenBadge) { %><div class="gm-hidden-badge"><%= r.hiddenBadge %></div><% } %>
         <div class="gm-sub"><%= r.platform %><%= r.genre ? ' · ' + r.genre : '' %></div>
         <% if (r.categoryName || r.isBundle || r.discountTag) { %>
         <div class="gm-tags">

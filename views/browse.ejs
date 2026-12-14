@@ -140,7 +140,16 @@
   </div>
 
   <div class="games-grid rentals-grid" id="bfGrid"<%= view.kind === 'games' && !emptyCopy.deluxe ? '' : ' hidden' %>>
-    <% gridFacts.forEach(f => { %><div class="bf-item" data-id="<%= f.id %>"<%= leadGames.includes(f.id) ? '' : ' hidden' %>><% if (f.rank && f.rank <= 10) { %><span class="bf-rank bf-rk-<%= f.rank %>"<%= view.ranked ? '' : ' hidden' %>>#<%= f.rank %></span><% } %><%- include('partials/game-card', { game: gamesById[f.id], browsePrices: true }) %></div><% }) %>
+    <% gridFacts.forEach(f => { %><div class="bf-item" data-id="<%= f.id %>"<%= leadGames.includes(f.id) ? '' : ' hidden' %>><% if (f.rank && f.rank <= 10) { %><span class="bf-rank bf-rk-<%= f.rank %>"<%= view.ranked ? '' : ' hidden' %>>#<%= f.rank %></span><% } %><% if (f.outNow) { %>
+      <a class="game-card gc2-card rcard" href="<%= f.href %>">
+        <div class="art gc2-art">
+          <% if (f.cover) { %><img src="<%= f.cover %>" alt="<%= f.title %>" class="gc2-cover" loading="lazy"><% } else { %><div class="gc2-cover-placeholder"><span>No cover</span></div><% } %>
+          <span class="st-badge <%= f.outNow === 'message' ? 'st-full' : 'st-free' %>"><%= f.outNow === 'message' ? 'Out now' : 'Available' %></span>
+        </div>
+        <div class="gc2-title" title="<%= f.title %>"><span class="gc-title-text"><%= f.title %></span></div>
+        <div class="gc-actions"><span class="rcta rent"><%= f.outNow === 'message' ? 'Message us' : 'Rent now' %></span></div>
+      </a>
+    <% } else { %><%- include('partials/game-card', { game: gamesById[f.id], browsePrices: true }) %><% } %></div><% }) %>
     <a class="bf-ask" id="bfAsk" href="/requests">
       <span class="bf-ask-plus" aria-hidden="true">+</span>
       <span class="bf-ask-title">Can’t find your game?</span>

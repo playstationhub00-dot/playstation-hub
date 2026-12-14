@@ -11,8 +11,8 @@
   </header>
   <div class="basket-lines" id="basketLines"></div>
   <footer class="basket-f" id="basketFoot" hidden>
-    <div class="basket-row"><span id="basketSubtotalLabel">Rental subtotal</span><b id="basketSubtotal">₱0</b></div>
-    <div class="basket-row"><span>Deposits</span><b id="basketDeposit">₱0</b></div>
+    <div class="basket-row"><span id="basketSubtotalLabel">Rent</span><b id="basketSubtotal">₱0</b></div>
+    <div class="basket-row" id="basketDepositRow" hidden><span id="basketDepositLabel">Deposit</span><b id="basketDeposit">₱0</b></div>
     <p class="basket-note" id="basketDepositNote"></p>
     <div class="bv" id="basketVoucher">
       <button type="button" class="bv-link" id="basketVoucherLink">Have a voucher?</button>
@@ -72,8 +72,11 @@
     </label>
     <p class="bv-err" id="checkoutNameErr" hidden></p>
     <button type="button" class="basket-checkout" id="voucherContinue">Continue to payment</button>
-    <p class="voucher-pay">You'll pay with GCash, Maya, QR Ph, PayPal or bank transfer.</p>
-    <div class="voucher-chips" aria-hidden="true"><span>GCash</span><span>Maya</span><span>QR Ph</span><span>PayPal</span><span>Bank transfer</span></div>
+    <%
+      const basketPay = (typeof payWith === 'function') ? payWith(typeof settings !== 'undefined' ? settings : null) : 'Pay with GCash, Maya, PayPal or bank transfer.';
+    %>
+    <p class="voucher-pay"><%= basketPay %></p>
+    <div class="voucher-chips"><%- include('pay-marks') %></div>
   </div>
 </div>
 <div class="free-modal" id="freeModal" hidden>

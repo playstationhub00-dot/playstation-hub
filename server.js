@@ -8,7 +8,10 @@ const sharp = require('sharp');
 const session = require('express-session');
 const sessionStore = require('./lib/session-store');
 const computeAvailability = require('./lib/availability');
-const { imageFileFilter, extensionForUpload, acceptBrandImage } = require('./lib/upload-filters');
+const { imageFileFilter, extensionForUpload, extensionForMedia, acceptBrandImage } = require('./lib/upload-filters');
+const uploadServe = require('./lib/upload-serve');
+const listings = require('./lib/public-listings');
+const releaseStatus = require('./lib/release-status');
 const buyTypeSellable = computeAvailability.buyTypeSellable;
 const buyOption = computeAvailability.buyOption;
 const orders = require('./lib/orders');
@@ -85,6 +88,7 @@ const requestBoard = require('./lib/request-board');
 const titleFixes = require('./lib/title-fixes');
 const genreMigration = require('./lib/genre-migration');
 const paymentCopy = require('./lib/payment-copy');
+const payLogos = require('./lib/pay-logos');
 const messenger = require('./lib/messenger');
 const siteCopy = require('./lib/site-copy');
 const { normalizeCustomerPayments, priceDeltaPayment } = require('./lib/payments');
@@ -457,7 +461,11 @@ const uploadPosterBg = multer({
 // instance above is what game covers and the logo form use.
 const paymentMediaStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
+  filename: (req, file, cb) => {
+    const ext = extensionForMedia(file);
+    if (!ext) return cb(Object.assign(new Error('unsupported image type'), { code: 'BAD_FILE_TYPE' }));
+    cb(null, Date.now() + ext);
+  }
 });
 const uploadPromoMedia = multer({
   storage: paymentMediaStorage,
@@ -596,6 +604,17 @@ app.locals.paymentNote = (settings, gateway) => paymentCopy.paymentNote({
   payViaGateway: gateway != null ? !!gateway : !!process.env.PAYMONGO_SECRET_KEY,
   payment_methods: settings && settings.payment_methods
 });
+app.locals.payWith = (settings) => paymentCopy.payWith({ payment_methods: settings && settings.payment_methods });
+app.locals.payMethodLabels = (settings) => {
+  const keys = paymentCopy.enabledKeys(settings && settings.payment_methods) || ['gcash', 'maya', 'paypal', 'bank'];
+  return paymentCopy.labelsFor ? paymentCopy.labelsFor(keys) : [];
+};
+app.locals.payMarks = (settings) => payLogos.marksFor(settings);
+app.locals.payMarkStyle = payLogos.STYLE === 'tile' ? 'tile' : 'transparent';
+app.locals.payIcon = (method) => payLogos.srcFor(method || {});
+app.locals.fixTitle = (value) => titleFixes.fixString(value);
+app.locals.releaseState = (game) => releaseStatus.publicState(game);
+app.locals.manilaToday = () => releaseStatus.manilaToday();
 app.locals.messenger = messenger;
 app.locals.siteCopy = siteCopy;
 
@@ -704,6 +723,7 @@ app.use('/uploads', express.static(uploadsDir, {
   setHeaders: (res, filePath) => {
     const isBranding = UNVERSIONED_UPLOAD_NAMES.test(path.basename(filePath));
     res.setHeader('Cache-Control', isBranding ? CACHE_SHORT : CACHE_IMMUTABLE);
+    uploadServe.applyUploadHeaders(res, filePath);
   }
 }));
 app.use(express.urlencoded({ extended: true }));
@@ -749,7 +769,7 @@ app.use(session({
   cookie: {
     maxAge: 1000 * 60 * 60 * 8, // 8 hours
     httpOnly: true,             // JS can't read the admin cookie (blunts XSS cookie theft)
-    secure: true,              // HTTPS-only — the site is served over HTTPS end to end
+    secure: process.env.COOKIE_SECURE === '0' ? false : true, // HTTPS-only on the live site
     sameSite: 'lax'            // the admin cookie isn't sent on cross-site POSTs (blunts CSRF)
   }
 }));
@@ -980,6 +1000,7 @@ app.get('/admin/logout', (req, res) => {
 });
 
 function getGames() { return db.get('games').value(); }
+function publicGames() { return listings.publicOnly(getGames() || []); }
 function getGame(id) { return db.get('games').find({ id: parseInt(id) }).value(); }
 function newId() {
   const id = db.get('nextId').value();
@@ -988,6 +1009,7 @@ function newId() {
 }
 
 function getUpcoming() { return db.get('upcoming').value(); }
+function publicUpcoming() { return listings.publicOnly(getUpcoming() || []); }
 function getUpcomingGame(id) { return db.get('upcoming').find({ id: parseInt(id) }).value(); }
 function newUpcomingId() {
   const id = db.get('nextUpcomingId').value();
@@ -1278,7 +1300,7 @@ function promoContext() {
   const live = promos.liveOffers({
     stored: settings.promos,
     loyaltySettings: settings.loyalty,
-    games: getGames() || [],
+    games: publicGames(),
     today
   });
   return { today, live, banner: promos.bannerOffer(live), settings };
@@ -1870,12 +1892,12 @@ function guidePageInput() {
   const promo = settings.promo || {};
   let live = [];
   try { live = (promoContext().live) || []; } catch (e) { live = []; }
-  const games = (getGames() || []).map(game => resolveGamePrices(game));
+  const games = publicGames().map(game => resolveGamePrices(game));
   let psplusNames = [];
   try {
     const catalog = psplusCatalogView.buildPublicCatalog({
       games: psplusCatalogStore.all(),
-      siteGames: getGames(),
+      siteGames: publicGames(),
       entries: getPsplus(),
       slugFor: gameSlug,
       monthlyCovers: psplusMonthlyCoversStore.all()
@@ -2027,8 +2049,8 @@ app.get('/requests', async (req, res) => {
   // /admin/requests/:slug/stock), then a title match for older stocked
   // entries that have no game_id. "Stocked" means the owner is fulfilling
   // the ask, which is not the same as "rentable today".
-  const games = getGames();
-  const upcoming = getUpcoming();
+  const games = publicGames();
+  const upcoming = publicUpcoming();
   // Coming soon wins over a catalogue row. A stocked request for a game that
   // has not released yet is a reservation, not a rental — see lib/request-board.js.
   stocked.forEach(r => {
@@ -2055,13 +2077,16 @@ app.post('/requests/add', async (req, res) => {
     return res.redirect('/requests?msg=rate');
   }
   const title = (req.body.title || '').trim();
-  const fb_name = (req.body.fb_name || '').trim();
-  if (!title || !fb_name) return res.redirect('/requests?msg=missing');
+  const fb_name = customerOrderName(req.body.fb_name);
+  if (!title || !fb_name) {
+    const typed = String((req.body && req.body.fb_name) || '').trim();
+    return res.redirect('/requests?msg=' + (!title || !typed ? 'missing' : 'name'));
+  }
 
   // Guard: never let a game we already stock become a request. The client checks
   // this too for immediate feedback, but the client can be bypassed.
   const slug = gameRequests.slugify(title);
-  const already = getGames().find(g => titleFixes.slugMatches(gameSlug(g.title), slug));
+  const already = publicGames().find(g => titleFixes.slugMatches(gameSlug(g.title), slug));
   if (already) return res.redirect('/game/' + gameSlug(already.title));
 
   // Free auto-inherit: if this title matches something already in Coming Soon or
@@ -2097,8 +2122,11 @@ app.post('/requests/:slug/vote', async (req, res) => {
   if (rateLimited('request_vote', clientIp(req), 15, 10 * 60 * 1000)) {
     return res.redirect('/requests?msg=rate');
   }
-  const fb_name = (req.body.fb_name || '').trim();
-  if (!fb_name) return res.redirect('/requests?msg=missing');
+  const fb_name = customerOrderName(req.body.fb_name);
+  if (!fb_name) {
+    const typed = String((req.body && req.body.fb_name) || '').trim();
+    return res.redirect('/requests?msg=' + (!typed ? 'missing' : 'name'));
+  }
   const notify = req.body.notify === '1' || req.body.notify === 'on';
   const v = await gameRequests.addVote(req.params.slug, { fb_name, session_id: req.sessionId || null, notify });
   if (v.ok) return res.redirect('/requests?msg=voted');
@@ -2142,13 +2170,13 @@ app.get('/ps-plus', asyncRoute(async (req, res) => {
   // folded in (lib/psplus-catalog-view.js). Opens on that tab unless ?tab=
   // says otherwise, or a ?month= deep link needs the Monthly tab.
   const catalog = psplusCatalogView.buildPublicCatalog({
-    games: psplusCatalogStore.all(), siteGames: getGames(), entries, slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
+    games: psplusCatalogStore.all(), siteGames: publicGames(), entries, slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
   });
   const activeTab = ['games', 'monthly', 'pricing'].includes(req.query.tab) ? req.query.tab : (req.query.month ? 'monthly' : 'games');
   const fromWeekly = psplusFromWeekly();
   const nowMonth = new Date();
   const thisMonth = entries.find(e => Number(e.year) === nowMonth.getFullYear() && Number(e.month) === nowMonth.getMonth() + 1) || null;
-  const singleWeekly = getGames().reduce((min, g) => {
+  const singleWeekly = publicGames().reduce((min, g) => {
     const n = Number(g.nt_price_7d) || 0;
     return n > 0 && (min == null || n < min) ? n : min;
   }, null);
@@ -2198,7 +2226,7 @@ app.get('/ps-plus/rent', async (req, res) => {
     queues = queueRules.buildQueue(await orders.listQueueCandidates('psplus'), new Date(), req.sessionId);
   } catch (e) { console.error('[psplus queue]', e.message); }
   const catalog = psplusCatalogView.buildPublicCatalog({
-    games: psplusCatalogStore.all(), siteGames: getGames(), entries: getPsplus(), slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
+    games: psplusCatalogStore.all(), siteGames: publicGames(), entries: getPsplus(), slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
   });
   const deluxeGames = catalog.items.map(it => ({
     n: it.n || '',
@@ -2652,6 +2680,7 @@ function presentUpcoming(game, holdMap) {
   const ntBefore = resolved.non_trophy_slots || 0;
   const trBefore = resolved.trophy_slots || 0;
   return Object.assign({}, resolved, {
+    slot_capacity: ntBefore + trBefore,
     non_trophy_slots: Math.max(0, ntBefore - (h.nt || 0)),
     trophy_slots: Math.max(0, trBefore - (h.tr || 0)),
     ntStatus: computeAvailability.seatLabel(ntBefore, null, h.nt),
@@ -2691,8 +2720,8 @@ function sortUpcoming(list) {
 
 app.get('/', asyncRoute(async (req, res) => {
   const holdMap = await loadHoldMap();
-  const all = getGames().map(resolveGamePrices).map(resolveSlotDays).sort((a, b) => a.title.localeCompare(b.title));
-  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
+  const all = publicGames().map(resolveGamePrices).map(resolveSlotDays).sort((a, b) => a.title.localeCompare(b.title));
+  const upcoming = sortUpcoming(publicUpcoming()).map(g => presentUpcoming(g, holdMap));
   const psplusPopular = [...getPsplusPopular()].sort((a, b) => (a.rank || 999) - (b.rank || 999)).slice(0, 10);
   const psplusPrices = getPsplusPrices();
   const homePsplusGame = getGames().find(g => g.title.toLowerCase().includes('ps plus') || g.title.toLowerCase().includes('playstation plus'));
@@ -2859,7 +2888,7 @@ function resolveBundleInfo(game) {
   if (!game.is_bundle || !game.bundle_account_id) return null;
   const acc = getAccount(game.bundle_account_id);
   if (!acc) return null;
-  const allGames = getGames();
+  const allGames = publicGames();
   const games = buildBundleGames(acc, allGames).filter(g => g.id !== game.id);
   return { account: acc, games, count: games.length };
 }
@@ -2870,7 +2899,7 @@ app.locals.resolveBundleInfo = (game) => resolveBundleInfo(game);
 // the whole account." A bundle game itself never resolves to a parent bundle.
 function findBundleContaining(game) {
   if (game.is_bundle) return null;
-  const allGames = getGames();
+  const allGames = publicGames();
   for (const g of allGames) {
     if (!g.is_bundle) continue;
     const info = resolveBundleInfo(g);
@@ -2922,7 +2951,7 @@ function buyBoxSets(allGames) {
 }
 
 function buyShopData() {
-  const allGames = getGames();
+  const allGames = publicGames();
   const promo = getSiteSettings().promo || {};
   const summaryMap = buildAccountSummaryMap();
   const customers = getCustomers();
@@ -3015,7 +3044,7 @@ function buySpotlightChoices() {
 app.locals.buySpotlightChoices = buySpotlightChoices;
 
 app.get('/bundle/:slug', (req, res) => {
-  const allGames = getGames();
+  const allGames = publicGames();
   const param = req.params.slug;
   const sellable = a => a.for_sale && (a.slots.trophy.enabled || a.slots.non_trophy.enabled);
   const accounts = getAccounts().filter(sellable);
@@ -3128,6 +3157,45 @@ function browseGameFacts(g, accountSummaryMap, promo, rank, todayIso, holdMap) {
   };
 }
 
+// A Coming Soon game whose release date has passed. It leaves the Coming soon
+// tab and sits with the catalogue. id is a string so it cannot collide with a
+// real game id. Checkout stays on the upcoming page.
+function outNowBrowseFact(g, today) {
+  const state = releaseStatus.publicState(g, today);
+  const prices = [g.nt_price_7d, g.tr_price_7d, g.nt_price_30d, g.tr_price_30d].map(Number).filter(n => n > 0);
+  const weekly = Number(g.nt_price_7d) || Number(g.tr_price_7d) || 0;
+  return {
+    id: 'out-' + g.id,
+    title: g.title,
+    text: [g.title, g.genre || '', g.description || ''].join('\n').toLowerCase(),
+    tier: null,
+    ps4: g.platform === 'PS4' || g.platform === 'PS4/PS5',
+    ps5: !g.platform || g.platform === 'PS5' || g.platform === 'PS4/PS5',
+    genres: browseCore.genreParts(g.genre),
+    from: prices.length ? Math.min(...prices) : null,
+    weekly: weekly > 0 ? weekly : null,
+    band: null,
+    platform: g.platform || '',
+    genreLabel: browseCore.genreParts(g.genre).join(' · '),
+    cover: g.cover_image || '',
+    href: '/upcoming/' + seo.slug(g.title) + '-' + g.id,
+    rows: [],
+    avail: state === 'available',
+    availPs4: false,
+    types: state === 'available' ? ['nt', 'tr'] : [],
+    last: false,
+    buy: false,
+    bundle: false,
+    rank: null,
+    pinned: false,
+    pinnedAt: null,
+    released: releaseStatus.releaseDay(g) || null,
+    deal: 0,
+    perm: null,
+    outNow: state
+  };
+}
+
 // The PS Plus page's "from ₱X / week": the cheaper weekly PS Plus price.
 function psplusFromWeekly() {
   const p = getPsplusPrices() || {};
@@ -3142,7 +3210,7 @@ function browsePsplusData(accountSummaryMap, holdMap) {
   let items = [];
   try {
     const catalog = psplusCatalogView.buildPublicCatalog({
-      games: psplusCatalogStore.all(), siteGames: getGames(), entries: getPsplus(), slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
+      games: psplusCatalogStore.all(), siteGames: publicGames(), entries: getPsplus(), slugFor: gameSlug, monthlyCovers: psplusMonthlyCoversStore.all()
     });
     items = catalog.items.map(it => ({
       k: it.k, n: it.n, c: it.c ? imageVariants.cardSrc(it.c) : (it.i ? it.i + '?w=720' : ''),
@@ -3180,7 +3248,7 @@ async function computeStorefront() {
   const promo = settings.promo;
   const accountSummaryMap = buildAccountSummaryMap();
   const holdMap = await loadHoldMap();
-  const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays);
+  const allGames = publicGames().map(resolveGamePrices).map(resolveSlotDays);
   const customers = getCustomers();
   const priceCategories = getPriceCategories();
   const ranks = new Map(homeView.rentalRanking(allGames, customers, now).map((g, i) => [Number(g.id), i + 1]));
@@ -3229,7 +3297,7 @@ async function computeStorefront() {
     games: facts,
     tiers: priceCategories,
     featured,
-    soonCount: (getUpcoming() || []).length,
+    soonCount: publicUpcoming().filter(g => releaseStatus.isStillComingSoon(g)).length,
     psplusCount,
     trendingCount: trend.games.length
   });
@@ -3242,6 +3310,13 @@ async function storefrontSnapshot() {
   _navSnap = { at: Date.now(), stamp, value };
   return value;
 }
+
+app.get('/basket', (req, res) => {
+  res.redirect(302, '/browse?basket=1');
+});
+app.get('/checkout', (req, res) => {
+  res.redirect(302, '/browse?basket=1');
+});
 
 app.get('/rent', (req, res) => {
   const q = req.originalUrl.indexOf('?');
@@ -3268,10 +3343,10 @@ app.get('/collections', asyncRoute(async (req, res) => {
   const promo = settings.promo;
   const holdMap = await loadHoldMap();
   const accountSummaryMap = buildAccountSummaryMap();
-  const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays);
+  const allGames = publicGames().map(resolveGamePrices).map(resolveSlotDays);
   const bundles = allGames.filter(g => g.is_bundle);
   const buyGames = allGames.filter(g => (g.buy_nt_price || 0) > 0 || (g.buy_tr_price || 0) > 0);
-  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
+  const upcoming = sortUpcoming(publicUpcoming().filter(g => releaseStatus.isStillComingSoon(g))).map(g => presentUpcoming(g, holdMap));
   let psplusCount = 0;
   try { psplusCount = browsePsplusData(accountSummaryMap).items.length; }
   catch (e) { psplusCount = 0; }
@@ -3297,13 +3372,18 @@ app.get('/browse', asyncRoute(async (req, res) => {
   const promo = browseSettings.promo;
   const holdMap = await loadHoldMap();
   const accountSummaryMap = buildAccountSummaryMap();
-  const allGames = getGames().map(resolveGamePrices).map(resolveSlotDays)
+  const allGames = publicGames().map(resolveGamePrices).map(resolveSlotDays)
     .sort((a, b) => a.title.localeCompare(b.title));
   const priceCategories = getPriceCategories();
   const ranks = new Map(homeView.rentalRanking(allGames, getCustomers(), new Date()).map((g, i) => [Number(g.id), i + 1]));
   const todayIso = new Date().toISOString().slice(0, 10);
   const facts = allGames.map(g => browseGameFacts(g, accountSummaryMap, promo, ranks.get(Number(g.id)), todayIso, holdMap));
-  const upcoming = sortUpcoming(getUpcoming()).map(g => presentUpcoming(g, holdMap));
+  const todayManilaBrowse = releaseStatus.manilaToday();
+  const upcomingRaw = publicUpcoming();
+  const upcoming = sortUpcoming(upcomingRaw.filter(g => releaseStatus.isStillComingSoon(g, todayManilaBrowse))).map(g => presentUpcoming(g, holdMap));
+  upcomingRaw.filter(g => !releaseStatus.isStillComingSoon(g, todayManilaBrowse)).forEach(g => {
+    facts.push(outNowBrowseFact(g, todayManilaBrowse));
+  });
   const soon = upcoming.map((u, i) => {
     const money = n => { const v = Number(n); return v > 0 ? v : null; };
     const ntW = money(u.nt_price_7d), ntM = money(u.nt_price_30d);
@@ -3407,11 +3487,11 @@ app.get('/robots.txt', (req, res) => {
 app.get('/sitemap.xml', (req, res) => {
   // /ps-plus is already a static URL. The catalogue row would list the same
   // product a second time at /game/ps-plus-deluxe.
-  const games = (getGames() || []).filter(g => !seo.isPsplusDeluxeTitle(g.title)).map(g => ({
+  const games = publicGames().filter(g => !seo.isPsplusDeluxeTitle(g.title)).map(g => ({
     path: '/game/' + gameSlug(g.title),
     lastmod: g.updated_at || g.created_at || ''
   }));
-  const upcoming = (getUpcoming() || []).map(g => ({
+  const upcoming = publicUpcoming().filter(g => releaseStatus.isStillComingSoon(g)).map(g => ({
     path: '/upcoming/' + gameSlug(g.title) + '-' + g.id,
     lastmod: g.updated_at || g.created_at || ''
   }));
@@ -3506,7 +3586,7 @@ app.get('/feed/meta-catalog.csv', (req, res) => {
   const rows = [];
   let skippedNoImage = 0;
 
-  getGames().forEach(g => {
+  publicGames().forEach(g => {
     // image_link is required by Meta, so a game with no cover can't be listed.
     if (!g.cover_image) { skippedNoImage++; return; }
 
@@ -4036,7 +4116,11 @@ app.post('/order/reserve', async (req, res) => {
 const uploadOrderFile = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadsDir),
-    filename: (req, file, cb) => cb(null, 'order-' + Date.now() + path.extname(file.originalname))
+    filename: (req, file, cb) => {
+      const ext = extensionForUpload(file);
+      if (!ext) return cb(Object.assign(new Error('unsupported image type'), { code: 'BAD_FILE_TYPE' }));
+      cb(null, 'order-' + Date.now() + ext);
+    }
   }),
   fileFilter: (req, file, cb) => cb(null, /jpeg|jpg|png|gif|webp/.test(file.mimetype)),
   limits: { fileSize: 8 * 1024 * 1024 }
@@ -4073,8 +4157,8 @@ function checkoutSummary(game, type, days, kind, money) {
     typeName,
     plan,
     lines: [
-      { label: kind === 'buy' ? 'Buy permanent · ' + typeName : (kind === 'priority' ? 'Priority fee' : 'Rental · ' + typeName + ', ' + plan), amount: money.rent }
-    ].concat(money.deposit ? [{ label: 'Refundable deposit', amount: money.deposit }] : []),
+      { label: kind === 'buy' ? 'Buy permanent' : (kind === 'priority' ? 'Priority fee' : 'Rent'), amount: money.rent }
+    ].concat(money.deposit ? [{ label: '₱' + money.deposit + ' deposit (refundable)', amount: money.deposit }] : []),
     total: money.total,
     amount_due: money.amountDue,
     deposit_due: money.deposit
@@ -7441,7 +7525,7 @@ app.get('/search', (req, res) => {
 app.get('/api/search-index', async (req, res) => {
   const accountSummaryMap = buildAccountSummaryMap();
   const holdMap = await loadHoldMap();
-  const available = getGames().map(resolveGamePrices).map(resolveSlotDays).map(g => {
+  const available = publicGames().map(resolveGamePrices).map(resolveSlotDays).map(g => {
     const slots = slotsFreeFor(g, accountSummaryMap, holdMap);
     const prices = [g.nt_price_7d, g.nt_price_30d, g.tr_price_7d, g.tr_price_30d].filter(p => p > 0);
     const buyPrices = [g.buy_nt_price, g.buy_tr_price].filter(p => p > 0);
@@ -7458,10 +7542,26 @@ app.get('/api/search-index', async (req, res) => {
       bn: bundle ? bundle.count : 0
     };
   });
-  const soon = sortUpcoming(getUpcoming()).map(g => ({
-    t: g.title, p: g.platform, d: g.release_date || 'TBA',
-    u: '/upcoming/' + gameSlug(g.title) + '-' + g.id, y: 'soon', img: imageVariants.thumbSrc(g.cover_image || '')
-  }));
+  const soon = [];
+  sortUpcoming(publicUpcoming()).forEach(g => {
+    const state = releaseStatus.publicState(g);
+    const row = {
+      t: g.title, p: g.platform, d: g.release_date || 'TBA',
+      u: '/upcoming/' + gameSlug(g.title) + '-' + g.id,
+      img: imageVariants.thumbSrc(g.cover_image || '')
+    };
+    if (state === 'soon') row.y = 'soon';
+    else if (state === 'available') {
+      row.y = 'now';
+      row.s = releaseStatus.configuredSlots(g);
+      const prices = [g.nt_price_7d, g.tr_price_7d].map(Number).filter(n => n > 0);
+      row.pr = prices.length ? Math.min(...prices) : null;
+    } else {
+      row.y = 'out';
+      row.s = 0;
+    }
+    soon.push(row);
+  });
   // "Most Played in PS Plus" titles aren't individually rentable — they're all played
   // through the one PS Plus Deluxe subscription, so search opens /ps-plus.
   const psplusUrl = '/ps-plus';
@@ -7531,7 +7631,7 @@ app.get('/game/:slug', async (req, res) => {
   let game = /^\d+$/.test(param)
     ? getGame(parseInt(param))
     : titleFixes.findBySlug(getGames(), param, g => gameSlug(g.title));
-  if (!game) return renderNotFound(res);
+  if (!game || listings.isUnsafeListing(game)) return renderNotFound(res);
   // /ps-plus is the product page. Checkout does not use this URL: renting PS
   // Plus posts to /order/create-psplus from /ps-plus/rent and stores game_id
   // 'psplus'. This catalogue row is only the slot count and the cover, so a
@@ -7546,6 +7646,8 @@ app.get('/game/:slug', async (req, res) => {
     return res.redirect(301, '/game/' + canonical + (q === -1 ? '' : req.originalUrl.slice(q)));
   }
   const resolved = resolveGamePrices(resolveSlotDays(game));
+  resolved.title = titleFixes.fixString(resolved.title);
+  resolved.description = listings.publicDescription(resolved.description, releaseStatus.manilaToday());
   const gdSettings = getSiteSettings();
   // Who is waiting for each account type. A database outage returns [] rather
   // than throwing, so the page keeps rendering without the queue strip.
@@ -7605,7 +7707,7 @@ function similarCatalog(game, opts) {
   opts = opts || {};
   const genreKey = String((game && game.genre) || '').split('/')[0].trim().toLowerCase();
   const summaryMap = buildAccountSummaryMap();
-  return (getGames() || [])
+  return publicGames()
     .filter(g => g && g.id !== opts.excludeCatalogId && !seo.isPsplusDeluxeTitle(g.title))
     .map(g => ({
       g,
@@ -8801,6 +8903,7 @@ app.get('/upcoming/:slug', asyncRoute(async (req, res) => {
     if (released) return res.redirect(301, '/game/' + gameSlug(released.title));
   }
   if (!game) return renderNotFound(res);
+  if (listings.isUnsafeListing(game)) return renderNotFound(res);
   const canonical = gameSlug(game.title) + '-' + game.id;
   if (slug !== canonical) {
     const q = req.originalUrl.indexOf('?');
@@ -8809,6 +8912,9 @@ app.get('/upcoming/:slug', asyncRoute(async (req, res) => {
 
   const holdMap = await loadHoldMap();
   const resolvedGame = presentUpcoming(game, holdMap);
+  resolvedGame.title = titleFixes.fixString(resolvedGame.title);
+  resolvedGame.description = listings.publicDescription(resolvedGame.description, releaseStatus.manilaToday());
+  resolvedGame.releaseState = releaseStatus.publicState(game);
   // Same queue the released game page numbers. A full Coming Soon type joins
   // this list, so "You'd be #N" matches the admin panel for this game id.
   let queues = { nt: [], tr: [], ps4: [] };
@@ -11057,7 +11163,7 @@ app.get('/api/games-export', requireAuth, (req, res) => {
 
 app.get('/feed/meta.csv', (req, res) => {
   const siteUrl = publicSiteUrl();
-  const games = getGames().filter(g => !g.upcoming);
+  const games = publicGames().filter(g => !g.upcoming);
   const rows = [
     ['id','title','description','availability','condition','price','link','image_link','brand','google_product_category']
   ];

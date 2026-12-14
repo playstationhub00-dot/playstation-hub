@@ -8,9 +8,10 @@ body.hub .rcard .gc-actions .basket-add {
   margin: 0;
   min-width: 0;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.15;
-  padding: 8px 3px;
+  padding: 12px 4px;
+  min-height: 44px;
 }
 body.hub .rcard .gc-actions .basket-add { flex: 1.35 1 0; }
 body.hub .rcard .gc-actions .rcta { flex: 1 1 0; }
@@ -198,6 +199,7 @@ body.hub .rcard .basket-add.is-in {
 .basket-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; padding-right: 4px; }
 .basket-segs { display: flex; flex-wrap: wrap; gap: 4px; flex: none; }
 .basket-seg {
+  min-height: 44px;
   border: 1px solid #3a3a3a;
   background: transparent;
   color: #cfcfcf;
@@ -225,7 +227,8 @@ body.hub .rcard .basket-add.is-in {
   border: 0;
   background: #1a1a1a;
   color: #ddd;
-  padding: 5px 12px;
+  min-height: 44px;
+  padding: 10px 12px;
   font-size: 11px;
   font-weight: 700;
   font-family: inherit;

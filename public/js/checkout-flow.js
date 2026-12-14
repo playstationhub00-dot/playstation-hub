@@ -36,9 +36,8 @@
     el.hidden = !msg;
     el.textContent = msg || '';
     if (!msg) return;
-    var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
-    scrollIntoSheet(field);
-    scrollIntoSheet(el);
+    var sheet = root.querySelector('.ck-sheet');
+    if (sheet) sheet.scrollTop = 0;
   }
 
   function hidePaySteps() {
@@ -85,22 +84,43 @@
     return { rent: 0, deposit: 0 };
   }
 
+  function planLabel(kind, days) {
+    if (kind === 'buy') return 'Permanent';
+    return Number(days) === 7 ? 'Weekly' : 'Monthly';
+  }
+
+  function refRow(ref) {
+    if (!ref) return '';
+    return '<div class="ck-ref-row"><span>Reference</span><b>' + esc(ref) + '</b>' +
+      '<button type="button" class="ck-copy" data-copy="' + esc(ref) + '">Copy</button></div>';
+  }
+
+  function summaryRows(kind, rentAmount, deposit, total) {
+    var rentLabel = kind === 'buy' ? 'Buy permanent' : (kind === 'priority' ? 'Priority fee' : 'Rent');
+    var html = '<div class="ck-lines"><span>' + rentLabel + '</span><span>₱' + rentAmount + '</span></div>';
+    if (kind === 'rent' && deposit > 0) {
+      html += '<div class="ck-lines"><span>₱' + deposit + ' deposit (refundable)</span><span>₱' + deposit + '</span></div>';
+    }
+    html += '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + total + '</span></div>';
+    return html;
+  }
+
   function paintSummary(kind) {
     var s = selection();
     var m = money();
     var typeName = s.type === 'tr' ? 'Trophy' : s.type === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
-    var plan = kind === 'buy' ? 'Permanent' : (Number(s.days) === 7 ? 'Weekly' : 'Monthly');
+    var plan = planLabel(kind, s.days);
     var total = kind === 'priority' ? 100 : kind === 'line' ? 0 : (m.total != null ? m.total : m.rent + m.deposit);
     if (kind === 'buy') {
       total = parseInt(root.dataset[s.type === 'tr' ? 'buyTr' : 'buyNt'], 10) || 0;
     }
+    var rentAmount = kind === 'priority' ? 100 : (kind === 'buy' ? total : m.rent);
     var cover = root.dataset.cover ? '<img src="' + root.dataset.cover + '" alt="">' : '';
-    $('ckSummary').innerHTML = cover +
-      '<b>' + root.dataset.title + '</b>' +
-      '<div>' + typeName + ' · ' + plan + '</div>' +
-      '<div class="ck-lines"><span>' + (kind === 'priority' ? 'Priority fee' : 'Rental') + '</span><span>₱' + (kind === 'priority' ? 100 : (kind === 'buy' ? total : m.rent)) + '</span></div>' +
-      (kind === 'rent' ? '<div class="ck-lines"><span>Refundable deposit</span><span>₱' + m.deposit + '</span></div>' : '') +
-      '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + total + '</span></div>';
+    $('ckSummary').innerHTML =
+      '<div class="ck-game">' + cover +
+        '<div><b>' + esc(root.dataset.title) + '</b>' +
+        '<div class="ck-plan">' + typeName + ' · ' + plan + '</div></div></div>' +
+      summaryRows(kind, rentAmount, m.deposit, total);
     $('ckTitle').textContent = kind === 'line' ? 'Join the line' : 'Confirm reservation';
     return total;
   }
@@ -241,7 +261,7 @@
       : 'Free · wait your turn · nothing due today';
     $('ckLinePill').textContent = kind === 'priority'
       ? '₱100 is taken off your next rent'
-      : 'No slot held · free line takes no slot';
+      : 'Free line: no slot is held until it\'s your turn.';
     var cover = root.dataset.cover ? '<img src="' + esc(root.dataset.cover) + '" alt="">' : '';
     $('ckLineGame').innerHTML = cover + '<div><b>' + esc(root.dataset.title) + '</b><span>' +
       esc(typeNameOf(s.type)) + ' · ' + (Number(s.days) === 7 ? 'Weekly' : 'Monthly') + '</span></div>';
@@ -267,7 +287,7 @@
       $('ckLineGo').hidden = true;
       $('ckLineChoices').hidden = false;
       $('ckLineChoices').innerHTML =
-        '<button type="button" class="ck-choice" id="ckLinePay"><b>Pay on the website</b><span>GCash, Maya, QR Ph, PayPal or bank transfer. Then upload a screenshot.</span></button>' +
+        '<button type="button" class="ck-choice" id="ckLinePay"><b>Pay on the website</b><span>' + esc(root.dataset.pay || 'Pay on the website, then upload a screenshot.') + '</span></button>' +
         '<button type="button" class="ck-choice" id="ckLineMsg"><b>Message us on Messenger</b><span>We save the reservation first, then open Messenger.</span></button>';
       $('ckLineFoot').textContent = '';
     } else {
@@ -308,7 +328,7 @@
     var steps = free
       ? [
         "We keep your place — you're #" + pos + ' in line.',
-        'When the ' + typeNameOf(s.type) + ' slot frees up' + when + ', we message you on Messenger.',
+        'When your slot frees up' + when + ', we message you on Messenger.',
         'You pay the rent then. Free to wait — no deposit until your slot opens.'
       ]
       : [
@@ -329,8 +349,11 @@
     var msg = href
       ? '<a class="ck-go ck-line-msg" href="' + esc(href) + '" target="_blank" rel="noopener">Message us on Messenger</a>'
       : '<a class="ck-go ck-line-msg" href="' + msgUrl('text=') + '' + encodeURIComponent('Hi! I joined the line. Ref ' + ((info && info.ref) || '')) + '" target="_blank" rel="noopener">Message us on Messenger</a>';
+    var plan = Number(s.days) === 7 ? 'Weekly' : 'Monthly';
     $('ckDone').innerHTML = '<div class="ck-line-ok">✓</div><h3>You\'re in line! #' + pos + '</h3>' +
-      '<div class="ck-line-ref">' + esc((info && info.ref) || '') + '</div>' +
+      '<b>' + esc(root.dataset.title || '') + '</b>' +
+      '<div class="ck-plan">' + esc(typeNameOf(s.type) + ' · ' + plan) + '</div>' +
+      refRow(info && info.ref) +
       '<p class="ck-line-next">What happens next</p><ul class="ck-line-steps">' +
       steps.map(function (step) { return '<li>' + esc(step) + '</li>'; }).join('') +
       '</ul>' + msg +
@@ -417,12 +440,18 @@
     $('ckPay').hidden = session.methods.length === 0;
     if (res.j.summary) {
       var s = res.j.summary;
-      var cover = s.cover ? '<img src="' + s.cover + '" alt="">' : '';
+      var cover = s.cover ? '<img src="' + esc(s.cover) + '" alt="">' : '';
       var lines = (s.lines || []).map(function (line) {
-        return '<div class="ck-lines"><span>' + line.label + '</span><span>₱' + line.amount + '</span></div>';
+        return '<div class="ck-lines"><span>' + esc(line.label) + '</span><span>₱' + esc(line.amount) + '</span></div>';
       }).join('');
-      $('ckSummary').innerHTML = cover + '<b>' + s.title + '</b><div>' + s.typeName + ' · ' + s.plan + '</div>' + lines +
-        '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
+      $('ckSummary').innerHTML =
+        '<div class="ck-game">' + cover +
+          '<div><b>' + esc(s.title) + '</b>' +
+          (s.typeName ? '<div class="ck-plan">' + esc(s.typeName + ' · ' + s.plan) + '</div>' : '') +
+          '</div></div>' +
+        lines +
+        '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>' +
+        refRow(res.j.ref);
     }
     startClock(res.j.hold_expires_at);
   }
@@ -477,7 +506,7 @@
 
   function realMethods() {
     return (session && session.methods || []).filter(function (m) {
-      return m && !m.example && (m.account_number || m.qr_image);
+      return m && !m.example && (m.key === 'qrph' || m.account_number || m.qr_image);
     });
   }
 
@@ -485,6 +514,18 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
+  }
+
+  function payLogoHtml(m) {
+    if (!m) return '';
+    var key = String(m.key || '').toLowerCase();
+    if (key === 'card' || key === 'cards' || key === 'credit_card') return '';
+    if (!{ gcash: 1, maya: 1, qrph: 1, paypal: 1, bank: 1 }[key]) return '';
+    var style = (root && root.dataset.payStyle === 'tile') ? 'tile' : 'transparent';
+    var light = { maya: 'maya-icon-light', paypal: 'paypal-icon-light', bank: 'bank-icon-light' };
+    var file = style === 'tile' ? (key + '-icon') : (light[key] || (key + '-icon'));
+    var src = m.logo || ('/img/pay/' + file + '.svg');
+    return '<span class="pay-tile pay-tile-md pay-style-' + style + '"><img src="' + esc(src) + '" alt="' + esc(m.label || '') + '"></span>';
   }
 
   function clearFileUi() {
@@ -500,9 +541,12 @@
   function renderMethods(methods) {
     $('ckMethods').hidden = false;
     show('ckChoices', false);
+    show('ckNameWrap', false);
     $('ckMethods').innerHTML = '<button type="button" class="ck-back" onclick="checkoutBack()">Back to choices</button>' +
       methods.map(function (m) {
-        return '<button type="button" class="ck-method" data-key="' + esc(m.key) + '"><b>' + esc(m.label) + '</b><span>' + esc(m.hint) + '</span></button>';
+        return '<button type="button" class="ck-method" data-key="' + esc(m.key) + '">' +
+          payLogoHtml(m) +
+          '<span class="ck-method-text"><b>' + esc(m.label) + '</b><span>' + esc(m.hint) + '</span></span></button>';
       }).join('');
     $('ckMethods').querySelectorAll('.ck-method').forEach(function (btn) {
       btn.addEventListener('click', function () { showMethod(btn.dataset.key); });
@@ -612,7 +656,7 @@
     $('ckSummary').hidden = true;
     $('ckTitle').textContent = 'Pay with ' + m.label;
     var total = (session.summary && session.summary.total) || 0;
-    var rows = '<div class="ck-meta-row"><span>Ref</span><b>' + esc(session.ref) + '</b><button type="button" class="ck-copy" data-copy="' + esc(session.ref) + '">Copy</button></div>';
+    var rows = '<div class="ck-meta-row"><span>Reference</span><b>' + esc(session.ref) + '</b><button type="button" class="ck-copy" data-copy="' + esc(session.ref) + '">Copy</button></div>';
     if (m.account_name) {
       rows += '<div class="ck-meta-row"><span>Account</span><b>' + esc(m.account_name) + '</b><span></span></div>';
     }
@@ -670,6 +714,12 @@
     drop.classList.remove('is-over');
     var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (dropped) takeFile(dropped);
+  });
+  root.addEventListener('click', function (e) {
+    var copyBtn = e.target.closest && e.target.closest('.ck-copy');
+    if (!copyBtn || copyBtn.closest('#ckPayBox, #ckPayStep')) return;
+    e.preventDefault();
+    copyValue(copyBtn.getAttribute('data-copy') || '', copyBtn);
   });
   $('ckPayBox').addEventListener('click', function (e) {
     var copyBtn = e.target.closest && e.target.closest('.ck-copy');
@@ -811,15 +861,22 @@
   }
 
   function paintGameLines() {
-    var total = (session.labels && session.labels.total) || '';
+    var labels = session.labels || {};
+    var total = labels.total || '';
     var lines = (session.lines || []).map(function (line) {
-      var side = [line.type_name, line.plan, moneyLabel(line.price_label)].filter(function (part) {
-        return part != null && part !== '' && part !== '₱';
-      }).join(' · ');
-      return '<div class="ck-order-line"><span>' + esc(line.game_title || '') + '</span><b>' + esc(side) + '</b></div>';
+      var plan = line.plan ? '<div class="ck-plan">' + esc([line.type_name, line.plan].filter(Boolean).join(' · ')) + '</div>' : '';
+      var rentLabel = line.plan === 'Permanent' ? 'Buy permanent' : 'Rent';
+      var price = line.free ? '0' : (line.price_label || '');
+      return '<div class="ck-order-line"><span>' + esc(line.game_title || '') + '</span></div>' +
+        plan +
+        '<div class="ck-lines"><span>' + rentLabel + '</span><span>' + esc(moneyLabel(price)) + '</span></div>';
     }).join('');
-    $('ckGameLines').innerHTML = lines +
-      '<div class="ck-order-total"><span>To send now</span><span>' + esc(moneyLabel(total)) + '</span></div>';
+    var deposit = labels.deposit;
+    var depositRow = deposit && deposit !== '0' && deposit !== '0.00'
+      ? '<div class="ck-lines"><span>₱' + esc(deposit) + ' deposit (refundable)</span><span>' + esc(moneyLabel(deposit)) + '</span></div>'
+      : '';
+    $('ckGameLines').innerHTML = lines + depositRow +
+      '<div class="ck-order-total"><span>Total to send</span><span>' + esc(moneyLabel(total)) + '</span></div>';
   }
 
   function paintSendTo(key) {
@@ -851,7 +908,8 @@
     var box = $('ckChips');
     if (!box) return;
     box.innerHTML = (session.methods || []).map(function (m) {
-      return '<button type="button" class="ck-chip' + (m.key === key ? ' on' : '') + '" data-key="' + esc(m.key) + '">' + esc(m.label) + '</button>';
+      return '<button type="button" class="ck-chip' + (m.key === key ? ' on' : '') + '" data-key="' + esc(m.key) + '">' +
+        payLogoHtml(m) + esc(m.label) + '</button>';
     }).join('');
     box.querySelectorAll('.ck-chip').forEach(function (btn) {
       btn.addEventListener('click', function () { paintChips(btn.getAttribute('data-key')); });
@@ -1007,7 +1065,7 @@
     var total = (session.labels && session.labels.total) || '';
     if ($('ckPayStepper')) $('ckPayStepper').innerHTML = stepperHtml(3, 'Pay · ₱' + total);
     if ($('ckRef')) $('ckRef').textContent = session.ref;
-    if ($('ckTrackRef')) $('ckTrackRef').textContent = session.ref;
+    if ($('ckRefCopy')) $('ckRefCopy').setAttribute('data-copy', session.ref || '');
     if ($('ckTrack')) $('ckTrack').href = session.href;
     paintGameLines();
     paintChips(session.methods[0] && session.methods[0].key);

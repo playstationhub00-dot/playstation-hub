@@ -224,7 +224,7 @@ async function main() {
     assert.ok(!/<div id="gdOrderBlock" hidden>/.test(open.body));
     assert.ok(open.body.includes('<form method="POST" action="/order/create-psplus" class="gd-order-form" id="gdOrderForm" data-order-once>'));
     assert.ok(open.body.includes('name="account_type" id="orderType"') && open.body.includes('name="days" id="orderDays"') && open.body.includes('name="fb_name" id="orderFbName"'));
-    assert.ok(open.body.includes('GCash or Maya for local customers · PayPal for international customers · bank transfer is also available'));
+    assert.ok(open.body.includes('Message us on Messenger and we will tell you how to pay') || open.body.includes('Pay with GCash, Maya, PayPal or bank transfer.'));
     const form = open.body.slice(open.body.indexOf('id="gdOrderForm"'), open.body.indexOf('</form>', open.body.indexOf('id="gdOrderForm"')));
     assert.ok(form.includes('name="client_token"'), 'a double submit of this form has to carry the token');
     assert.ok(!form.includes('name="game_id"'), 'no game id on the PS Plus checkout');

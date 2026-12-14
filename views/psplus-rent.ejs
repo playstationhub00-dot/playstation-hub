@@ -206,6 +206,7 @@
         <div id="feesPanel"<%= order_error ? '' : ' hidden' %>>
           <p class="gd-fine">Trophy and PS4 Primary: ₱<%= deposit %> refundable deposit · ₱<%= lateFee %> per late day, taken from the deposit. Return on time and you get the deposit back. Non-Trophy has no deposit and no late fee.</p>
           <p class="gd-fine gd-payline"><%- include('partials/pay-note').trim() %></p>
+          <%- include('partials/pay-marks') %>
         </div>
 
         <% if (!allUnavail) { %>

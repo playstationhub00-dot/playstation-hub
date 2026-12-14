@@ -378,6 +378,7 @@
         <div id="feesPanel"<%= order_error ? '' : ' hidden' %>>
           <p class="gd-fine">Trophy<% if (showPs4) { %> and PS4 Primary<% } %>: ₱<%= promo.deposit || 0 %> refundable deposit · ₱<%= promo.late_fee_per_day != null ? promo.late_fee_per_day : 20 %> per late day, taken from the deposit. Return on time and you get the deposit back.</p>
           <p class="gd-fine gd-payline"><%- include('partials/pay-note').trim() %></p>
+          <%- include('partials/pay-marks') %>
           <% if (!allUnavail) { %>
           <button type="button" class="gd-alt-order" id="orderToggle" hidden aria-expanded="true" aria-controls="gdOrderBlock" onclick="toggleOrderBlock()">
             Or order here on the website
@@ -400,6 +401,9 @@
             <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="addRentToBasket()">Pick an account type</button>
             <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
           </form>
+          <div class="gd-pay-area">
+            <%- include('partials/pay-marks') %>
+          </div>
         </div>
         <% } %>
         <% if (!allUnavail) { %>
@@ -509,6 +513,7 @@
             <div>♾️ &nbsp;Permanent access — no time limit</div>
             <div>🔓 &nbsp;Play anytime, as many times as you want</div>
             <div>💳 &nbsp;<%- include('partials/pay-note').trim() %></div>
+            <%- include('partials/pay-marks') %>
           </div>
         </div>
 
@@ -525,7 +530,7 @@
           <button type="button" class="gd-order-btn" id="buyCtaBtn" onclick="addBuyToBasket()">
             Buy permanent
           </button>
-          <div class="gd-order-sub"><%- include('partials/pay-note').trim() %></div>
+          <div class="gd-order-sub"><%- include('partials/pay-note').trim() %><%- include('partials/pay-marks') %></div>
         </form>
         <div id="buyValidationMsg" style="display:none;text-align:center;margin-top:0.5rem;font-size:0.82rem;color:#ef4444;font-weight:600;"></div>
         <% } else { %>

@@ -27,15 +27,17 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   if (!q.trim()) { box.innerHTML = '<p class="lede">Type a game name.</p>'; return; }
   fetch('/api/search-index').then(function (r) { return r.json(); }).then(function (index) {
-    var t = q.trim().toLowerCase();
+    var core = window.HomeSearchCore;
+    var hits = core && core.search ? core.search(index, q, index.length) : index;
     var byTitle = {};
-    index.forEach(function (e) {
+    hits.forEach(function (e) {
       var key = String(e.t || '').toLowerCase();
-      if (key.indexOf(t) < 0 && String(e.k || '').toLowerCase().indexOf(t) < 0) return;
       if (!byTitle[key]) byTitle[key] = { t: e.t, img: e.img, p: e.p, u: e.u, y: e.y };
       var row = byTitle[key];
       if (e.y === 'now') { row.rent = e.pr; row.buy = e.bpr; row.slots = e.s; row.rentUrl = e.u; row.deluxe = e.deluxe; row.img = e.img || row.img; }
       if (e.y === 'psplus') { row.plus = true; row.plusUrl = e.u; row.img = row.img || e.img; }
+      if (e.y === 'soon') { row.soon = true; row.rentUrl = row.rentUrl || e.u; }
+      if (e.y === 'out') { row.out = true; row.rentUrl = row.rentUrl || e.u; }
     });
     var rows = Object.keys(byTitle).map(function (k) { return byTitle[k]; }).slice(0, 12);
     if (!rows.length) { box.innerHTML = '<p class="lede">No games match. <a href="/requests?title=' + encodeURIComponent(q) + '">Request it</a>.</p>'; return; }
@@ -43,10 +45,12 @@
       var badges = '';
       if (e.plus || e.deluxe) badges += '<span class="sr-badge plus">Included in PS Plus Deluxe</span>';
       if (e.rent) badges += '<span class="sr-badge rent">Rent · ' + (e.slots > 0 ? 'Available' : 'Full') + '</span>';
+      if (e.out) badges += '<span class="sr-badge rent">Out now · message us</span>';
+      if (e.soon) badges += '<span class="sr-badge rent">Coming soon</span>';
       if (e.buy) badges += '<span class="sr-badge buy">Buy</span>';
       var prices = '';
-      if (e.rent) prices += '<div>Rent this game from <b>₱' + e.rent + '</b> / week</div>';
-      if (e.buy) prices += '<div>Buy to own from <b>₱' + e.buy + '</b></div>';
+      if (e.rent) prices += '<div>Rent this game from <b>₱' + Number(e.rent).toLocaleString('en-US') + '</b> / week</div>';
+      if (e.buy) prices += '<div>Buy to own from <b>₱' + Number(e.buy).toLocaleString('en-US') + '</b></div>';
       if ((e.plus || e.deluxe) && deluxeFrom) prices += '<div>Or play it in PS Plus Deluxe from <b>₱' + deluxeFrom + '</b> / week</div>';
       var note = '';
       if (e.rent && deluxeFrom && e.rent < deluxeFrom) {

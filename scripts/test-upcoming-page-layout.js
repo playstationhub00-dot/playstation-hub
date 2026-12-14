@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
     { id: 8, title: 'PS Plus Deluxe', platform: 'PS5', genre: 'Action', release_date: '2026-01-01', cover_image: '/uploads/plus.webp', nt_price_7d: 100, nt_price_30d: 200, tr_price_7d: 100, tr_price_30d: 200, non_trophy_slots: 1, trophy_slots: 1 }
   ],
   upcoming: [
-    Object.assign({ id: 1, title: 'Zzyzx Horizon', platform: 'PS5', genre: 'Action', release_date: '2026-12-01', cover_image: '/uploads/soon.webp', buy_nt_price: 2499, buy_tr_price: 3499, gallery: ['/uploads/layout-a.webp', '/uploads/layout-b.webp'], psn }, price),
+    Object.assign({ id: 1, title: 'Zzyzx Horizon', platform: 'PS5', genre: 'Action', release_date: '2027-12-01', cover_image: '/uploads/soon.webp', buy_nt_price: 2499, buy_tr_price: 3499, gallery: ['/uploads/layout-a.webp', '/uploads/layout-b.webp'], psn }, price),
     Object.assign({ id: 4, title: 'Zzyzx Later', platform: 'PS5', genre: 'Action', release_date: '2026-12-20', cover_image: '/uploads/later.webp' }, price)
   ],
   customers: []

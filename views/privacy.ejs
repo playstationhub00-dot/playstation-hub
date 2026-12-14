@@ -20,7 +20,7 @@
 <div style="max-width:860px;margin:0 auto;padding:3rem 2rem 4rem;display:flex;flex-direction:column;gap:1rem;">
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
     <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 0.45rem;">Who we are</h2>
-    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">PlayStation Hub is a PS4 and PS5 digital game rental shop in the Philippines. The website is playstation-hub.com. The app is hosted on Railway. Orders and the shop database are stored in MongoDB (database name pshub). The app’s connection log refers to MongoDB Atlas.</p>
+    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">PlayStation Hub is a PS4 and PS5 digital game rental shop in the Philippines. The website is playstation-hub.com. We store orders and shop records so we can rent you a game and answer you on Messenger.</p>
   </section>
 
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
@@ -32,7 +32,7 @@
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
     <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 0.45rem;">Messenger and the support assistant</h2>
     <p style="margin:0 0 0.6rem;color:#aaa;font-size:0.9rem;line-height:1.65;">If you message the Facebook Page, we store your Messenger PSID (the id Meta gives this Page for you), the time of the message, and the message text. A photo with no caption is stored as a note that a photo arrived. The same chat store is used for the website support widget, keyed by the site cookie instead of a PSID. When a Messenger chat is tied to an order, the PSID is also saved on that order.</p>
-    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">The support assistant sends the message text, and a short recent history of that same chat, to Anthropic Claude at api.anthropic.com so it can write a reply about slots, prices, and how renting works. If the Anthropic key is not set and an OpenAI key is set, the same text is sent to OpenAI instead. The request includes live shop facts such as prices and which payment methods are on. It does not include a PSN password. The assistant is not given other customers’ names.</p>
+    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">The website chat uses your message, and a short recent history of that same chat, to answer questions about slots, prices, and how renting works. It can see shop facts such as prices and which payment methods are on. It does not include a PSN password, and it is not given other customers’ names.</p>
   </section>
 
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
@@ -53,8 +53,8 @@
 
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">
     <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 0.45rem;">How long we keep it</h2>
-    <p style="margin:0 0 0.6rem;color:#aaa;font-size:0.9rem;line-height:1.65;">Orders and customer rows stay in MongoDB until the shop deletes them or you ask us to delete them. There is no automatic expiry on an order. A support thread keeps the latest 24 messages, each up to 1,000 characters. Threads that are not waiting on an admin are capped at the newest 400. Visit rows are trimmed after 200,000. The ph_sid cookie expires 30 days after the last visit.</p>
-    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">The shop file is also copied into MongoDB on each save, in the database pshub. Asking us to delete your data is described on <a href="/data-deletion" style="color:var(--ps-blue);">Data Deletion</a>. We complete that request within 30 days.</p>
+    <p style="margin:0 0 0.6rem;color:#aaa;font-size:0.9rem;line-height:1.65;">Orders and customer rows stay until the shop deletes them or you ask us to delete them. There is no automatic expiry on an order. A support thread keeps the latest 24 messages, each up to 1,000 characters. Threads that are not waiting on an admin are capped at the newest 400. Visit rows are trimmed after 200,000. The ph_sid cookie expires 30 days after the last visit.</p>
+    <p style="margin:0;color:#aaa;font-size:0.9rem;line-height:1.65;">Asking us to delete your data is described on <a href="/data-deletion" style="color:var(--ps-blue);">Data Deletion</a>. We complete that request within 30 days.</p>
   </section>
 
   <section style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:12px;padding:1.25rem 1.4rem;">

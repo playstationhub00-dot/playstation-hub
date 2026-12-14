@@ -72,7 +72,8 @@ ok('a .js logo_path renders the built-in wordmark, including the dark variant', 
   assert.ok(darkHtml.includes('brand-logo'));
   assert.strictEqual(brand.socialImage(settings), '/logo.svg');
   const head = renderHead(Object.assign({ favicon_path: '/favicon.svg' }, settings));
-  assert.ok(head.includes('property="og:image" content="https://www.playstation-hub.com/logo.svg"'));
+  assert.ok(head.includes('property="og:image" content="https://www.playstation-hub.com/og-cover.png"'));
+  assert.strictEqual((head.match(/property="og:image"/g) || []).length, 1);
   assert.ok(!head.includes('logo-custom.js'));
   // Upper case and a non-logo-custom script path are the same refusal.
   ['.JS', '/uploads/evil.js'].forEach(p => {

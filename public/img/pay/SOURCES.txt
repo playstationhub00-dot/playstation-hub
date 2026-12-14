@@ -1,0 +1,77 @@
+Local copies only. Nothing on the site hotlinks these files.
+These marks are trademarks of their owners and are shown so customers
+can see which ways to pay are switched on. PlayStation Hub is not
+those companies, and the marks are not an endorsement.
+
+The pages use the square icon files (gcash-icon.svg and the rest).
+The older wordmark files (gcash.svg, maya.svg, qrph.svg, paypal.svg)
+are kept as the sources those icons were simplified from.
+
+Which look is on
+  lib/pay-logos.js sets STYLE to 'transparent' or 'tile'.
+  transparent draws the icon on the dark page.
+  tile draws the same icon on a small white rounded square.
+  Maya, PayPal, and the bank glyph have a light file for transparent
+  mode, because the tile color is too dark on this background.
+
+gcash-icon.svg
+  An original geometric redraw of the GCash app icon: a blue circular
+  G (#007CFF) with two lighter signal arcs (#7EC8FF) on the right, and
+  no "GCash" word. It is not a file published by GCash. The name and
+  mark are trademarks of G-Xchange, Inc. The same file is used on the
+  white tile and on the dark page, because the blue stays readable on both.
+
+maya-icon.svg
+  The compact symbol from Maya's own wordmark file
+  (https://www.maya.ph/hubfs/Maya/maya_logo_electricpurple.svg),
+  cropped to the mark and kept in Maya purple #4928AA. The same file
+  is on Wikimedia Commons as File:Maya_logo.svg, credited to Maya
+  Philippines, Inc., under Creative Commons Attribution 4.0
+  (https://creativecommons.org/licenses/by/4.0/). This crop does not
+  change the symbol's shape. Trademark of Maya Philippines, Inc.
+  Used on the white tile.
+
+maya-icon-light.svg
+  The same Maya symbol, filled with Maya mint #75EEA5 so it stays
+  readable on the dark page. Shape from the file above.
+
+qrph-icon.svg
+  An original compact QR-corner mark: a yellow rounded square
+  (#FCD116), a blue finder square (#204884), and a red dot (#CE1126).
+  Those colors come from the CC0 redraw of the QR Ph logo, Wikimedia
+  Commons File:QR_Ph_Logo.svg
+  (https://commons.wikimedia.org/wiki/File:QR_Ph_Logo.svg). This icon
+  is not that file and is not published by the Bangko Sentral ng
+  Pilipinas. QR Ph is the BSP national QR standard. The yellow square
+  stays readable on white and on the dark page, so one file is used
+  for both.
+
+paypal-icon.svg
+  The PayPal double-P monogram, filled with PayPal navy #003087, for
+  the white tile. The path is the PayPal icon from Simple Icons
+  (https://github.com/simple-icons/simple-icons), whose icon files are
+  published under CC0 1.0. The PayPal name and monogram are trademarks
+  of PayPal, Inc. PayPal's logo center asks merchants to use
+  PayPal-hosted images. This copy is stored locally because this site
+  does not hotlink.
+
+paypal-icon-light.svg
+  The same monogram, filled with a light PayPal blue #7EC8F0 so the
+  navy mark does not disappear on the dark page.
+
+bank-icon.svg
+  An original bank-building glyph drawn for this site, in #1B3A4B, for
+  the white tile. It is not a bank's logo.
+
+bank-icon-light.svg
+  The same building, in white, for the dark page.
+
+gcash.svg, maya.svg, qrph.svg, paypal.svg, bank.svg
+  The earlier wordmarks and the first bank glyph. The site no longer
+  shows these. Their sources are: GCash wordmark, Wikimedia Commons
+  File:GCash_logo.svg (uploader marked it PD-textlogo; trademark of
+  G-Xchange, Inc.); Maya wordmark from the Maya URL above (CC BY 4.0
+  on Commons); QR Ph wordmark redraw, Wikimedia Commons
+  File:QR_Ph_Logo.svg (CC0 1.0, not a BSP file); PayPal wordmark,
+  Wikimedia Commons File:PayPal.svg (trademark of PayPal, Inc.);
+  bank.svg, an original building icon.

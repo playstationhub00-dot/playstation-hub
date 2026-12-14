@@ -88,11 +88,11 @@
   function basketHeadline(rows) {
     var n = rows.length;
     var head = n + (n === 1 ? ' game' : ' games');
-    if (!n) return '0 games · mix Weekly and Monthly as you like';
+    if (!n) return '0 games · mix Weekly and Monthly';
     var buys = rows.filter(function (row) { return row && row.buy; }).length;
     if (buys && buys < n) return head + ' · rent and Permanent';
     if (buys) return head + ' · Permanent';
-    return head + ' · mix Weekly and Monthly as you like';
+    return head + ' · mix Weekly and Monthly';
   }
 
   function paintCount() {
@@ -250,8 +250,13 @@
     var labels = (data && data.labels) || {};
     var hasBuy = !!(data && data.has_buy) || rows.some(function (row) { return row && row.buy; });
     var subLabel = document.getElementById('basketSubtotalLabel');
-    if (subLabel) subLabel.textContent = hasBuy ? 'Subtotal' : 'Rental subtotal';
+    if (subLabel) subLabel.textContent = hasBuy ? 'Subtotal' : 'Rent';
     document.getElementById('basketSubtotal').textContent = peso(labels.subtotal || '0');
+    var depositAmt = Number(data && data.deposit) || 0;
+    var depositRow = document.getElementById('basketDepositRow');
+    var depositLabel = document.getElementById('basketDepositLabel');
+    if (depositRow) depositRow.hidden = depositAmt <= 0;
+    if (depositLabel && depositAmt > 0) depositLabel.textContent = '₱' + (labels.deposit || money(depositAmt)) + ' deposit (refundable)';
     document.getElementById('basketDeposit').textContent = peso(labels.deposit || '0');
     document.getElementById('basketTotal').textContent = peso(labels.total || '0');
     var note = document.getElementById('basketDepositNote');
@@ -507,6 +512,9 @@
   }
 
   window.phBasket = { read: read, addOrReplace: addOrReplace, open: openPanel };
+  try {
+    if (panel && new URLSearchParams(window.location.search).get('basket') === '1') openPanel();
+  } catch (e) {}
 
   document.addEventListener('click', function (e) {
     var add = e.target.closest && e.target.closest('.basket-add');
@@ -889,22 +897,27 @@
           : '<span class="vg-ph" aria-hidden="true"></span>';
         var dep = line.upgrade_applied
           ? '<div class="vg-dep">' + escapeHtml(line.upgrade_applied) + '</div>'
-          : (line.deposit > 0 ? '<div class="vg-dep">+ ₱' + money(line.deposit) + ' deposit</div>' : '');
+          : '';
         var tier = line.tier_name ? '<div class="vg-tier">' + escapeHtml(line.tier_name) + '</div>' : '';
         return '<article class="vg-line">' + cover + '<div><div class="vg-top"><b>' + escapeHtml(line.game_title || 'Game') + '</b><span>' + priceHtml(line) + '</span></div>' +
           '<div class="badges">' + badgeHtml(line) + '</div>' +
           tier +
-          '<div class="vg-chips"><span class="vg-chip ' + chip + '">' + escapeHtml(line.type_name || '') + '</span><span class="vg-chip">' + escapeHtml(line.plan || '') + '</span></div>' +
+          '<div class="vg-chips"><span class="vg-chip ' + chip + '">' + escapeHtml([line.type_name, line.plan].filter(Boolean).join(' · ')) + '</span></div>' +
           dep + '</div></article>';
       }).join('');
     }
     if (!sum) return;
     var labels = (data && data.labels) || {};
-    var note = (data && data.checkout_note) || 'Deposit is never discounted.';
+    var deposit = Number(data && data.deposit) || 0;
+    var note = (data && data.checkout_note) || '';
+    if (deposit > 0 && /no deposit/i.test(note)) note = '';
+    var depositRow = deposit > 0
+      ? '<div class="voucher-sum-row"><span>₱' + (labels.deposit || money(deposit)) + ' deposit (refundable)</span><span>₱' + (labels.deposit || '0') + '</span></div>'
+      : '';
     sum.innerHTML =
-      '<div class="voucher-sum-row"><span>' + ((data && data.has_buy) ? 'Subtotal' : 'Rental subtotal') + '</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
-      '<div class="voucher-sum-row"><span>Refundable deposit</span><span>₱' + (labels.deposit || '0') + '</span></div>' +
-      '<p class="voucher-note">' + escapeHtml(note) + '</p>' +
+      '<div class="voucher-sum-row"><span>' + ((data && data.has_buy) ? 'Subtotal' : 'Rent') + '</span><span>₱' + (labels.subtotal || '0') + '</span></div>' +
+      depositRow +
+      (note ? '<p class="voucher-note">' + escapeHtml(note) + '</p>' : '') +
       '<div class="voucher-sum-row voucher-sum-total"><span>Total to send</span><b>₱' + (labels.total || '0') + '</b></div>';
   }
 
