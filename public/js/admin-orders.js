@@ -362,7 +362,13 @@
     });
   }
 
-  function cardMatches(card, q, type, game) {
+  function nameMode() {
+    var sel = $('ocName');
+    return sel && sel.value === 'missing' ? 'missing' : 'all';
+  }
+
+  function cardMatches(card, q, type, game, names) {
+    if (names === 'missing' && card.getAttribute('data-noname') !== '1') return false;
     if (type && type !== 'all' && card.getAttribute('data-kind') !== type) return false;
     if (game && card.getAttribute('data-game') !== game) return false;
     if (!q) return true;
@@ -373,16 +379,17 @@
     var q = query();
     var type = $('ocType') ? $('ocType').value : 'all';
     var game = $('ocGame') ? $('ocGame').value : '';
+    var names = nameMode();
     var tab = currentTab();
     var counts = {};
-    var filtering = !!(q || (type && type !== 'all') || game);
+    var filtering = !!(q || (type && type !== 'all') || game || names === 'missing');
     var described = cards().map(function (card) {
-      var match = cardMatches(card, q, type, game);
+      var match = cardMatches(card, q, type, game, names);
       return { ref: card.getAttribute('data-ref'), matches: match, hidden: !match };
     });
     selected = window.__oqFilter.pruneFiltered(described, selected, filtering);
     cards().forEach(function (card) {
-      var match = cardMatches(card, q, type, game);
+      var match = cardMatches(card, q, type, game, names);
       var inTab = card.getAttribute('data-tab') === tab;
       card.hidden = !(match && inTab);
       if (match) {
@@ -420,7 +427,9 @@
           pane.appendChild(empty);
         }
         empty.hidden = false;
-        empty.textContent = q ? 'No orders in this tab match that search.' : (id === 'needs' ? 'Nothing needs you right now.' : 'Nothing here.');
+        empty.textContent = names === 'missing'
+          ? 'No orders in this tab are missing a name.'
+          : (q ? 'No orders in this tab match that search.' : (id === 'needs' ? 'Nothing needs you right now.' : 'Nothing here.'));
       } else if (empty) empty.hidden = true;
       var pick = pane.querySelector('.oc-pick-all');
       if (pick) {
@@ -442,7 +451,7 @@
     var clear = $('ocClear');
     if (clear) clear.hidden = !q;
     if (also) {
-      if (!q && type === 'all' && !game) { also.hidden = true; also.textContent = ''; }
+      if (!q && type === 'all' && !game && names === 'all') { also.hidden = true; also.textContent = ''; }
       else {
         var bits = [];
         toArray(document.querySelectorAll('.oc-tab')).forEach(function (btn) {
@@ -482,11 +491,12 @@
   function selectedCards() {
     var type = $('ocType') ? $('ocType').value : 'all';
     var game = $('ocGame') ? $('ocGame').value : '';
-    var filtering = !!(query() || (type && type !== 'all') || game);
+    var names = nameMode();
+    var filtering = !!(query() || (type && type !== 'all') || game || names === 'missing');
     var described = cards().map(function (card) {
       return {
         ref: card.getAttribute('data-ref'),
-        matches: cardMatches(card, query(), type, game),
+        matches: cardMatches(card, query(), type, game, names),
         hidden: !!card.hidden
       };
     });
@@ -1071,9 +1081,21 @@
     if (search) search.addEventListener('input', applyFilters);
     var clear = $('ocClear');
     if (clear) clear.addEventListener('click', function () { if (search) search.value = ''; applyFilters(); });
-    ['ocType', 'ocGame'].forEach(function (id) {
+    ['ocType', 'ocGame', 'ocName'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener('change', applyFilters);
+    });
+    var missingBtn = $('ocMissingName');
+    if (missingBtn) missingBtn.addEventListener('click', function () {
+      var sel = $('ocName');
+      var on = missingBtn.getAttribute('aria-pressed') !== 'true';
+      missingBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (sel) sel.value = on ? 'missing' : 'all';
+      applyFilters();
+    });
+    var nameSel = $('ocName');
+    if (nameSel) nameSel.addEventListener('change', function () {
+      if (missingBtn) missingBtn.setAttribute('aria-pressed', nameSel.value === 'missing' ? 'true' : 'false');
     });
     var filtersBtn = $('ocFiltersBtn');
     if (filtersBtn) filtersBtn.addEventListener('click', function () {
