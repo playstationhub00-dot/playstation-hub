@@ -83,7 +83,11 @@
             <label>Browser tab icon</label>
             <p class="set-help">The tiny picture on the browser tab. PNG, ICO or SVG works. <span class="set-where">Browser tab</span></p>
             <div style="display:flex;align-items:center;gap:1.25rem;margin-bottom:0.75rem;">
-              <img src="<%= settings.favicon_path %>" alt="Current favicon" style="width:32px;height:32px;background:#000;border-radius:6px;padding:4px;">
+              <%
+                var _favRaw = (settings && settings.favicon_path) || '/favicon.svg';
+                var _fav = /\.(png|jpe?g|webp|gif|ico|svg)$/i.test(String(_favRaw).split('?')[0].split('#')[0]) ? _favRaw : '/favicon.svg';
+              %>
+              <img src="<%= _fav %>" alt="Current favicon" style="width:32px;height:32px;background:#000;border-radius:6px;padding:4px;">
               <span style="color:#555;font-size:0.8rem;">Current favicon</span>
             </div>
             <input type="file" name="favicon" accept="image/*,.svg,.ico" style="padding:0.5rem;">

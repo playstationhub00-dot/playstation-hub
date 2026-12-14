@@ -25,11 +25,15 @@
   var noindexPage = !!((typeof noindex !== 'undefined' && noindex) || (typeof seoNoindex !== 'undefined' && seoNoindex));
   // Social image stays /logo.svg for the built-in wordmark. The transparent
   // header file is white and vanishes on a light share card. A custom admin
-  // upload (logo_path after logo_builtin_at) is still used. Pages that pass
-  // their own image, and static pages whose base.image is /logo.svg, win first.
+  // upload (logo_path after logo_builtin_at) is still used when it is a
+  // png, jpg, jpeg, webp or gif. Any other extension uses the built-in card.
+  // Pages that pass their own image, and static pages whose base.image is
+  // /logo.svg, win first.
   var rawLogo = (typeof settings !== 'undefined' && settings && settings.logo_path) || '';
+  var logoOnly = String(rawLogo).split('?')[0].split('#')[0];
+  var safeLogoExt = /\.(png|jpe?g|webp|gif)$/i.test(logoOnly);
   var logoStamped = typeof settings !== 'undefined' && settings && settings.logo_builtin_at;
-  var stockLogo = !rawLogo || rawLogo === '/logo.svg' || rawLogo === '/logo.png'
+  var stockLogo = !rawLogo || !safeLogoExt || rawLogo === '/logo.svg' || rawLogo === '/logo.png'
     || rawLogo === '/logo-hub-light.png' || rawLogo === '/logo-hub-light-4x.png'
     || rawLogo === '/logo-hub-dark.png' || rawLogo === '/logo-hub-dark-4x.png'
     || (/^\/uploads\/logo-custom\./.test(rawLogo) && !logoStamped);
@@ -46,7 +50,9 @@
   }));
   if (base.jsonLd && base.jsonLd.length) blocks = blocks.concat(base.jsonLd);
   if (typeof jsonLd !== 'undefined' && jsonLd && jsonLd.length) blocks = blocks.concat(jsonLd);
-  var fav = (typeof settings !== 'undefined' && settings && settings.favicon_path) || '/favicon.svg';
+  var rawFav = (typeof settings !== 'undefined' && settings && settings.favicon_path) || '/favicon.svg';
+  var favOnly = String(rawFav).split('?')[0].split('#')[0];
+  var fav = /\.(png|jpe?g|webp|gif|ico|svg)$/i.test(favOnly) ? rawFav : '/favicon.svg';
   var verify = (typeof googleSiteVerification !== 'undefined' && googleSiteVerification) ? googleSiteVerification : '';
 %>
 <meta charset="UTF-8">

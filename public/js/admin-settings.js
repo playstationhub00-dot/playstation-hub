@@ -80,6 +80,8 @@
     announcements_invalid: 'announcements',
     announcement: 'announcements',
     settings_saved: 'site',
+    logo_invalid: 'site',
+    favicon_invalid: 'site',
     theme_saved: 'site',
     password_changed: 'site',
     wrong_password: 'site',
