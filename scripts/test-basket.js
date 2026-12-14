@@ -261,7 +261,7 @@ async function main() {
   ['GCash', 'Maya', 'QR Ph', 'PayPal', 'Bank transfer'].forEach(label => assert.ok(page.body.includes(label), label));
   assert.ok(!page.body.includes('Pay now —'));
   const single = await call('POST', '/api/checkout/start', {
-    game_id: 3, account_type: 'nt', days: 7, kind: 'rent'
+    game_id: 3, account_type: 'nt', days: 7, kind: 'rent', fb_name: 'TEST Buyer'
   });
   const one = JSON.parse(single.body);
   assert.strictEqual(single.status, 200, single.body);

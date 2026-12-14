@@ -121,7 +121,20 @@
   function customerName() {
     var line = $('ckLineName');
     if (line && $('ckLine') && !$('ckLine').hidden && line.value.trim()) return line.value.trim();
-    return ($('ckName') && $('ckName').value.trim()) || '';
+    var typed = ($('ckName') && $('ckName').value.trim()) || '';
+    if (typed) return typed;
+    var ids = ['reserveFbName', 'udBuyFbName', 'orderFbName', 'buyFbName'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.value.trim()) return el.value.trim();
+    }
+    return '';
+  }
+
+  function prefillName() {
+    if (!$('ckName') || $('ckName').value.trim()) return;
+    var name = customerName();
+    if (name) $('ckName').value = name;
   }
 
   function typeNameOf(type) {
@@ -296,7 +309,7 @@
 
   function beginPriority(next) {
     var name = customerName();
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
+    if (name.length < 2) { err('Enter your Facebook / Messenger name.'); return; }
     err('');
     if ($('ckName')) $('ckName').value = name;
     var s = selection();
@@ -350,7 +363,7 @@
     $('ckPay').hidden = true;
     $('ckMsg').hidden = free;
     $('ckJoin').hidden = !free;
-    show('ckHold', !free);
+    show('ckHold', false);
     root.dataset.kind = kind;
     root.hidden = false;
     if (kind === 'line' || kind === 'priority') {
@@ -358,7 +371,48 @@
       return;
     }
     paintSummary(kind);
-    if (free) return;
+    prefillName();
+  }
+
+  function applyStarted(res) {
+    session = res.j;
+    session.methods = realMethods();
+    $('ckPay').hidden = session.methods.length === 0;
+    if (res.j.summary) {
+      var s = res.j.summary;
+      var cover = s.cover ? '<img src="' + s.cover + '" alt="">' : '';
+      var lines = (s.lines || []).map(function (line) {
+        return '<div class="ck-lines"><span>' + line.label + '</span><span>₱' + line.amount + '</span></div>';
+      }).join('');
+      $('ckSummary').innerHTML = cover + '<b>' + s.title + '</b><div>' + s.typeName + ' · ' + s.plan + '</div>' + lines +
+        '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
+    }
+    startClock(res.j.hold_expires_at);
+  }
+
+  // The order is created only after a real name. Opening the modal used to
+  // save a nameless order and buzz Telegram before the details step.
+  function ensureSession(next) {
+    var name = customerName();
+    if ($('ckName') && name && !$('ckName').value.trim()) $('ckName').value = name;
+    if (name.length < 2) {
+      err('Enter your Facebook / Messenger name.');
+      var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
+      if (field) field.focus();
+      return;
+    }
+    err('');
+    if (session && session.ref) {
+      if (String(session.fb_name || '') !== name) {
+        session.fb_name = name;
+        fetch('/api/checkout/' + session.ref + '/name', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ k: session.k, fb_name: name })
+        }).catch(function () {});
+      }
+      next();
+      return;
+    }
     var s = selection();
     fetch('/api/checkout/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -366,27 +420,18 @@
         game_id: root.dataset.gameId,
         account_type: s.type,
         days: s.days,
-        kind: kind,
+        kind: root.dataset.kind || 'rent',
         upcoming: upcoming,
         promo_code: s.code,
+        fb_name: name,
+        note: ($('ckLineNote') && $('ckLineNote').value) || '',
         client_token: (document.querySelector('[name=client_token]') || {}).value || ''
       })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (!res.ok) { err(res.j.error || 'Could not hold that slot.'); return; }
-        session = res.j;
-        session.methods = realMethods();
-        $('ckPay').hidden = session.methods.length === 0;
-        if (res.j.summary) {
-          var s = res.j.summary;
-          var cover = s.cover ? '<img src="' + s.cover + '" alt="">' : '';
-          var lines = (s.lines || []).map(function (line) {
-            return '<div class="ck-lines"><span>' + line.label + '</span><span>₱' + line.amount + '</span></div>';
-          }).join('');
-          $('ckSummary').innerHTML = cover + '<b>' + s.title + '</b><div>' + s.typeName + ' · ' + s.plan + '</div>' + lines +
-            '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
-        }
-        startClock(res.j.hold_expires_at);
+        if (!res.ok) { err(res.j.message || res.j.error || 'Could not hold that slot.'); return; }
+        applyStarted(res);
+        next();
       }).catch(function () { err('Could not hold that slot.'); });
   }
 
@@ -429,15 +474,16 @@
 
   window.checkoutPay = function () {
     hidePaySteps();
-    if (!session) { err('Still saving your place…'); return; }
-    var name = customerName();
-    if ($('ckName') && name) $('ckName').value = name;
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
-    var methods = realMethods();
-    if (!methods.length) return;
-    err('');
-    closeLight();
-    renderMethods(methods);
+    ensureSession(function () {
+      var methods = realMethods();
+      if (!methods.length) {
+        err('Pay on the website is not available right now. Message us on Messenger instead.');
+        return;
+      }
+      err('');
+      closeLight();
+      renderMethods(methods);
+    });
   };
 
   window.checkoutBack = function () {
@@ -629,6 +675,10 @@
   };
 
   window.checkoutMessenger = function () {
+    ensureSession(function () { sendMessenger(); });
+  };
+
+  function sendMessenger() {
     if (!session) return;
     var name = customerName();
     fetch('/api/checkout/' + session.ref + '/messenger', {
@@ -654,7 +704,7 @@
 
   window.checkoutJoin = function () {
     var name = customerName();
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
+    if (name.length < 2) { err('Enter your Facebook / Messenger name.'); return; }
     var s = selection();
     fetch('/api/checkout/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

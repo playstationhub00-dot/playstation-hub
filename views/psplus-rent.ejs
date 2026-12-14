@@ -215,7 +215,7 @@
           <input type="hidden" name="account_type" id="orderType" value="">
           <input type="hidden" name="days" id="orderDays" value="">
           <input type="hidden" name="promo_code" id="orderPromoCode" value="">
-          <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" autocomplete="off" aria-label="Your Facebook name">
+          <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name" aria-label="Your Facebook name">
           <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="pspReserve()">Pick an account type</button>
           <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
         </form>
@@ -374,6 +374,11 @@ function pspReserve() {
   var form = document.getElementById('gdOrderForm');
   if (!btn || btn.disabled || !form) return;
   if (!name || name.value.trim().length < 2) {
+    var note = document.getElementById('ctaValidationMsg');
+    if (note) {
+      note.textContent = 'Enter your Facebook / Messenger name.';
+      note.style.display = 'block';
+    }
     if (name) {
       name.style.setProperty('display', 'block', 'important');
       name.focus();

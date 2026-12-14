@@ -730,6 +730,19 @@ function updateReserveLinks() {
 }
 
 function handleReserveFormSubmit(e, valMsgId) {
+  const form = e.target && e.target.closest ? e.target.closest('form') : null;
+  const nameInput = form && form.querySelector('[name="fb_name"]');
+  if (!nameInput || nameInput.value.trim().length < 2) {
+    e.preventDefault();
+    const msg = 'Enter your Facebook / Messenger name.';
+    const ids = valMsgId ? [valMsgId] : ['reserveValidationMsg1', 'reserveValidationMsg2'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.textContent = msg; el.style.display = 'block'; }
+    });
+    if (nameInput) nameInput.focus();
+    return false;
+  }
   if (!selectedDays) {
     e.preventDefault();
     const msg = '⚠️ Please select a rental duration (Weekly or Monthly) before continuing.';

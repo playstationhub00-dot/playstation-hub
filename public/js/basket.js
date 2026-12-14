@@ -254,7 +254,7 @@
         };
       }),
       code: code == null ? readCode() : code,
-      fb_name: localStorage.getItem('ph-buyer') || ''
+      fb_name: checkoutName()
     };
   }
 
@@ -789,9 +789,39 @@
   var freeConfirm = document.getElementById('freeConfirm');
   if (freeConfirm) freeConfirm.addEventListener('click', confirmFree);
 
+  function checkoutNameInput() {
+    return document.getElementById('checkoutFbName');
+  }
+  function checkoutName() {
+    var input = checkoutNameInput();
+    return input ? input.value.trim() : '';
+  }
+  function suggestCheckoutName() {
+    var input = checkoutNameInput();
+    if (!input || input.value.trim()) return;
+    var ids = ['orderFbName', 'buyFbName', 'reserveFbName', 'udBuyFbName'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.value.trim().length >= 2) {
+        input.value = el.value.trim();
+        return;
+      }
+    }
+  }
+  function showCheckoutNameError(text) {
+    var err = document.getElementById('checkoutNameErr');
+    var input = checkoutNameInput();
+    if (err) {
+      err.hidden = !text;
+      err.textContent = text || '';
+    }
+    if (input) input.setAttribute('aria-invalid', text ? 'true' : 'false');
+    if (text && input) input.focus();
+  }
   function openVoucher() {
     var modal = document.getElementById('voucherModal');
     if (!modal) return;
+    suggestCheckoutName();
     modal.hidden = false;
     paintVoucher(quote);
   }
@@ -880,8 +910,15 @@
   wireVoucher('checkoutVoucherLink', 'voucherCode', 'voucherApply', 'checkoutVoucherCancel', 'checkoutVoucherRemove');
 
   function pay(withCode) {
+    var name = checkoutName();
+    if (name.length < 2) {
+      showCheckoutNameError('Enter your Facebook / Messenger name.');
+      return;
+    }
+    showCheckoutNameError('');
     if (go) go.disabled = true;
     var body = payload(withCode && quote && quote.code ? quote.code : '');
+    body.fb_name = name;
     fetch('/api/basket/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -889,6 +926,10 @@
     }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
       .then(function (res) {
         var data = res.data || {};
+        if (!res.ok && data.error === 'name') {
+          showCheckoutNameError(data.message || 'Enter your Facebook / Messenger name.');
+          return;
+        }
         if (res.ok && data.ref && typeof window.checkoutShowPay === 'function') {
           write([]);
           writeCode('');

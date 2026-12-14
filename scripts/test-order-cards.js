@@ -226,7 +226,7 @@ ok('Delete paid priority is only on a reserved upgraded entry, and Erase is not'
   assert.strictEqual(board.isPaidPriority(ALL.find(o => o.ref === 'PH-11')), false);
   assert.strictEqual(board.isPaidPriority(ALL.find(o => o.ref === 'PH-12')), false);
   const removed = board.moreActions(ALL.find(o => o.ref === 'PH-21'), {});
-  assert.deepStrictEqual(removed.map(m => m.id), ['details', 'chat']);
+  assert.deepStrictEqual(removed.map(m => m.id), ['edit-customer', 'details', 'chat']);
 });
 
 ok('chips come from the shared label, including Removed', () => {

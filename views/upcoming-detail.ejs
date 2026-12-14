@@ -260,7 +260,7 @@
             <%- include('partials/order-token') %>
             <input type="hidden" name="account_type" id="reserveType" value="">
             <input type="hidden" name="days" id="reserveDays" value="">
-            <input type="text" name="fb_name" id="reserveFbName" class="gd-order-name" placeholder="Your Facebook name" required autocomplete="off">
+            <input type="text" name="fb_name" id="reserveFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
             <button type="button" id="ctaReserveBtn" class="gd-order-btn" onclick="checkoutOpen('rent')">Reserve now</button>
             <div class="gd-order-sub" id="ctaReserveSub" style="display:none;">Pay in full · <%- include('partials/pay-note').trim() %> · nothing more due on release</div>
           </form>
@@ -355,7 +355,7 @@
             <%- include('partials/order-token') %>
             <input type="hidden" name="account_type" id="udBuyOrderType" value="">
             <input type="hidden" name="kind" value="buy">
-            <input type="text" name="fb_name" id="udBuyFbName" class="gd-order-name" placeholder="Your Facebook name" required autocomplete="off">
+            <input type="text" name="fb_name" id="udBuyFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
             <button type="button" class="gd-order-btn" id="udBuyCtaBtn" onclick="checkoutOpen('buy')">
               Buy permanent
             </button>
