@@ -2284,16 +2284,50 @@ body.gd-single-total.gp-redesign.hub .bp-card #ctaBtn .gd-basket-icon {
 body.gd-single-total.gp-redesign.hub .bp-card #ctaSub { display: none !important; }
 body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }
 body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #9a9a9a;
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8f8f8f;
 }
-body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-marks { margin: 0; }
-body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-badge { gap: 0; }
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 15px;
+  margin: 0;
+  width: 100%;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-badge {
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #e8e8e8;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-tile {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-tile img {
+  width: 17px;
+  height: 17px;
+}

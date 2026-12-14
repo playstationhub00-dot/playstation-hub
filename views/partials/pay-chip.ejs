@@ -13,7 +13,6 @@
   const markStyle = (typeof payMarkStyle !== 'undefined' && payMarkStyle === 'tile') ? 'tile' : 'transparent';
   const altText = (typeof alt !== 'undefined' && alt) ? alt : (typeof label !== 'undefined' ? label : '');
 %>
-<% const iconOnly = typeof iconsOnly !== 'undefined' && iconsOnly; %>
 <% if (!card) { %>
-<span class="pay-badge pay-<%= k %>"><% if (src) { %><span class="pay-tile <%= sm ? 'pay-tile-sm' : 'pay-tile-md' %> pay-style-<%= markStyle %>"><img src="<%= src %>" alt="<%= altText %>"></span><% } %><% if (!iconOnly) { %><%= label %><% } %></span>
+<span class="pay-badge pay-<%= k %>"><% if (src) { %><span class="pay-tile <%= sm ? 'pay-tile-sm' : 'pay-tile-md' %> pay-style-<%= markStyle %>"><img src="<%= src %>" alt="<%= altText %>"></span><% } %><%= label %></span>
 <% } %>

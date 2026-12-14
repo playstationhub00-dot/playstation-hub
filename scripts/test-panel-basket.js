@@ -359,6 +359,10 @@ async function main() {
     const rent = sliceBetween(open.body, 'id="rentPanel"', '<!-- /rentPanel -->');
     assert.ok(rent.includes('onclick="addRentToBasket()"'));
     assert.ok(rent.includes('id="totalBreak"') && rent.includes('>Pay with</span>'));
+    const payStart = rent.indexOf('gd-pay-with');
+    const payWith = rent.slice(payStart, rent.indexOf('</form>', payStart));
+    const payAt = ['GCash', 'Maya', 'PayPal', 'Bank transfer'].map(name => payWith.indexOf(name));
+    assert.ok(payAt.every((at, i) => at > (i ? payAt[i - 1] : -1)), payWith);
     assert.ok(!rent.includes('Total to send'));
     assert.ok(open.body.includes('class="gp-tabs gp-acc"') && open.body.includes('aria-expanded="false"'));
     assert.ok(open.body.includes('Play it now for a fraction of the price'));
