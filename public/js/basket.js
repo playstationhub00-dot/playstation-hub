@@ -1001,7 +1001,14 @@
   if (vx) vx.addEventListener('click', closeVoucher);
 
   var nameInput = checkoutNameInput();
-  if (nameInput) nameInput.addEventListener('focus', function () { scrollIntoSheet(nameInput); });
+  if (nameInput) {
+    nameInput.addEventListener('focus', function () { scrollIntoSheet(nameInput); });
+    nameInput.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (go) go.click();
+    });
+  }
   bindSheetToViewport(document.querySelector('.voucher-sheet'));
 
   paintAdded();

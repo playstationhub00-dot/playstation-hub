@@ -173,7 +173,7 @@ async function main() {
   const loggedOut = await call('POST', '/admin/orders/' + startedOrder.ref + '/edit-customer', form({ fb_name: 'Should Not Save' }));
   assert.ok(loc(loggedOut).includes('/admin/login') || loggedOut.status === 401 || loggedOut.status === 302);
   const untouched = await orders.getByRef(startedOrder.ref);
-  assert.strictEqual(untouched.fb_name, '');
+  assert.strictEqual(untouched.fb_name, 'Elena Cruz', 'an empty patch must not wipe the name');
 
   const login = await call('POST', '/admin/login', form({ password: PASSWORD }));
   const cookie = String(login.headers['set-cookie'] || '').split(';')[0];
@@ -181,7 +181,7 @@ async function main() {
   const auth = { Cookie: cookie };
   const badEdit = await call('POST', '/admin/orders/' + startedOrder.ref + '/edit-customer', form({ fb_name: 'A' }), auth);
   assert.ok(loc(badEdit).includes('order_name_bad'), loc(badEdit));
-  assert.strictEqual((await orders.getByRef(startedOrder.ref)).fb_name, '');
+  assert.strictEqual((await orders.getByRef(startedOrder.ref)).fb_name, 'Elena Cruz');
 
   const edit = await call('POST', '/admin/orders/' + startedOrder.ref + '/edit-customer', form({
     fb_name: '  Gina Cruz  ', contact: ' 09171234567 '
@@ -198,10 +198,17 @@ async function main() {
   assert.ok(activity, 'activity log');
   assert.ok(activity.label.includes('Gina Cruz'));
 
-  await orders.patch(basketOrder.ref, { fb_name: '' });
+  const orderMemory = require('../lib/order-memory');
+  orderMemory.create({
+    ref: 'PH-0007', fb_name: '', game_title: 'TEST DATA Nameless', game_id: 1,
+    account_type: 'tr', days: 30, amount_due: 899, state: 'awaiting_payment', url_key: 'old7'
+  });
   const admin = await call('GET', '/admin?tab=orders', null, auth);
   assert.strictEqual(admin.status, 200);
   assert.ok(admin.body.includes('No name — add one'), 'nameless card placeholder');
+  assert.ok(admin.body.includes('Orders missing a name'));
+  assert.ok(admin.body.includes('id="ocName"'));
+  assert.ok(/id="ocName"[^>]*data-no-dirty/.test(admin.body));
   assert.ok(admin.body.includes('Edit customer name'));
   assert.ok(admin.body.includes('data-edit-customer='));
   assert.ok(admin.body.includes('id="ocEditCustomer"'));

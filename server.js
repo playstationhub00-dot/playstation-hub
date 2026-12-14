@@ -13,7 +13,7 @@ const buyTypeSellable = computeAvailability.buyTypeSellable;
 const buyOption = computeAvailability.buyOption;
 const orders = require('./lib/orders');
 const queueRules = require('./lib/queue');
-const { cleanFbName, customerOrderName, cleanContact } = require('./lib/names');
+const { customerOrderName, cleanContact } = require('./lib/names');
 const needsYouBoard = require('./lib/needs-you-board');
 const orderCleanup = require('./lib/order-cleanup');
 const reviewRules = require('./lib/reviews');
@@ -4203,6 +4203,9 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
       line
     });
   } catch (e) {
+    if (e && e.code === 'bad_name') {
+      return res.status(400).json({ error: e.message, message: e.message });
+    }
     console.error('[checkout start]', e.message);
     res.status(503).json({ error: 'Orders need a database. Set ORDERS_MEMORY=1 for a local test.' });
   }
@@ -4484,6 +4487,9 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
       reused: placed.reused
     });
   } catch (e) {
+    if (e && e.code === 'bad_name') {
+      return res.status(400).json({ ok: false, error: 'name', message: e.message });
+    }
     console.error('[basket checkout]', e.message);
     res.status(503).json({ error: 'Orders need a database. Set ORDERS_MEMORY=1 for a local test.' });
   }
@@ -4492,8 +4498,8 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
 app.post('/api/checkout/:ref/name', asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order || req.body.k !== order.url_key) return res.status(404).json({ error: 'Order not found.' });
-  const name = String((req.body && req.body.fb_name) || '').trim();
-  if (name.length < 2) return res.status(400).json({ error: 'Enter your Facebook name.' });
+  const name = customerOrderName(req.body && req.body.fb_name);
+  if (!name) return res.status(400).json({ error: 'Enter your Facebook name.' });
   await orders.patch(order.ref, { fb_name: name });
   res.json({ ok: true });
 }));
@@ -4509,8 +4515,8 @@ app.post('/api/checkout/:ref/release', asyncRoute(async (req, res) => {
 app.post('/api/checkout/:ref/messenger', asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
   if (!order || req.body.k !== order.url_key) return res.status(404).json({ error: 'Order not found.' });
-  const name = String((req.body && req.body.fb_name) || order.fb_name || '').trim();
-  if (name.length < 2) return res.status(400).json({ error: 'Enter your Facebook name.' });
+  const name = customerOrderName((req.body && req.body.fb_name) || order.fb_name);
+  if (!name) return res.status(400).json({ error: 'Enter your Facebook name.' });
   const postedNote = String((req.body && req.body.note) || '').trim().slice(0, 240);
   if (postedNote) { order.customer_note = postedNote; order.notes = postedNote; }
   await orders.patch(order.ref, { fb_name: name, checkout_path: 'messenger', customer_note: order.customer_note || '' });
@@ -4572,8 +4578,8 @@ app.post('/api/checkout/:ref/proof', uploadOrderFile.single('proof'), asyncRoute
   if (!/^image\//.test(req.file.mimetype || '')) {
     return res.status(400).json({ error: 'Upload an image (JPG, PNG, or WebP).' });
   }
-  const name = String((req.body && req.body.fb_name) || order.fb_name || '').trim();
-  if (name.length < 2) return res.status(400).json({ error: 'Enter your Facebook name.' });
+  const name = customerOrderName((req.body && req.body.fb_name) || order.fb_name);
+  if (!name) return res.status(400).json({ error: 'Enter your Facebook name.' });
   const proofPath = await processUploadedImage(req.file, 1400);
   const method = String((req.body && req.body.method) || '').slice(0, 20);
   await orders.patch(order.ref, { fb_name: name, payment_method: method, checkout_path: 'website' });
@@ -5214,8 +5220,8 @@ app.post('/admin/orders/:ref/confirm-paid', requireAuth, asyncRoute(async (req, 
 // would throw away the one thing the owner opened it for.
 app.post('/admin/quick-add', requireAuth, asyncRoute(async (req, res) => {
   const b = req.body || {};
-  const name = String(b.customer_name || '').trim();
-  if (!name) return res.status(400).json({ ok: false, reason: 'bad_name', message: 'Enter the customer name.' });
+  const name = customerOrderName(b.customer_name);
+  if (!name) return res.status(400).json({ ok: false, reason: 'bad_name', message: 'Enter the customer name (at least 2 characters).' });
 
   // A Coming Soon game arrives as "upcoming_<id>". Resolved BEFORE the
   // catalogue lookup, because getGame() parseInts its argument and would read
@@ -5539,7 +5545,7 @@ app.post('/admin/orders/create-manual', requireAuth, asyncRoute(async (req, res)
   const { game_id, account_type, mode, fb_name } = req.body;
   const game = getGame(game_id);
   if (!game) return res.status(400).json({ ok: false, reason: 'bad_game' });
-  const name = (fb_name || '').trim();
+  const name = customerOrderName(fb_name);
   if (!name) return res.status(400).json({ ok: false, reason: 'bad_name' });
   const method = (req.body.method || '').trim().slice(0, 20) || 'manual';
 
@@ -5763,8 +5769,8 @@ app.post('/admin/orders/:ref/confirm-activate', requireAuth, asyncRoute(async (r
   }
 
   const b = req.body || {};
-  const name = String(b.customer_name || '').trim();
-  if (!name) return res.status(400).json({ ok: false, error: 'Enter the customer name.' });
+  const name = customerOrderName(b.customer_name);
+  if (!name) return res.status(400).json({ ok: false, error: 'Enter the customer name (at least 2 characters).' });
 
   const gameIdRaw = String(b.game_id == null ? '' : b.game_id).trim();
   const isPsplus = gameIdRaw === 'psplus';
@@ -6397,7 +6403,7 @@ app.post('/admin/orders/:ref/rename', requireAuth, asyncRoute(async (req, res) =
   const order = await orders.getByRef(req.params.ref);
   if (!order) return res.redirect('/admin?tab=orders');
   if (!isWaitlistEntry(order)) return res.redirect('/admin?tab=orders&msg=order_bad_state');
-  const name = cleanFbName(req.body.fb_name);
+  const name = customerOrderName(req.body.fb_name);
   if (!name) return res.redirect('/admin?tab=orders&msg=order_name_bad');
   if (!(await orders.setName(order.ref, name))) return res.redirect('/admin?tab=orders&msg=order_stale');
   res.redirect('/admin?tab=orders&msg=order_renamed');

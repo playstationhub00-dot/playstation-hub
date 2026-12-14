@@ -30,11 +30,26 @@
     <button type="button" class="oc-clear" id="ocClear" hidden>Clear</button>
   </div>
   <button type="button" class="oc-btn" id="ocFiltersBtn" aria-expanded="false" data-no-dirty>Filters</button>
+  <%
+    let missingNameCount = 0;
+    (view.panes || []).forEach(pane => (pane.groups || []).forEach(group => (group.cards || []).forEach(card => {
+      if (!card.name) missingNameCount++;
+    })));
+  %>
+  <button type="button" class="oc-btn" id="ocMissingName" data-no-dirty aria-pressed="false">
+    Orders missing a name <b id="ocMissingN"><%= missingNameCount %></b>
+  </button>
   <button type="button" class="oc-btn" id="ocActivityBtn" data-no-dirty aria-expanded="false" aria-controls="ocActivity">
     Recent activity<% if (activity.count) { %> <span class="oc-activity-n" id="ocActivityN"><%= activity.count %></span><% } else { %><span class="oc-activity-n" id="ocActivityN" hidden data-no-dirty>0</span><% } %>
   </button>
 </div>
 <div class="oc-filters" id="ocFilters">
+  <label>Customer name
+    <select id="ocName" data-no-dirty data-ss-skip aria-label="Orders missing a name">
+      <option value="all">All names</option>
+      <option value="missing">Orders missing a name</option>
+    </select>
+  </label>
   <label>Order type
     <select id="ocType" data-no-dirty data-ss-skip aria-label="Order type">
       <option value="all">All types</option>
@@ -95,7 +110,7 @@
     data-bulk-return="<%= card.bulkReturn %>" data-bulk-return-why="<%= card.bulkReturnReason %>"
     data-bulk-reopen="<%= card.bulkReopen %>" data-bulk-reopen-why="<%= card.bulkReopenReason %>"
     data-chip="<%= card.chip %>" data-plan="<%= card.plan %>" data-deposit="<%= card.depositNote %>" data-stay="<%= card.stayNote %>"
-    data-name="<%= card.name %>" data-contact="<%= card.contact || '' %>" data-priority="<%= card.priority ? '1' : '0' %>"
+    data-name="<%= card.name %>" data-noname="<%= card.name ? '0' : '1' %>" data-contact="<%= card.contact || '' %>" data-priority="<%= card.priority ? '1' : '0' %>"
     data-od-open="1" data-detail="<%= JSON.stringify(card.detail || {}) %>">
     <label class="oc-ck"><input type="checkbox" class="oc-pick" data-no-dirty aria-label="Select <%= card.ref %>"></label>
     <div class="oc-body">

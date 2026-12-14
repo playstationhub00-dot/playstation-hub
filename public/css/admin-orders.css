@@ -71,6 +71,8 @@
 #tab-orders .oc-top { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 #tab-orders .oc-name { font-weight: 800; font-size: 15.5px; color: #fff; }
 #tab-orders .oc-name-missing { color: #f0a500; }
+#tab-orders #ocMissingName b { color: #f0a500; margin-left: 4px; }
+#tab-orders #ocMissingName[aria-pressed="true"] { border-color: #F5B800; color: #F5B800; }
 #tab-orders .oc-edit-name { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; color: #bbb; font-size: 13px; font-weight: 700; }
 #tab-orders .oc-edit-name input { background: #0c0c0c; color: #fff; border: 1px solid #333; border-radius: 10px; padding: 12px; font: inherit; font-weight: 500; }
 #tab-orders .oc-edit-hint { margin: 0; color: #888; font-size: 12px; }
