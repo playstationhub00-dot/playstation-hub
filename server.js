@@ -5086,17 +5086,25 @@ function paypalQuoteFor(order) {
 // Shared by both the customer-facing Pay now flow and the admin Payment link
 // button — the same order in the same payable state gets the same checkout
 // session, whichever route created it. Returns { ok: true, url } or
-// { ok: false, reason }, never throws, so both callers can turn a failure
-// into whatever response shape they need (a redirect vs. JSON).
+// { ok: false, reason, message }, never throws. reason is the customer-page
+// flash key. message is the short text the admin button shows.
 async function createPaymongoCheckout(order, opts) {
-  const secretKey = process.env.PAYMONGO_SECRET_KEY;
-  if (!secretKey) return { ok: false, reason: 'pay_unavailable' };
-  if (!gatewayRules.PAYABLE_STATES.includes(order.state)) return { ok: false, reason: 'stale' };
+  // A Railway paste often keeps a trailing newline. keyMode still sees a live
+  // key (it starts with sk_live_), the button shows, and PayMongo answers 401.
+  const secretKey = String(process.env.PAYMONGO_SECRET_KEY || '').trim();
+  if (!secretKey) return { ok: false, reason: 'pay_unavailable', message: 'payment provider not configured' };
+  if (!order || !gatewayRules.PAYABLE_STATES.includes(order.state)) {
+    return { ok: false, reason: 'stale', message: 'order already paid' };
+  }
 
   const amountCentavos = gatewayRules.amountDueCentavos(order);
-  if (amountCentavos <= 0) return { ok: false, reason: 'stale' };
+  const amountProblem = paymongo.chargeProblem(amountCentavos);
+  if (amountProblem) {
+    console.error('[paymongo checkout]', order.ref, amountProblem.message);
+    return amountProblem;
+  }
 
-  try {
+  async function request(methods) {
     const r = await fetch(paymongo.CHECKOUT_SESSIONS_URL, {
       method: 'POST',
       headers: {
@@ -5106,22 +5114,46 @@ async function createPaymongoCheckout(order, opts) {
       body: JSON.stringify(paymongo.checkoutPayload(order, {
         amountCentavos,
         successUrl: opts.successUrl,
-        cancelUrl: opts.cancelUrl
+        cancelUrl: opts.cancelUrl,
+        paymentMethods: methods
       }))
     });
-    const body = await r.json();
+    const raw = await r.text();
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch (e) { body = null; }
     const checkoutUrl = body && body.data && body.data.attributes && body.data.attributes.checkout_url;
-    if (!r.ok || !checkoutUrl) {
-      console.error('[paymongo checkout]', r.status, JSON.stringify(body && body.errors || body).slice(0, 400));
-      return { ok: false, reason: 'pay_failed' };
+    if (r.ok && checkoutUrl) return { ok: true, url: checkoutUrl, id: body.data && body.data.id };
+    const failure = paymongo.providerFailure(r.status, body, raw);
+    console.error('[paymongo checkout]', order.ref, r.status, failure.message, failure.detail || '');
+    return failure;
+  }
+
+  try {
+    // reason stays pay_unavailable / stale / pay_failed so the customer's
+    // order page flash (views/order-status.ejs) keeps its existing wording.
+    // message is what the admin button shows.
+    let result = await request();
+    // GCash and Maya are requested so a later approval shows up on its own.
+    // On an account where only QR Ph is active, PayMongo rejects the whole
+    // session. One retry with QR Ph still lets a GCash or Maya app scan.
+    // Card is never added.
+    if (!result.ok && result.retryQrph) {
+      console.error('[paymongo checkout]', order.ref, 'retrying with QR Ph only');
+      result = await request(['qrph']);
     }
+    if (!result.ok) return { ok: false, reason: result.reason, message: result.message };
     // Stored so a webhook can still be tied to this order if the reference and
-    // metadata are ever both missing from the payload.
-    await orders.setCheckoutSession(order.ref, body.data.id);
-    return { ok: true, url: checkoutUrl };
+    // metadata are ever both missing from the payload. A failed save must not
+    // hide a link PayMongo already created — the ref is also on the session.
+    try {
+      if (result.id) await orders.setCheckoutSession(order.ref, result.id);
+    } catch (e) {
+      console.error('[paymongo checkout]', order.ref, 'session id not saved', e.message);
+    }
+    return { ok: true, url: result.url };
   } catch (e) {
-    console.error('[paymongo checkout]', e.message);
-    return { ok: false, reason: 'pay_failed' };
+    console.error('[paymongo checkout]', order.ref, e.message);
+    return { ok: false, reason: 'pay_failed', message: 'provider error: could not reach PayMongo' };
   }
 }
 
@@ -5145,12 +5177,12 @@ app.post('/order/:ref/pay', asyncRoute(async (req, res) => {
 // the customer's.
 app.post('/admin/orders/:ref/payment-link', requireAuth, asyncRoute(async (req, res) => {
   const order = await orders.getByRef(req.params.ref);
-  if (!order) return res.status(404).json({ ok: false, reason: 'not_found' });
+  if (!order) return res.status(404).json({ ok: false, reason: 'not_found', message: 'Order not found' });
   const result = await createPaymongoCheckout(order, {
     successUrl: SITE_URL + '/admin?tab=orders&msg=pay_returned',
     cancelUrl: SITE_URL + '/admin?tab=orders&msg=pay_cancelled'
   });
-  if (!result.ok) return res.status(422).json({ ok: false, reason: result.reason });
+  if (!result.ok) return res.status(422).json({ ok: false, reason: result.reason, message: result.message });
   res.json({ ok: true, url: result.url });
 }));
 
