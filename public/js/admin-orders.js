@@ -980,6 +980,7 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if ($('ocEditCustomer') && !$('ocEditCustomer').hidden) { $('ocEditCustomer').hidden = true; return; }
         if ($('ocModal') && !$('ocModal').hidden) { closeModal(); return; }
         if ($('ocLb') && !$('ocLb').hidden) { $('ocLb').hidden = true; return; }
         if (!drawer.hidden) close();
@@ -1003,6 +1004,62 @@
     var box = menu.getBoundingClientRect();
     var need = (box.height || menu.scrollHeight || 0) + 8;
     if (window.__oqFilter.menuDropsUp(spaceBelow, spaceAbove, need, mobile)) details.classList.add('oc-drop-up');
+  }
+
+  try {
+    if (/FBAN|FBAV|FB_IAB|FB4A|FBIOS/i.test(navigator.userAgent || '')) {
+      document.documentElement.classList.add('fb-iab');
+    }
+  } catch (e) {}
+
+  function scrollEditField(el) {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    setTimeout(function () {
+      try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+      catch (err) { try { el.scrollIntoView(true); } catch (e2) {} }
+    }, 60);
+  }
+
+  function openEditCustomer(btn) {
+    var card = btn.closest('article.oc');
+    var ref = btn.getAttribute('data-edit-customer') || '';
+    var form = $('ocEditCustomerForm');
+    var modal = $('ocEditCustomer');
+    if (!form || !modal || !ref) return;
+    form.action = '/admin/orders/' + encodeURIComponent(ref) + '/edit-customer';
+    var name = $('ocEditName');
+    var contact = $('ocEditContact');
+    var sub = $('ocEditSub');
+    if (name) name.value = card ? (card.getAttribute('data-name') || '') : '';
+    if (contact) contact.value = card ? (card.getAttribute('data-contact') || '') : '';
+    if (sub) sub.textContent = ref + ' — the name shows on this order and on the linked customer.';
+    modal.hidden = false;
+    if (name) {
+      if (!name.dataset.scrollBound) {
+        name.dataset.scrollBound = '1';
+        name.addEventListener('focus', function () { scrollEditField(name); });
+      }
+      name.focus();
+      scrollEditField(name);
+    }
+    var sheet = modal.querySelector('.oc-mbox');
+    var vv = window.visualViewport;
+    if (sheet && vv && !sheet.dataset.vvBound) {
+      sheet.dataset.vvBound = '1';
+      function fit() {
+        var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+        if (window.innerWidth > 640 && gap < 80) {
+          sheet.style.maxHeight = '';
+          return;
+        }
+        sheet.style.maxHeight = Math.max(240, Math.round(vv.height - 12)) + 'px';
+        if (gap > 40 && document.activeElement && sheet.contains(document.activeElement)) {
+          scrollEditField(document.activeElement);
+        }
+      }
+      vv.addEventListener('resize', fit);
+      vv.addEventListener('scroll', fit);
+    }
   }
 
   function init() {
@@ -1068,6 +1125,8 @@
         var card = remove.closest('article.oc');
         if (card) openRemove(card);
       }
+      var edit = e.target && e.target.closest && e.target.closest('[data-edit-customer]');
+      if (edit && root.contains(edit)) openEditCustomer(edit);
     });
     root.addEventListener('change', function (e) {
       var t = e.target;
@@ -1106,6 +1165,11 @@
     }, true);
     var modalCancel = $('ocModalCancel');
     var modalOk = $('ocModalOk');
+    var editCancel = $('ocEditCancel');
+    if (editCancel) editCancel.addEventListener('click', function () {
+      var modal = $('ocEditCustomer');
+      if (modal) modal.hidden = true;
+    });
     if (modalCancel) modalCancel.addEventListener('click', closeModal);
     if (modalOk) modalOk.addEventListener('click', function () {
       var modal = $('ocModal');

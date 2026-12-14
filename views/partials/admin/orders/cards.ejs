@@ -95,12 +95,12 @@
     data-bulk-return="<%= card.bulkReturn %>" data-bulk-return-why="<%= card.bulkReturnReason %>"
     data-bulk-reopen="<%= card.bulkReopen %>" data-bulk-reopen-why="<%= card.bulkReopenReason %>"
     data-chip="<%= card.chip %>" data-plan="<%= card.plan %>" data-deposit="<%= card.depositNote %>" data-stay="<%= card.stayNote %>"
-    data-name="<%= card.name %>" data-priority="<%= card.priority ? '1' : '0' %>"
+    data-name="<%= card.name %>" data-contact="<%= card.contact || '' %>" data-priority="<%= card.priority ? '1' : '0' %>"
     data-od-open="1" data-detail="<%= JSON.stringify(card.detail || {}) %>">
     <label class="oc-ck"><input type="checkbox" class="oc-pick" data-no-dirty aria-label="Select <%= card.ref %>"></label>
     <div class="oc-body">
       <div class="oc-top">
-        <span class="oc-name"><%= card.name %><% if (card.name) { %><%- include('../loyalty-badge', { name: card.name, rowId: card.customerId }) %><% } %></span>
+        <span class="oc-name<%= card.name ? '' : ' oc-name-missing' %>"><%= card.name || 'No name — add one' %><% if (card.name) { %><%- include('../loyalty-badge', { name: card.name, rowId: card.customerId }) %><% } %></span>
         <span class="oc-ref"><%= card.ref %></span>
         <span class="oc-chip oc-chip-<%= card.tone %>"><%= card.chip %></span>
         <time class="oc-age" datetime="<%= card.createdAt %>"><%= card.createdAt ? String(card.createdAt).slice(0, 16).replace('T', ' ') : '' %></time>
@@ -191,6 +191,8 @@
           <a class="oc-menu-btn" href="<%= action.href %>" target="_blank" rel="noopener"><%= action.label %></a>
           <% } else if (action.chat) { %>
           <a class="oc-menu-btn" href="<%= chat %>" target="_blank" rel="noopener"><%= action.label %></a>
+          <% } else if (action.editCustomer) { %>
+          <button type="button" class="oc-menu-btn" data-edit-customer="<%= card.ref %>" data-no-dirty><%= action.label %></button>
           <% } else if (action.details) { %>
           <button type="button" class="oc-menu-btn" data-open-detail="1"><%= action.label %></button>
           <% } %>
@@ -222,6 +224,27 @@
 <form method="POST" action="/admin/orders/bulk-reopen" id="ocBulkReopenForm" hidden></form>
 <form method="POST" action="/admin/orders/bulk-delete" id="ocBulkDeleteForm" hidden></form>
 
+<div class="oc-modal" id="ocEditCustomer" hidden data-no-dirty role="dialog" aria-modal="true" aria-labelledby="ocEditTitle">
+  <form class="oc-mbox" method="POST" id="ocEditCustomerForm" action="" data-no-dirty>
+    <div class="oc-mhead">
+      <h3 id="ocEditTitle">Edit customer name</h3>
+      <p id="ocEditSub"></p>
+    </div>
+    <div class="oc-mbody" data-no-dirty>
+      <label class="oc-edit-name" data-no-dirty>Customer name
+        <input id="ocEditName" name="fb_name" required minlength="2" maxlength="80" autocomplete="off" data-no-dirty placeholder="Facebook / Messenger name">
+      </label>
+      <label class="oc-edit-name" data-no-dirty>Contact
+        <input id="ocEditContact" name="contact" maxlength="120" autocomplete="off" data-no-dirty placeholder="Phone, email, or Messenger link">
+      </label>
+      <p class="oc-edit-hint" data-no-dirty>At least 2 characters. This updates the order and the linked customer record.</p>
+    </div>
+    <div class="oc-mfoot">
+      <button type="button" class="oc-btn" id="ocEditCancel" data-no-dirty>Cancel</button>
+      <button type="submit" class="oc-btn oc-btn-gold" data-no-dirty>Save name</button>
+    </div>
+  </form>
+</div>
 <div class="oc-modal" id="ocModal" hidden data-no-dirty role="dialog" aria-modal="true" aria-labelledby="ocModalTitle">
   <div class="oc-mbox">
     <div class="oc-mhead"><h3 id="ocModalTitle"></h3><p id="ocModalSub"></p></div>

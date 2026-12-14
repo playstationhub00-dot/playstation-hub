@@ -464,8 +464,7 @@ run.push(() => check('the module loads', () => {
       { ref: 'PH-0301', fb_name: 'Ana Cruz', game_title: 'Tekken 8', amount_due: 349 },
       { stage: 'nudge', reason: 'outside_window', link: 'https://x/order/PH-0301?k=abc' }
     );
-    assert.ok(msg.includes('Ana'));
-    assert.ok(!msg.includes('Cruz'));
+    assert.ok(msg.includes('Ana Cruz'));
     assert.ok(msg.includes('PH-0301'));
     assert.ok(/window/i.test(msg));
   }));

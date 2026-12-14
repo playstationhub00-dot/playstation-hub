@@ -134,7 +134,8 @@ ok('the rent panel has no voucher box; checkout still lists the payment methods'
   assert.ok(!rent.includes('voucherToggle') && !rent.includes('voucherBox') && !rent.includes('gd-perks'));
   assert.ok(rent.includes('addRentToBasket()'));
   assert.ok(!rent.includes("checkoutOpen('rent')"));
-  assert.ok(page.includes("checkoutOpen('buy')"));
+  assert.ok(page.includes('addBuyToBasket()'));
+  assert.ok(!page.includes("checkoutOpen('buy')"));
   const checkout = fs.readFileSync(path.join(__dirname, '../public/js/checkout-flow.js'), 'utf8');
   assert.ok(checkout.includes("$('ckPay').hidden = session.methods.length === 0"));
   assert.ok(checkout.includes('checkoutChangeMethod'));
@@ -284,12 +285,12 @@ async function main() {
   passed++;
 
   console.log('\norders');
-  const weekly = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 7, kind: 'rent', promo_code: 'MONTHLY10' } });
+  const weekly = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 7, kind: 'rent', promo_code: 'MONTHLY10', fb_name: 'Hold Tester' } });
   assert.strictEqual(weekly.status, 400, JSON.stringify(weekly.json));
   console.log('  ok - MONTHLY10 is refused on a weekly rental');
   passed++;
 
-  const rented = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent', promo_code: 'MONTHLY10' } });
+  const rented = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent', promo_code: 'MONTHLY10', fb_name: 'Hold Tester' } });
   assert.strictEqual(rented.status, 200, JSON.stringify(rented.json));
   assert.strictEqual(rented.json.summary.total, 809);
   assert.ok(rented.json.hold_expires_at);
@@ -299,7 +300,7 @@ async function main() {
   console.log('  ok - MONTHLY10 takes ₱899 down to ₱809 and starts a hold');
   passed++;
 
-  const blocked = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent' } });
+  const blocked = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent', fb_name: 'Hold Tester' } });
   assert.strictEqual(blocked.status, 409, JSON.stringify(blocked.json));
   console.log('  ok - a second customer cannot take the held slot');
   passed++;
@@ -330,7 +331,7 @@ async function main() {
 
   const released = await orders.patch(rented.json.ref, { slot_hold_expires_at: '2020-01-01T00:00:00.000Z' });
   assert.strictEqual(holds.consumesSlot(released, new Date()), false);
-  const after = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent' } });
+  const after = await request('POST', '/api/checkout/start', { json: { game_id: 99001, account_type: 'nt', days: 30, kind: 'rent', fb_name: 'Hold Tester' } });
   assert.strictEqual(after.status, 200, JSON.stringify(after.json));
   console.log('  ok - an expired hold gives the slot back');
   passed++;

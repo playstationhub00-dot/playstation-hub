@@ -18,7 +18,28 @@
   }
   function $(id) { return document.getElementById(id); }
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
-  function err(msg) { var el = $('ckErr'); if (!el) return; el.hidden = !msg; el.textContent = msg || ''; }
+  try {
+    if (/FBAN|FBAV|FB_IAB|FB4A|FBIOS/i.test(navigator.userAgent || '')) {
+      document.documentElement.classList.add('fb-iab');
+    }
+  } catch (e) {}
+  function scrollIntoSheet(el) {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    setTimeout(function () {
+      try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+      catch (errScroll) { try { el.scrollIntoView(true); } catch (e2) {} }
+    }, 60);
+  }
+  function err(msg) {
+    var el = $('ckErr');
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    if (!msg) return;
+    var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
+    scrollIntoSheet(field);
+    scrollIntoSheet(el);
+  }
 
   function hidePaySteps() {
     show('ckPayStep', false);
@@ -121,7 +142,20 @@
   function customerName() {
     var line = $('ckLineName');
     if (line && $('ckLine') && !$('ckLine').hidden && line.value.trim()) return line.value.trim();
-    return ($('ckName') && $('ckName').value.trim()) || '';
+    var typed = ($('ckName') && $('ckName').value.trim()) || '';
+    if (typed) return typed;
+    var ids = ['reserveFbName', 'udBuyFbName', 'orderFbName', 'buyFbName'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.value.trim()) return el.value.trim();
+    }
+    return '';
+  }
+
+  function prefillName() {
+    if (!$('ckName') || $('ckName').value.trim()) return;
+    var name = customerName();
+    if (name) $('ckName').value = name;
   }
 
   function typeNameOf(type) {
@@ -296,7 +330,7 @@
 
   function beginPriority(next) {
     var name = customerName();
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
+    if (name.length < 2) { err('Enter your Facebook / Messenger name.'); return; }
     err('');
     if ($('ckName')) $('ckName').value = name;
     var s = selection();
@@ -347,10 +381,10 @@
     show('ckNameWrap', true);
     show('ckChoices', true);
     var free = kind === 'line';
-    $('ckPay').hidden = true;
+    $('ckPay').hidden = free;
     $('ckMsg').hidden = free;
     $('ckJoin').hidden = !free;
-    show('ckHold', !free);
+    show('ckHold', false);
     root.dataset.kind = kind;
     root.hidden = false;
     if (kind === 'line' || kind === 'priority') {
@@ -358,7 +392,48 @@
       return;
     }
     paintSummary(kind);
-    if (free) return;
+    prefillName();
+  }
+
+  function applyStarted(res) {
+    session = res.j;
+    session.methods = realMethods();
+    $('ckPay').hidden = session.methods.length === 0;
+    if (res.j.summary) {
+      var s = res.j.summary;
+      var cover = s.cover ? '<img src="' + s.cover + '" alt="">' : '';
+      var lines = (s.lines || []).map(function (line) {
+        return '<div class="ck-lines"><span>' + line.label + '</span><span>₱' + line.amount + '</span></div>';
+      }).join('');
+      $('ckSummary').innerHTML = cover + '<b>' + s.title + '</b><div>' + s.typeName + ' · ' + s.plan + '</div>' + lines +
+        '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
+    }
+    startClock(res.j.hold_expires_at);
+  }
+
+  // The order is created only after a real name. Opening the modal used to
+  // save a nameless order and buzz Telegram before the details step.
+  function ensureSession(next) {
+    var name = customerName();
+    if ($('ckName') && name && !$('ckName').value.trim()) $('ckName').value = name;
+    if (name.length < 2) {
+      err('Enter your Facebook / Messenger name.');
+      var field = ($('ckLine') && !$('ckLine').hidden && $('ckLineName')) || $('ckName');
+      if (field) field.focus();
+      return;
+    }
+    err('');
+    if (session && session.ref) {
+      if (String(session.fb_name || '') !== name) {
+        session.fb_name = name;
+        fetch('/api/checkout/' + session.ref + '/name', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ k: session.k, fb_name: name })
+        }).catch(function () {});
+      }
+      next();
+      return;
+    }
     var s = selection();
     fetch('/api/checkout/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -366,27 +441,18 @@
         game_id: root.dataset.gameId,
         account_type: s.type,
         days: s.days,
-        kind: kind,
+        kind: root.dataset.kind || 'rent',
         upcoming: upcoming,
         promo_code: s.code,
+        fb_name: name,
+        note: ($('ckLineNote') && $('ckLineNote').value) || '',
         client_token: (document.querySelector('[name=client_token]') || {}).value || ''
       })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (!res.ok) { err(res.j.error || 'Could not hold that slot.'); return; }
-        session = res.j;
-        session.methods = realMethods();
-        $('ckPay').hidden = session.methods.length === 0;
-        if (res.j.summary) {
-          var s = res.j.summary;
-          var cover = s.cover ? '<img src="' + s.cover + '" alt="">' : '';
-          var lines = (s.lines || []).map(function (line) {
-            return '<div class="ck-lines"><span>' + line.label + '</span><span>₱' + line.amount + '</span></div>';
-          }).join('');
-          $('ckSummary').innerHTML = cover + '<b>' + s.title + '</b><div>' + s.typeName + ' · ' + s.plan + '</div>' + lines +
-            '<div class="ck-lines ck-total"><span>Total to send</span><span>₱' + s.total + '</span></div>';
-        }
-        startClock(res.j.hold_expires_at);
+        if (!res.ok) { err(res.j.message || res.j.error || 'Could not hold that slot.'); return; }
+        applyStarted(res);
+        next();
       }).catch(function () { err('Could not hold that slot.'); });
   }
 
@@ -429,15 +495,16 @@
 
   window.checkoutPay = function () {
     hidePaySteps();
-    if (!session) { err('Still saving your place…'); return; }
-    var name = customerName();
-    if ($('ckName') && name) $('ckName').value = name;
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
-    var methods = realMethods();
-    if (!methods.length) return;
-    err('');
-    closeLight();
-    renderMethods(methods);
+    ensureSession(function () {
+      var methods = realMethods();
+      if (!methods.length) {
+        err('Pay on the website is not available right now. Message us on Messenger instead.');
+        return;
+      }
+      err('');
+      closeLight();
+      renderMethods(methods);
+    });
   };
 
   window.checkoutBack = function () {
@@ -629,6 +696,10 @@
   };
 
   window.checkoutMessenger = function () {
+    ensureSession(function () { sendMessenger(); });
+  };
+
+  function sendMessenger() {
     if (!session) return;
     var name = customerName();
     fetch('/api/checkout/' + session.ref + '/messenger', {
@@ -654,7 +725,7 @@
 
   window.checkoutJoin = function () {
     var name = customerName();
-    if (name.length < 2) { err('Enter your Facebook name.'); return; }
+    if (name.length < 2) { err('Enter your Facebook / Messenger name.'); return; }
     var s = selection();
     fetch('/api/checkout/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -673,6 +744,30 @@
 
   var lineGo = $('ckLineGo');
   if (lineGo) lineGo.addEventListener('click', function () { window.checkoutJoin(); });
+  ['ckName', 'ckLineName'].forEach(function (id) {
+    var input = $(id);
+    if (!input) return;
+    input.addEventListener('focus', function () { scrollIntoSheet(input); });
+  });
+  (function bindCheckoutSheet() {
+    var sheet = root.querySelector('.ck-sheet');
+    var vv = window.visualViewport;
+    if (!sheet || !vv) return;
+    function fit() {
+      var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+      if (window.innerWidth > 820 && gap < 80) {
+        sheet.style.maxHeight = '';
+        return;
+      }
+      sheet.style.maxHeight = Math.max(240, Math.round(vv.height - 12)) + 'px';
+      if (gap > 40) {
+        var focus = document.activeElement;
+        if (focus && sheet.contains(focus)) scrollIntoSheet(focus);
+      }
+    }
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  })();
 
   function stepperHtml(step, aside) {
     var names = ['Review', 'Details', 'Pay', 'Done'];

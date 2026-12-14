@@ -13,8 +13,8 @@
       <div class="ck-seg" id="ckLinePlans" role="group" aria-label="Plan"></div>
       <div class="ck-line-place" id="ckLinePlace"></div>
       <div class="ck-line-fees" id="ckLineFees" hidden></div>
-      <label class="ck-name">Facebook name <span class="ck-req">required</span>
-        <input id="ckLineName" autocomplete="off" placeholder="Your Facebook name">
+      <label class="ck-name">Facebook / Messenger name <span class="ck-req">required</span>
+        <input id="ckLineName" required minlength="2" maxlength="80" autocomplete="name" placeholder="Your Facebook name">
       </label>
       <label class="ck-name" id="ckLineNoteWrap">Messenger note <span class="ck-opt">optional</span>
         <input id="ckLineNote" autocomplete="off" placeholder="Anything we should know — e.g. a Messenger nickname">
@@ -23,8 +23,8 @@
       <div id="ckLineChoices" hidden></div>
       <p class="ck-line-foot" id="ckLineFoot"></p>
     </div>
-    <label class="ck-name" id="ckNameWrap">Facebook name
-      <input id="ckName" autocomplete="off" placeholder="Your Facebook name">
+    <label class="ck-name" id="ckNameWrap">Facebook / Messenger name <span class="ck-req">required</span>
+      <input id="ckName" required minlength="2" maxlength="80" autocomplete="name" placeholder="Your Facebook name">
     </label>
     <div id="ckChoices">
       <button type="button" class="ck-choice" id="ckPay" onclick="checkoutPay()">

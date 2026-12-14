@@ -13,7 +13,7 @@ const buyTypeSellable = computeAvailability.buyTypeSellable;
 const buyOption = computeAvailability.buyOption;
 const orders = require('./lib/orders');
 const queueRules = require('./lib/queue');
-const { cleanFbName } = require('./lib/names');
+const { cleanFbName, customerOrderName, cleanContact } = require('./lib/names');
 const needsYouBoard = require('./lib/needs-you-board');
 const orderCleanup = require('./lib/order-cleanup');
 const reviewRules = require('./lib/reviews');
@@ -3561,7 +3561,7 @@ app.post('/order/create', async (req, res) => {
   const game = getGame(game_id);
   if (!game) return res.redirect('/browse');
 
-  const name = (fb_name || '').trim();
+  const name = customerOrderName(fb_name);
   const type = ['nt', 'tr', 'ps4'].includes(account_type) ? account_type : null;
   const d = parseInt(days);
   if (!name || !type || !PROMO_DURATIONS.includes(d)) {
@@ -3650,7 +3650,7 @@ app.post('/order/buy', async (req, res) => {
     return res.redirect('/buy?order_error=rate');
   }
   const { kind, fb_name } = req.body;
-  const name = (fb_name || '').trim();
+  const name = customerOrderName(fb_name);
   if (!name) return res.redirect('/buy?order_error=1');
 
   if (kind === 'bundle') {
@@ -3741,7 +3741,7 @@ app.post('/order/create-psplus', async (req, res) => {
     return res.redirect('/ps-plus/rent?order_error=rate');
   }
   const { account_type, days, fb_name } = req.body;
-  const name = (fb_name || '').trim();
+  const name = customerOrderName(fb_name);
   const type = ['nt', 'tr', 'ps4'].includes(account_type) ? account_type : null;
   const d = parseInt(days);
   if (!name || !type || !PROMO_DURATIONS.includes(d)) {
@@ -3844,7 +3844,7 @@ app.post('/order/reserve', async (req, res) => {
       ? '/ps-plus/rent?order_error=1'
       : orderErrorPath(game);
 
-  const name = (fb_name || '').trim();
+  const name = customerOrderName(fb_name);
   const type = isUpcoming
     ? (['nt', 'tr'].includes(account_type) ? account_type : null)
     : (['nt', 'tr', 'ps4'].includes(account_type) ? account_type : null);
@@ -4079,6 +4079,8 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
   const upcoming = b.upcoming === true || b.upcoming === '1';
   const game = upcoming ? getUpcomingGame(b.game_id) : getGame(b.game_id);
   if (!game || !type) return res.status(400).json({ error: 'Pick an account type.' });
+  const name = customerOrderName(b.fb_name);
+  if (!name) return res.status(400).json({ error: 'Enter your Facebook / Messenger name.', message: 'Enter your Facebook / Messenger name.' });
   const settings = getSiteSettings();
   const promo = settings.promo || {};
   const holds = await slotHoldsFor(game.id);
@@ -4146,7 +4148,7 @@ app.post('/api/checkout/start', asyncRoute(async (req, res) => {
     amount_due: amountDue,
     deposit_due: depositDue,
     remaining_due: remainingDue,
-    fb_name: String(b.fb_name || '').trim(),
+    fb_name: name,
     is_buy: kind === 'buy',
     is_reservation: kind === 'priority' || (upcoming && kind !== 'line'),
     is_waitlist: kind === 'line',
@@ -4416,9 +4418,12 @@ app.post('/api/basket/checkout', asyncRoute(async (req, res) => {
   }
   const quote = await basketQuote(req.body || {});
   if (!quote.ok) return res.status(400).json(quote);
+  const name = customerOrderName(req.body && req.body.fb_name);
+  if (!name) {
+    return res.status(400).json({ ok: false, error: 'name', message: 'Enter your Facebook / Messenger name.' });
+  }
   const hold = holdsLib.plan(new Date());
   const first = quote.lines[0];
-  const name = String((req.body && req.body.fb_name) || '').trim().slice(0, 80);
   const allBuy = quote.lines.every(line => line.is_buy);
   const sameRentDays = quote.lines.every(line => !line.is_buy && line.days === first.days);
   const fields = {
@@ -6396,6 +6401,36 @@ app.post('/admin/orders/:ref/rename', requireAuth, asyncRoute(async (req, res) =
   if (!name) return res.redirect('/admin?tab=orders&msg=order_name_bad');
   if (!(await orders.setName(order.ref, name))) return res.redirect('/admin?tab=orders&msg=order_stale');
   res.redirect('/admin?tab=orders&msg=order_renamed');
+}));
+
+// Any order, not only the waiting list. Sets the name the owner sees and the
+// contact they can use to reach the customer. A linked customers row keeps
+// the same name so Orders and Customers do not disagree.
+app.post('/admin/orders/:ref/edit-customer', requireAuth, asyncRoute(async (req, res) => {
+  const order = await orders.getByRef(req.params.ref);
+  if (!order) return res.redirect('/admin?tab=orders');
+  const name = customerOrderName(req.body.fb_name);
+  if (!name) return res.redirect('/admin?tab=orders&msg=order_name_bad');
+  const contact = cleanContact(req.body.contact);
+  const saved = await orders.patch(order.ref, { fb_name: name, contact });
+  if (!saved) return res.redirect('/admin?tab=orders&msg=order_stale');
+  const linked = customersLinkedToOrder(order);
+  linked.forEach(c => {
+    const row = db.get('customers').find({ id: c.id });
+    if (row && row.value()) row.assign({ customer_name: name }).write();
+  });
+  recordActivity({
+    action: 'edit_customer',
+    label: 'Set the customer on ' + order.ref + ' to ' + name,
+    refs: [order.ref],
+    undoable: false,
+    non_undoable_reason: 'Change the name again from More → Edit customer name',
+    snapshot: {
+      orders: [activityOrderSnap(order, order.state)],
+      customers: linked.map(c => activityCustomerSnap(c, c.status))
+    }
+  });
+  res.redirect('/admin?tab=orders&msg=order_customer_saved');
 }));
 
 // "Cancel selected" on the By game board: the owner ticked several unpaid

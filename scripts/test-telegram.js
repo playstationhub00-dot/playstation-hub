@@ -103,11 +103,48 @@ check('the three order kinds read differently', () => {
   assert.notStrictEqual(of('review'), of('paid'));
 });
 
-check('only the first name is sent, never the surname', () => {
-  ['created', 'review', 'paid'].forEach(k => {
+check('a new order carries the full name; review and paid stay first-name only', () => {
+  const created = tg.formatOrderAlert(RENT, { kind: 'created', adminUrl: 'https://x/admin' });
+  assert.ok(created.includes('Maria Santos'), 'new order needs the whole name: ' + created);
+  ['review', 'paid'].forEach(k => {
     const msg = tg.formatOrderAlert(RENT, { kind: k, adminUrl: 'https://x/admin' });
+    assert.ok(msg.includes('Maria'), k);
     assert.ok(!msg.includes('Santos'), k + ' leaked the surname');
   });
+});
+
+check('a new order with no name says so, and a separate contact is included', () => {
+  const blank = tg.formatOrderAlert(
+    { ref: 'PH-0549', fb_name: '   ', game_title: 'Phantom Blade Zero', account_type: 'tr', days: 30, amount_due: 899 },
+    { kind: 'created', adminUrl: 'https://x/admin' }
+  );
+  assert.ok(blank.includes('(no name given)'), blank);
+  assert.ok(blank.includes('Phantom Blade Zero'), blank);
+  const withContact = tg.formatOrderAlert(
+    { ref: 'PH-0549', fb_name: 'Maria Santos', contact: '09171234567', game_title: 'Phantom Blade Zero', account_type: 'tr', days: 30, amount_due: 899 },
+    { kind: 'created' }
+  );
+  assert.ok(withContact.includes('Maria Santos'), withContact);
+  assert.ok(withContact.includes('Contact: 09171234567'), withContact);
+  const same = tg.formatOrderAlert(
+    { ref: 'PH-1', fb_name: 'Maria Santos', contact: 'Maria Santos', game_title: 'Game' },
+    { kind: 'created' }
+  );
+  assert.ok(!same.includes('Contact:'), 'the Facebook name is not repeated as a second contact');
+});
+
+check('an unpaid reminder names the customer or says none was given', () => {
+  const named = tg.formatPaymentReminderAlert(RENT, { stage: 'nudge', reason: 'no_psid', link: 'https://x/order/PH-0083' });
+  assert.ok(named.includes('Unpaid reminder'), named);
+  assert.ok(named.includes('Maria Santos'), named);
+  assert.ok(named.includes('Ghost of Yotei'), named);
+  const blank = tg.formatPaymentReminderAlert(
+    { ref: 'PH-0549', fb_name: '', game_title: 'Phantom Blade Zero', amount_due: 899 },
+    { stage: 'nudge', reason: 'no_psid' }
+  );
+  assert.ok(blank.includes('(no name given)'), blank);
+  assert.ok(blank.includes('Phantom Blade Zero'), blank);
+  assert.ok(blank.includes('₱899'), blank);
 });
 
 check('a free waitlist entry shows no price', () => {

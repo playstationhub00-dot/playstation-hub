@@ -392,7 +392,7 @@
             <input type="hidden" name="account_type" id="orderType" value="">
             <input type="hidden" name="days" id="orderDays" value="">
             <input type="hidden" name="promo_code" id="orderPromoCode" value="">
-            <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" required autocomplete="off">
+            <input type="text" name="fb_name" id="orderFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
             <label class="gd-agree">
               <input type="checkbox" name="agree_rules" required>
               <span>I agree to the rental rules. Trophy and PS4 Primary include a ₱<%= promo.deposit || 0 %> refundable deposit and ₱<%= promo.late_fee_per_day != null ? promo.late_fee_per_day : 20 %> per late day. Non-Trophy has no deposit and no late fee.<% if (ntAvail) { %> The Non-Trophy free trial is 3 hours.<% } %></span>
@@ -521,7 +521,7 @@
           <%- include('partials/order-token') %>
           <input type="hidden" name="game_id" value="<%= game.id %>">
           <input type="hidden" name="account_type" id="buyOrderType" value="">
-          <input type="text" name="fb_name" id="buyFbName" class="gd-order-name" placeholder="Your Facebook name" required autocomplete="off">
+          <input type="text" name="fb_name" id="buyFbName" class="gd-order-name" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
           <button type="button" class="gd-order-btn" id="buyCtaBtn" onclick="addBuyToBasket()">
             Buy permanent
           </button>
