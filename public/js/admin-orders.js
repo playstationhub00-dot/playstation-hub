@@ -1351,13 +1351,21 @@
     var original = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Creating link…';
-    fetch('/admin/orders/' + encodeURIComponent(btn.getAttribute('data-ref')) + '/payment-link', { method: 'POST' })
+    function paymentLinkNote(body) {
+      if (body && body.message) return String(body.message);
+      if (body && body.reason === 'stale') return 'order already paid';
+      return 'Could not create the link';
+    }
+    fetch('/admin/orders/' + encodeURIComponent(btn.getAttribute('data-ref')) + '/payment-link', {
+      method: 'POST',
+      headers: { Accept: 'application/json' }
+    })
       .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
       .then(function (res) {
         btn.disabled = false;
-        if (!res.ok || !res.body.ok) {
-          btn.textContent = res.body && res.body.reason === 'stale' ? 'Already paid' : 'Could not create the link';
-          setTimeout(function () { btn.textContent = original; }, 2500);
+        if (!res.ok || !res.body || !res.body.ok) {
+          btn.textContent = paymentLinkNote(res.body);
+          setTimeout(function () { btn.textContent = original; }, 4000);
           return;
         }
         copyText(res.body.url);
@@ -1366,7 +1374,7 @@
       })
       .catch(function () {
         btn.disabled = false;
-        btn.textContent = 'Could not create the link';
+        btn.textContent = 'Could not reach the server';
         setTimeout(function () { btn.textContent = original; }, 2500);
       });
   });
