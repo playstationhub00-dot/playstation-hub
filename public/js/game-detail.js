@@ -716,7 +716,7 @@ function syncStickyBar() {
     aEl.textContent = '₱' + rt.total;
     if (rt.deposit > 0) {
       bEl.textContent = 'Rent now';
-      setStickyDeposit('+ ₱' + rt.deposit + ' deposit');
+      setStickyDeposit('incl. ₱' + rt.deposit + ' deposit');
     } else {
       bEl.textContent = 'Rent now · ₱' + rt.total;
       setStickyDeposit('');

@@ -210,7 +210,7 @@ async function main() {
     assert.strictEqual(p.els.gdSbDeposit.textContent, '');
     p.run("selectedType = 'tr'; selectedDays = 7; syncStickyBar()");
     assert.strictEqual(p.els.gdSbAmount.textContent, '₱499');
-    assert.strictEqual(p.els.gdSbDeposit.textContent, '+ ₱100 deposit');
+    assert.strictEqual(p.els.gdSbDeposit.textContent, 'incl. ₱100 deposit');
     p.run('handleStickyBarClick()');
     assert.deepStrictEqual(p.clicks, ['ctaMsgPrimary'], 'tapping the bar taps the big button');
   });
