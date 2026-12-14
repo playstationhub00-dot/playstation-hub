@@ -1,7 +1,7 @@
 <div class="ck-modal" id="checkoutModal" hidden data-upcoming="<%= upcoming ? '1' : '0' %>" data-game-id="<%= gameId %>" data-title="<%= title %>" data-cover="<%= cover %>" data-buy-nt="<%= typeof buyNt !== 'undefined' ? buyNt : 0 %>" data-buy-tr="<%= typeof buyTr !== 'undefined' ? buyTr : 0 %>" data-pay="<%= typeof payWith === 'function' ? payWith(typeof settings !== 'undefined' ? settings : null) : 'Pay with GCash, Maya, PayPal or bank transfer.' %>">
   <div class="ck-sheet" role="dialog" aria-modal="true" aria-labelledby="ckTitle">
     <button type="button" class="ck-x" onclick="checkoutClose()" aria-label="Close">×</button>
-    <div class="ck-hold" id="ckHold" hidden>Slot held for you · <b id="ckHoldRef" hidden></b><span id="ckHoldDot"> · </span><b id="ckClock">15:00</b></div>
+    <div class="ck-hold" id="ckHold" hidden>Slot held · <b id="ckClock">15:00</b></div>
     <h2 id="ckTitle">Confirm reservation</h2>
     <div id="ckSummary"></div>
     <div id="ckLine" hidden>
@@ -60,7 +60,7 @@
     <div id="ckDone" hidden></div>
     <div id="ckPayStep" hidden>
       <div id="ckPayStepper"></div>
-      <div class="ck-ref"><span>YOUR REFERENCE</span><b id="ckRef"></b></div>
+      <div class="ck-ref"><span>Reference</span><b id="ckRef"></b><button type="button" class="ck-copy" id="ckRefCopy" data-copy="">Copy</button></div>
       <h2 id="ckPayTitle">Send your payment</h2>
       <p class="ck-pay-sub">Pick a method, send the exact amount, then upload a screenshot.</p>
       <div class="ck-chips" id="ckChips"></div>
@@ -69,8 +69,8 @@
       <button type="button" class="ck-go" id="ckUploadBtn">Upload payment screenshot</button>
       <input id="ckPayFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
       <a class="ck-ghost" id="ckMsgInstead" target="_blank" rel="noopener" href="<%= typeof messengerHref !== 'undefined' ? messengerHref : 'http://m.me/PlaystationHub00' %>">Message us on Messenger instead</a>
-      <div class="ck-slot" id="ckPayHold" hidden>Slot held for you · <b id="ckPayClock">00:00:00</b></div>
-      <p class="ck-miss">Closed it by mistake? Your order stays at <a id="ckTrack" href="">Track order <span id="ckTrackRef"></span></a></p>
+      <div class="ck-slot" id="ckPayHold" hidden>Slot held · <b id="ckPayClock">00:00:00</b></div>
+      <p class="ck-miss">Closed it by mistake? <a id="ckTrack" href="">Track order</a></p>
     </div>
     <div id="ckDoneStep" hidden>
       <div id="ckDoneStepper"></div>

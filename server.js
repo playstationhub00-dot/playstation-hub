@@ -4153,8 +4153,8 @@ function checkoutSummary(game, type, days, kind, money) {
     typeName,
     plan,
     lines: [
-      { label: kind === 'buy' ? 'Buy permanent · ' + typeName : (kind === 'priority' ? 'Priority fee' : 'Rental · ' + typeName + ', ' + plan), amount: money.rent }
-    ].concat(money.deposit ? [{ label: 'Refundable deposit', amount: money.deposit }] : []),
+      { label: kind === 'buy' ? 'Buy permanent' : (kind === 'priority' ? 'Priority fee' : 'Rent'), amount: money.rent }
+    ].concat(money.deposit ? [{ label: '₱' + money.deposit + ' deposit (refundable)', amount: money.deposit }] : []),
     total: money.total,
     amount_due: money.amountDue,
     deposit_due: money.deposit

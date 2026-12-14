@@ -2058,7 +2058,13 @@ body.gp-redesign.hub .bp-voucher-toggle {
 .ck-hold[hidden] { display: none !important; }
 .ck-sheet h2, .ck-sheet h3 { margin: 0 0 8px; }
 .ck-sheet #ckSummary img { width: 54px; height: 76px; object-fit: cover; border-radius: 8px; }
+.ck-game { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.ck-game b, #ckDone > b { display: block; }
+.ck-game .ck-plan { margin: 2px 0 0; }
 .ck-lines { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; color: #ddd; }
+.ck-plan { display: block; margin: 2px 0 10px; color: #c8c8c8; font-size: 13px; font-weight: 700; }
+.ck-ref-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #eee; font-size: 14px; }
+.ck-ref-row b { font-weight: 800; letter-spacing: 0.02em; }
 .ck-total { font-weight: 900; color: #fff; font-size: 18px; }
 .ck-name, .ck-file { display: block; margin: 12px 0; font-size: 13px; color: #bbb; }
 .ck-name input, .ck-file input { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
