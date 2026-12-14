@@ -366,12 +366,21 @@ function updatePrices() {
 // selection once both are picked, or the cheapest "from" figure plus a
 // hint line while incomplete, so the box never pops in/out or resizes
 // beyond its own row content changing.
+function rentTypeWord(type) {
+  if (type === 'tr') return 'Trophy';
+  if (type === 'ps4') return 'PS4 Primary';
+  if (type === 'nt') return 'Non-Trophy';
+  return '';
+}
+
 function updateTotal() {
   const rowsEl = document.getElementById('totalRows');
   const finalEl = document.getElementById('totalFinal');
   const hintEl = document.getElementById('totalHint');
   const refundEl = document.getElementById('totalRefund');
-  if (!rowsEl || !finalEl) return;
+  const tagEl = document.getElementById('totalTag');
+  const breakEl = document.getElementById('totalBreak');
+  if (!finalEl || (!rowsEl && !breakEl)) return;
 
   let base, discount = 0, deposit = 0, pct = 0, baseLabel = 'Base';
 
@@ -380,9 +389,8 @@ function updateTotal() {
     const rt = chargedRent(selectedType, selectedDays);
     base = rt.base; discount = rt.discount; deposit = rt.deposit; pct = rt.pct;
     voucherCode = rt.voucher ? rt.code : '';
-    const typeWord = selectedType === 'tr' ? 'Trophy' : selectedType === 'ps4' ? 'PS4 Primary' : 'Non-Trophy';
     const durWord = selectedDays === 7 ? 'Weekly' : 'Monthly';
-    baseLabel = 'Rental · ' + typeWord + ', ' + durWord;
+    baseLabel = 'Rental · ' + rentTypeWord(selectedType) + ', ' + durWord;
     updatePriceHeaderFromSelection(base, discount);
   } else if (selectedType) {
     // Cheapest available duration for this type (by final, promo-applied,
@@ -393,7 +401,7 @@ function updateTotal() {
       .map(d => chargedRent(selectedType, d))
       .reduce((a, b) => b.base - b.discount < a.base - a.discount ? b : a);
     base = cheapest.base; discount = cheapest.discount; deposit = cheapest.deposit; pct = cheapest.pct;
-    const typeName = selectedType === 'tr' ? 'Trophy' : selectedType === 'ps4' ? 'PS4 primary' : 'Non-Trophy';
+    const typeName = selectedType === 'ps4' ? 'PS4 primary' : rentTypeWord(selectedType);
     const final = base - discount;
     const rider = deposit > 0 ? ('₱' + deposit + ' refundable deposit') : 'No deposit due today';
     setPriceHeader(typeName + ' · from', final, discount > 0 ? base : null, discount > 0 ? discount : null, rider);
@@ -404,12 +412,44 @@ function updateTotal() {
   }
 
   const total = base - discount + deposit;
-  let rows = `<div class="gd-total-row"><span>${baseLabel}</span><span>₱${base}</span></div>`;
-  if (voucherCode && discount > 0) rows += `<div class="gd-total-row gd-total-disc"><span>${voucherCode} (−${pct}%)</span><span>−₱${discount}</span></div>`;
-  else if (discount > 0) rows += `<div class="gd-total-row gd-total-disc"><span>🎉 ${pct}% OFF</span><span>-₱${discount}</span></div>`;
-  rows += `<div class="gd-total-row gd-total-dep"><span>Refundable deposit</span><span>₱${deposit}</span></div>`;
-  rowsEl.innerHTML = rows;
+  const rent = base - discount;
+  if (rowsEl) {
+    let rows = `<div class="gd-total-row"><span>${baseLabel}</span><span>₱${base}</span></div>`;
+    if (voucherCode && discount > 0) rows += `<div class="gd-total-row gd-total-disc"><span>${voucherCode} (−${pct}%)</span><span>−₱${discount}</span></div>`;
+    else if (discount > 0) rows += `<div class="gd-total-row gd-total-disc"><span>🎉 ${pct}% OFF</span><span>-₱${discount}</span></div>`;
+    rows += `<div class="gd-total-row gd-total-dep"><span>Refundable deposit</span><span>₱${deposit}</span></div>`;
+    rowsEl.innerHTML = rows;
+  }
   finalEl.textContent = '₱' + total;
+
+  // The game page shows one total: a selection tag, the rent-plus-deposit
+  // figure, and a single breakdown line. PS Plus has neither element, so it
+  // keeps the row list above.
+  if (tagEl) {
+    const durWord = selectedDays === 7 ? 'Weekly' : (selectedDays ? 'Monthly' : '');
+    const typeWord = rentTypeWord(selectedType);
+    if (typeWord && durWord) {
+      tagEl.hidden = false;
+      tagEl.textContent = typeWord + ' · ' + durWord;
+    } else if (typeWord) {
+      tagEl.hidden = false;
+      tagEl.textContent = typeWord;
+    } else {
+      tagEl.hidden = true;
+      tagEl.textContent = '';
+    }
+  }
+  if (breakEl) {
+    if (selectedType) {
+      breakEl.hidden = false;
+      breakEl.textContent = deposit > 0
+        ? ('₱' + rent + ' rent + ₱' + deposit + ' refundable deposit')
+        : ('₱' + rent + ' rent · No deposit');
+    } else {
+      breakEl.hidden = true;
+      breakEl.textContent = '';
+    }
+  }
 
   if (refundEl) {
     if (deposit > 0) { refundEl.textContent = '₱' + deposit + ' comes back when you return on time.'; refundEl.style.display = ''; }
@@ -421,6 +461,28 @@ function updateTotal() {
     else if (!selectedDays) { hintEl.textContent = 'Pick a duration to see your exact total.'; hintEl.style.display = ''; }
     else { hintEl.style.display = 'none'; }
   }
+}
+
+function gpAccToggle(btn) {
+  if (!btn) return;
+  const panel = document.getElementById(btn.getAttribute('aria-controls'));
+  if (!panel) return;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  panel.hidden = !open;
+  const item = btn.closest ? btn.closest('.gp-acc-item') : null;
+  if (item) item.classList.toggle('is-open', open);
+}
+
+function rentBasketIcon() {
+  return '<svg class="gd-basket-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11 9 4"/><path d="m19 11-4-7"/><path d="M3 11h18"/><path d="m4.2 11 1.5 8.2a1.6 1.6 0 0 0 1.6 1.3h9.4a1.6 1.6 0 0 0 1.6-1.3L19.8 11"/><path d="M8.5 11v9.5"/><path d="M15.5 11v9.5"/><path d="M5 15.5h14"/></svg>';
+}
+
+// textContent is set first so tests that read it still see the label. The
+// icon is painted after, on the real button, without changing that label.
+function setRentCtaLabel(btn, label, withIcon) {
+  btn.textContent = label;
+  if (withIcon) btn.innerHTML = rentBasketIcon() + '<span>' + label + '</span>';
 }
 
 // Small bridge to Task 1's setPriceHeader(), kept separate from updateTotal
@@ -558,7 +620,8 @@ function updateCtaState() {
     if (panelBasket) {
       // The panel has no voucher field, so the gold button never shows a
       // struck voucher price. The figure is still the same total Reserve used.
-      ctaBtn.textContent = panelBasketMatches() ? 'Added' : ('Add to basket — ₱' + rt.total);
+      const added = panelBasketMatches();
+      setRentCtaLabel(ctaBtn, added ? 'Added' : ('Add to basket — ₱' + rt.total), !added);
     } else if (rt.voucher && rt.discount > 0) {
       ctaBtn.innerHTML = 'Reserve now — <s>₱' + (rt.base + rt.deposit) + '</s> ₱' + rt.total;
     } else {
@@ -601,6 +664,11 @@ function addRentToBasket() {
 // Kept independent from updateCtaState()/updateBuyPriceHeader() because its
 // button copy is shorter ("Message us" vs "📘 Message Us on Facebook") and
 // it has to represent both modes, not just rent.
+function setStickyDeposit(text) {
+  const el = document.getElementById('gdSbDeposit');
+  if (el) el.textContent = text || '';
+}
+
 function syncStickyBar() {
   const kEl = document.getElementById('gdSbKicker');
   const aEl = document.getElementById('gdSbAmount');
@@ -608,6 +676,7 @@ function syncStickyBar() {
   if (!kEl) return;
 
   if (currentMode === 'buy') {
+    setStickyDeposit('');
     if (!selectedBuyType) {
       const amtEl = document.getElementById('phAmount');
       kEl.textContent = 'From';
@@ -634,22 +703,23 @@ function syncStickyBar() {
     bEl.textContent = 'Get in line';
     kEl.textContent = 'Fully booked';
     aEl.textContent = '';
+    setStickyDeposit('');
   } else if (!selectedType || !selectedDays) {
     bEl.textContent = '💬 Message us';
     const amtEl = document.getElementById('phAmount');
     kEl.textContent = 'From';
     aEl.textContent = '₱' + (amtEl ? amtEl.dataset.defaultAmount : '0');
+    setStickyDeposit('');
   } else {
     const rt = chargedRent(selectedType, selectedDays);
-    const rentPart = rt.base - rt.discount;
+    kEl.textContent = 'Your total';
+    aEl.textContent = '₱' + rt.total;
     if (rt.deposit > 0) {
       bEl.textContent = 'Rent now';
-      kEl.textContent = 'Your total';
-      aEl.textContent = '₱' + rentPart + ' + ₱' + rt.deposit + ' deposit';
+      setStickyDeposit('+ ₱' + rt.deposit + ' deposit');
     } else {
       bEl.textContent = 'Rent now · ₱' + rt.total;
-      kEl.textContent = 'Your total';
-      aEl.textContent = '₱' + rt.total;
+      setStickyDeposit('');
     }
     const note = document.getElementById('gdSbCode');
     if (note) note.textContent = rt.voucher && rt.discount > 0 ? rt.code + ' −₱' + rt.discount : '';

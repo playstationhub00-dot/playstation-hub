@@ -56,7 +56,7 @@ function loadPage({ allUnavail, avail }) {
     focus() { clicks.push('focus:' + id); },
     click() { clicks.push(id); }
   });
-  ['ctaMsgPrimary', 'ctaMsgMain', 'ctaMsgSub', 'ctaMsgPreview', 'ctaMsgWrap', 'gdOrderBlock', 'orderToggle', 'gdSbKicker', 'gdSbAmount', 'gdSbBtn',
+  ['ctaMsgPrimary', 'ctaMsgMain', 'ctaMsgSub', 'ctaMsgPreview', 'ctaMsgWrap', 'gdOrderBlock', 'orderToggle', 'gdSbKicker', 'gdSbAmount', 'gdSbDeposit', 'gdSbBtn',
     'ctaBtn', 'ctaSub', 'reserveSection', 'gdOrderForm', 'totalBox', 'orderType', 'orderDays', 'phAmount',
     'lineCard', 'lineCardAll', 'lineAsk', 'lineAskAll', 'lineSoon', 'lineSoonAll', 'resFbName', 'resFbNameAll'].forEach(mk);
   const ctx = {
@@ -207,6 +207,10 @@ async function main() {
     p.run("selectedType = 'nt'; selectedDays = 7; syncStickyBar()");
     assert.strictEqual(p.els.gdSbKicker.textContent, 'Your total');
     assert.strictEqual(p.els.gdSbAmount.textContent, '₱399');
+    assert.strictEqual(p.els.gdSbDeposit.textContent, '');
+    p.run("selectedType = 'tr'; selectedDays = 7; syncStickyBar()");
+    assert.strictEqual(p.els.gdSbAmount.textContent, '₱499');
+    assert.strictEqual(p.els.gdSbDeposit.textContent, '+ ₱100 deposit');
     p.run('handleStickyBarClick()');
     assert.deepStrictEqual(p.clicks, ['ctaMsgPrimary'], 'tapping the bar taps the big button');
   });

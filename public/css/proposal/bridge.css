@@ -2234,3 +2234,66 @@ body.gp-redesign.hub .bp-voucher-toggle {
   .ck-name, .ck-err { scroll-margin: 16px 0 140px; }
 }
 html.fb-iab .ck-modal { padding-bottom: 72px; }
+
+/* Game detail only: one total in the order card, accordion info rows. */
+body.gd-single-total.gp-redesign.hub .bp-card .gd-price-header { display: none !important; }
+body.gd-single-total.gp-redesign.hub .bp-card .gd-total-card {
+  margin: 12px 0 0;
+  padding: 14px 14px 12px;
+  background: #16120a;
+  border: 1px solid #3a3018;
+  border-radius: 14px;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-total-tag {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #2a2208;
+  color: #F5B800;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-total-amount,
+body.gd-single-total.gp-redesign.hub .bp-card #totalFinal {
+  color: #F5B800;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-total-break {
+  margin-top: 8px;
+  color: #d0d0d0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+body.gd-single-total.gp-redesign.hub .bp-card #totalRows { display: none !important; }
+body.gd-single-total.gp-redesign.hub .bp-card #ctaBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+body.gd-single-total.gp-redesign.hub .bp-card #ctaBtn .gd-basket-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  display: block;
+}
+body.gd-single-total.gp-redesign.hub .bp-card #ctaSub { display: none !important; }
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a9a9a;
+}
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-marks { margin: 0; }
+body.gd-single-total.gp-redesign.hub .bp-card .gd-pay-with .pay-badge { gap: 0; }
