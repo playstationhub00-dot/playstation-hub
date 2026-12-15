@@ -1,13 +1,16 @@
 <%#
   The recommend / renters line under "Why rent it". The game page prints this
   under the info card; other pages keep it at the end of the why-rent block.
-  Locals: recommend, renterCount
+  The game page passes trustLinkOnly: the order panel already shows these
+  figures, so that line keeps only the setup guide link.
+  Locals: recommend, renterCount, trustLinkOnly
 %>
 <% const wrRec = (typeof recommend !== 'undefined') ? recommend : null; %>
 <% const wrRenters = (typeof renterCount !== 'undefined') ? renterCount : null; %>
+<% const wrLinkOnly = (typeof trustLinkOnly !== 'undefined') && trustLinkOnly; %>
 <p class="gp-before-ft">
-  <% const wrHasStats = (wrRec && wrRec.total > 0) || (wrRenters && wrRenters.n > 0); %>
-  <% if (wrRec && wrRec.total > 0) { %><b><%= wrRec.pct %>%</b> would recommend us · <%= wrRec.up %> of <%= wrRec.total %> renters asked<% } %>
-  <% if (wrRenters && wrRenters.n > 0) { %><%= (wrRec && wrRec.total > 0) ? ' · ' : '' %><%= wrRenters.n.toLocaleString() %><%= wrRenters.plus ? '+' : '' %> renters served<% } %>
+  <% const wrHasStats = !wrLinkOnly && ((wrRec && wrRec.total > 0) || (wrRenters && wrRenters.n > 0)); %>
+  <% if (!wrLinkOnly && wrRec && wrRec.total > 0) { %><b><%= wrRec.pct %>%</b> would recommend us · <%= wrRec.up %> of <%= wrRec.total %> renters asked<% } %>
+  <% if (!wrLinkOnly && wrRenters && wrRenters.n > 0) { %><%= (wrRec && wrRec.total > 0) ? ' · ' : '' %><%= wrRenters.n.toLocaleString() %><%= wrRenters.plus ? '+' : '' %> renters served<% } %>
   <% if (wrHasStats) { %> · <% } %><a href="/guides/trophy-vs-non-trophy-vs-ps4-primary">Full setup guide ›</a>
 </p>
