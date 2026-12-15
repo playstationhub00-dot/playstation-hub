@@ -1697,6 +1697,7 @@ body.gp-redesign.hub .gp-sim-name {
 body.gp-redesign.hub .gp-sim-status { font-size: 12px; color: #a3a3a3; }
 body.gp-redesign.hub .gp-sim-status.is-open { color: #4ade80; }
 body.gp-redesign.hub .gp-similar { grid-column: 1 / -1; margin-top: 8px; }
+body.gp-redesign.hub.gd-single-total .gp-similar { margin-top: 44px; }
 body.gp-redesign.hub .gp-sim { transition: transform 0.3s ease; }
 body.gp-redesign.hub .gp-sim-cover { transition: border-color 0.3s ease, box-shadow 0.3s ease; }
 body.gp-redesign.hub .gp-sim-cover img { transition: transform 0.3s ease; }
@@ -1814,6 +1815,7 @@ body.gp-redesign.hub #gpPaneDetails .gpa-info td:last-child { color: #fff; font-
   body.gp-redesign.hub .gp-panel { order: 4; position: static; width: 100%; }
   body.gp-redesign.hub .gp-similar,
   body.gp-redesign.hub .gp-related { order: 5; }
+  body.gp-redesign.hub.gd-single-total .gp-similar { margin-top: 32px; }
   body.gp-redesign.hub .gpm.gpm-many .gpm-stage { scroll-snap-type: none; }
   body.gp-redesign.hub .gp-why { grid-template-columns: 1fr; }
   body.gp-redesign.hub #typeOptions .gd-wait { font-size: 9px; padding: 2px 5px; }
