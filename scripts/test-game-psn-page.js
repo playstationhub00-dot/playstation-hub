@@ -19,12 +19,22 @@ const PSN = {
   release_date: '2026-02-27', publisher: 'Zzyzx Games', voices: ['English', 'Japanese'], age_rating: 'ESRB Mature', rating: { avg: 4.88, count: 103548 },
   screenshots: ['https://image.api.playstation.com/s1.jpg', 'https://image.api.playstation.com/s2.jpg'], videos: ['https://vulcan.dl.playstation.net/t1.mp4']
 };
+const reviews = [];
+const customers = [];
+for (let i = 1; i <= 15; i++) {
+  reviews.push({ id: i, name: 'TEST DATA Reviewer ' + i, sentiment: 'up', text: 'TEST DATA review ' + i, visible: true, game_rented: 'Zzyzx Known' });
+}
+for (let i = 1; i <= 350; i++) {
+  customers.push({ id: i, customer_name: 'TEST DATA Renter ' + i, status: 'done' });
+}
 fs.writeFileSync(path.join(DATA_DIR, 'games.json'), JSON.stringify({
   games: [
     Object.assign({ id: 1, title: 'Zzyzx Known', size_gb: 54.3, psn: PSN }, base),
     Object.assign({ id: 2, title: 'Zzyzx Owner Wins', description: 'My own words.', genre: 'RPG', gallery: ['/uploads/g1.png', '/uploads/g2.png'], psn: PSN }, base),
     Object.assign({ id: 3, title: 'Zzyzx Plain', description: 'Plain description.', gallery: ['/uploads/p1.png'] }, base)
-  ]
+  ],
+  reviews,
+  customers
 }));
 process.env.PORT = String(PORT);
 process.env.DATA_DIR = DATA_DIR;
@@ -101,6 +111,18 @@ async function main() {
   await okAsync('the rent box and the Messenger button are still there', async () => {
     assert.ok(known.body.includes('id="ctaMsgPrimary"') && known.body.includes('id="rentPanel"'));
     assert.ok(known.body.includes('/js/game-media.js?v=') && known.body.includes('/css/game-psn.css?v='));
+  });
+  await okAsync('the line above the trailer keeps the setup guide and drops the duplicated recommend stats', async () => {
+    const trustAt = known.body.indexOf('class="gp-acc-trust"');
+    const trailerAt = known.body.indexOf('>Trailer and screenshots<');
+    assert.ok(trustAt > 0 && trailerAt > trustAt);
+    const line = known.body.slice(trustAt, trailerAt);
+    assert.ok(line.includes('class="gp-before-ft"'));
+    assert.ok(line.includes('<a href="/guides/trophy-vs-non-trophy-vs-ps4-primary">Full setup guide ›</a>'));
+    assert.ok(!line.includes('would recommend') && !line.includes('renters asked') && !line.includes('renters served') && !line.includes('·'), line);
+    const panel = known.body.slice(known.body.indexOf('id="rentPanel"'), known.body.indexOf('<!-- /rentPanel -->'));
+    assert.ok(panel.includes('★ 100% would recommend us'));
+    assert.ok(panel.includes('15 of 15 renters asked') && panel.includes('350+ renters served'));
   });
 
   console.log('\nthe owner wins');
