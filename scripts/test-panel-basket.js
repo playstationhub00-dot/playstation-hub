@@ -387,6 +387,18 @@ async function main() {
     assert.ok(buy.includes('onclick="addBuyToBasket()"'));
     assert.ok(!buy.includes("checkoutOpen('buy')"));
     assert.ok(buy.includes('Buy permanent'));
+    const whatYouGet = buy.slice(buy.indexOf('What You Get'), buy.indexOf('id="gdBuyForm"'));
+    assert.ok(whatYouGet.includes('Permanent access') && whatYouGet.includes('Play anytime'), whatYouGet);
+    assert.ok(!whatYouGet.includes('Pay with') && !whatYouGet.includes('class="pay-marks"'), whatYouGet);
+    const buyPayStart = buy.indexOf('gd-pay-with');
+    assert.ok(buy.indexOf('id="buyCtaBtn"') < buyPayStart, 'Pay with sits under the Buy permanent button');
+    assert.strictEqual((buy.match(/class="gd-pay-area gd-pay-with"/g) || []).length, 1);
+    const buyPay = buy.slice(buyPayStart, buy.indexOf('</form>', buyPayStart));
+    assert.ok(buyPay.includes('>Pay with</span>'));
+    assert.ok(!buyPay.includes('Pay with GCash'));
+    const buyAt = ['GCash', 'Maya', 'PayPal', 'Bank transfer'].map(name => buyPay.indexOf(name));
+    assert.ok(buyAt.every((at, i) => at > (i ? buyAt[i - 1] : -1)), buyPay);
+    assert.ok(!/card/i.test(buyPay));
     assert.ok(!/card payment/i.test(open.body));
     assert.strictEqual(second.status, 200);
   });
