@@ -331,10 +331,7 @@
             </label>
             <button type="button" class="gd-order-btn gd-cta-wait" id="ctaBtn" disabled onclick="addRentToBasket()">Pick an account type</button>
             <div class="gd-order-sub" id="ctaSub" style="display:none;"><%- include('partials/pay-note').trim() %></div>
-            <div class="gd-pay-area gd-pay-with">
-              <span class="gd-pay-with-label">Pay with</span>
-              <%- include('partials/pay-marks', { payNamed: true, size: 'sm' }) %>
-            </div>
+            <%- include('partials/gd-pay-with') %>
           </form>
         </div>
         <% } %>
@@ -515,8 +512,6 @@
             <% } %>
             <div>♾️ &nbsp;Permanent access — no time limit</div>
             <div>🔓 &nbsp;Play anytime, as many times as you want</div>
-            <div>💳 &nbsp;<%- include('partials/pay-note').trim() %></div>
-            <%- include('partials/pay-marks') %>
           </div>
         </div>
 
@@ -533,7 +528,7 @@
           <button type="button" class="gd-order-btn" id="buyCtaBtn" onclick="addBuyToBasket()">
             Buy permanent
           </button>
-          <div class="gd-order-sub"><%- include('partials/pay-note').trim() %><%- include('partials/pay-marks') %></div>
+          <%- include('partials/gd-pay-with') %>
         </form>
         <div id="buyValidationMsg" style="display:none;text-align:center;margin-top:0.5rem;font-size:0.82rem;color:#ef4444;font-weight:600;"></div>
         <% } else { %>
