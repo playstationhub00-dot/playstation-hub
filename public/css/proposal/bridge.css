@@ -1152,11 +1152,37 @@ body.hub section.ppc-hero.plus-hero {
   border-radius: 0;
   background: transparent;
 }
+/* The proposal .dx-toolbar is one wrapping row. On the live page that row
+   holds the search group and the chips side by side, so the group shrinks
+   until the platform select drops onto its own line under the search box.
+   Stack the chips under a full-width control row. The row stays one line
+   on desktop; on a phone the search takes the first line and the two
+   selects sit together on the next. */
+body.hub .ppc-tools.dx-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0.65rem;
+}
+body.hub .ppc-toolbar {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+body.hub .ppc-toolbar .ppc-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body.hub .ppc-chips { width: 100%; }
 @media (max-width: 700px) {
   body.hub .ppc-toolbar { flex-wrap: wrap; max-width: 100%; }
+  body.hub .ppc-toolbar .ppc-search { flex: 1 1 100%; }
 }
 
-/* Buy, PS Plus and requests share the same 1440px edges as the home page. */
+/* Buy, PS Plus and requests share the same 1440px edges as the home page.
+   .ppc-month-row is the live "This month's games" section. An earlier pass
+   named .ppc-month here, which the template never uses, so that heading and
+   its cards sat on the viewport edge. */
 body.shop-page .buy-page,
 body.sec-page .sec-wrap,
 body.hub .ppc-hero-inner,
@@ -1164,6 +1190,7 @@ body.hub .ppc-tabs,
 body.hub .ppc-mostplayed,
 body.hub .ppc-games,
 body.hub .ppc-month,
+body.hub .ppc-month-row,
 body.hub .dx-wrap {
   width: min(1440px, calc(100% - 48px));
   max-width: none;
@@ -1180,7 +1207,41 @@ body.hub .dx-wrap {
   body.hub .ppc-tabs,
   body.hub .ppc-mostplayed,
   body.hub .ppc-games,
+  body.hub .ppc-month-row,
   body.hub .dx-wrap { width: calc(100% - 32px); }
+}
+/* Three month cards in a fixed 4-column grid left an empty track. auto-fit
+   drops the empty track so the cards fill this container, and wraps on a phone. */
+body.hub .dx-month {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+/* Most Played Rent was position:absolute against the card, so on a narrow
+   poster it sat on the corner, clipped, and read as a disabled grey pill.
+   Keep it in the footer beside "Via PS Plus". */
+body.hub #ppcMostPlayed .gc2-foot {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+body.hub #ppcMostPlayed .gc2-price-col { min-width: 0; }
+body.hub #ppcMostPlayed .gc2-cta {
+  position: static;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  width: auto;
+  flex: 0 0 auto;
+  background: #fff;
+  color: #12081f;
+}
+/* Ten ranked cards. The shared catalogue grid stops at 8 columns, so #9 and
+   #10 sat alone with an empty run of the row. One filled row once a card
+   still has room to stay near 100px. */
+@media (min-width: 1200px) {
+  body.hub #ppcMostPlayed .games-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 }
 
 /* Buy cards and box sets */
