@@ -399,7 +399,9 @@ body.home2.hub .hh-soon-cover {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
+  /* Same 3:4 frame as the reference catalogue card (.rcard .gc2-art).
+     A 2:3 frame center-crops landscape key art and cuts the logo on both sides. */
+  aspect-ratio: 3 / 4;
   flex: none;
   overflow: hidden;
   background: #161616;
@@ -411,7 +413,7 @@ body.home2.hub .hh-soon-ph {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center center;
   display: block;
 }
 body.home2.hub .hh-soon-ph {
@@ -450,26 +452,50 @@ body.home2.hub .hh-soon-band {
   padding: 6px 8px;
 }
 body.home2.hub .hh-soon-title {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
   margin: 8px 10px 0;
   padding: 0;
   color: #fff;
   font-size: 15px;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: left;
+  text-indent: 0;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
-  min-height: 1.25em;
+  overflow-wrap: break-word;
+  text-overflow: ellipsis;
+  /* Two lines on every card so the buttons line up, even when the name is short. */
+  min-height: calc(1.35em * 2);
+  mask-image: none;
+  -webkit-mask-image: none;
 }
-body.home2.hub .hh-soon-title .gc-title-text { display: inline-block; white-space: nowrap; }
-body.home2.hub .hh-soon-title.is-marquee {
-  text-overflow: clip;
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent);
+body.home2.hub .hh-soon-title .gc-title-text {
+  display: inline;
+  white-space: normal;
+  animation: none;
+  transform: none;
 }
+/* The shared title script marquees .gc2-title. These cards must not scroll:
+   a negative shift cuts the start of the name. */
+body.home2.hub .hh-soon-title.is-marquee,
 body.home2.hub .hh-soon-title.is-marquee .gc-title-text {
-  animation: gc-title-scroll var(--gc-dur, 8s) linear infinite;
+  animation: none;
+  transform: none;
+  text-indent: 0;
+  text-overflow: ellipsis;
+  mask-image: none;
+  -webkit-mask-image: none;
 }
 body.home2.hub .hh-soon-when { margin: 4px 10px 8px; color: #bdbdbd; font-size: 12px; min-height: 1.3em; }
 body.home2.hub .hh-soon-go {
@@ -484,6 +510,9 @@ body.home2.hub .hh-soon-go {
   padding: 8px 10px;
   transition: background 0.3s ease, box-shadow 0.3s ease;
 }
+/* Out now has no date line between the name and the button. Keep a real gap;
+   margin-top: auto on the button collapses to 0 when the card is only as tall as its content. */
+body.home2.hub .hh-soon-title + .hh-soon-go { margin-top: 10px; }
 body.home2.hub .hh-soon-arr {
   display: inline-block;
   max-width: 0;
@@ -795,10 +824,8 @@ body.hub .gc-full-mark span { font-size: 12px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   body.home2.hub .hh-soon-title { text-overflow: ellipsis; mask-image: none; -webkit-mask-image: none; }
   body.home2.hub .hh-soon-title .gc-title-text {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: inline;
+    white-space: normal;
     animation: none;
     transform: none;
   }
