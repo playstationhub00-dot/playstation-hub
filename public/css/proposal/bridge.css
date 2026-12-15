@@ -1215,15 +1215,29 @@ body.hub .dx-wrap {
 body.hub .dx-month {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
-/* Most Played Rent was position:absolute against the card, so on a narrow
-   poster it sat on the corner, clipped, and read as a disabled grey pill.
-   Keep it in the footer beside "Via PS Plus". */
+/* Most Played posters. Ten across made each card too narrow: the title
+   truncated and "Via PS Plus" wrapped under the Rent control. About five
+   across on a desktop, and never under about 160px, so a phone shows two. */
+body.hub #ppcMostPlayed .games-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+}
+@media (min-width: 900px) {
+  body.hub #ppcMostPlayed .games-grid { grid-template-columns: repeat(5, minmax(160px, 1fr)); }
+}
+/* "Via PS Plus" on one line. Rent on the next line, aligned to the right,
+   so the two never share a row and neither wraps. */
 body.hub #ppcMostPlayed .gc2-foot {
+  flex-direction: column;
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: stretch;
   gap: 0.35rem;
 }
 body.hub #ppcMostPlayed .gc2-price-col { min-width: 0; }
+body.hub #ppcMostPlayed .gc2-psplus-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 body.hub #ppcMostPlayed .gc2-cta {
   position: static;
   opacity: 1;
@@ -1234,14 +1248,9 @@ body.hub #ppcMostPlayed .gc2-cta {
   bottom: auto;
   width: auto;
   flex: 0 0 auto;
+  align-self: flex-end;
   background: #fff;
   color: #12081f;
-}
-/* Ten ranked cards. The shared catalogue grid stops at 8 columns, so #9 and
-   #10 sat alone with an empty run of the row. One filled row once a card
-   still has room to stay near 100px. */
-@media (min-width: 1200px) {
-  body.hub #ppcMostPlayed .games-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 }
 
 /* Buy cards and box sets */

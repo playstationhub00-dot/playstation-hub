@@ -69,16 +69,24 @@ ok('chips sit under a full-width control row, which does not wrap on desktop', (
 
 console.log('\nrent control');
 
-ok('ten Most Played cards fill one row once a card can stay near 100px', () => {
-  const wide = blockAfter(bridge, '@media (min-width: 1200px)', '/* Buy cards');
-  assert.ok(/#ppcMostPlayed \.games-grid \{[^}]*repeat\(10,\s*minmax\(0,\s*1fr\)\)/.test(wide), wide.slice(0, 400));
+ok('Most Played is about five across, not ten squeezed into one row', () => {
+  assert.ok(!/#ppcMostPlayed \.games-grid \{[^}]*repeat\(10/.test(bridge), 'the ten-across rule is gone');
+  const wide = blockAfter(bridge, '@media (min-width: 900px)', '/* Buy cards');
+  assert.ok(/#ppcMostPlayed \.games-grid \{[^}]*repeat\(5,\s*minmax\(160px,\s*1fr\)\)/.test(wide), wide.slice(0, 500));
 });
 
-ok('the Most Played Rent control stays in the card, visible, not on the corner', () => {
+ok('Via PS Plus stays on one line and Rent sits on the line under it', () => {
+  const foot = /body\.hub #ppcMostPlayed \.gc2-foot \{([^}]+)\}/.exec(bridge);
+  assert.ok(foot, 'footer rule');
+  assert.ok(/flex-direction:\s*column/.test(foot[1]), foot[1]);
+  const note = /body\.hub #ppcMostPlayed \.gc2-psplus-note \{([^}]+)\}/.exec(bridge);
+  assert.ok(note, 'note rule');
+  assert.ok(/white-space:\s*nowrap/.test(note[1]), note[1]);
   const rule = /body\.hub #ppcMostPlayed \.gc2-cta \{([^}]+)\}/.exec(bridge);
   assert.ok(rule, 'rent rule');
   assert.ok(/position:\s*static/.test(rule[1]), rule[1]);
   assert.ok(/opacity:\s*1/.test(rule[1]));
+  assert.ok(/align-self:\s*flex-end/.test(rule[1]));
   assert.ok(/background:\s*#fff/.test(rule[1]));
   assert.ok(/color:\s*#12081f/.test(rule[1]));
 });
