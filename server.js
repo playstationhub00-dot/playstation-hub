@@ -84,6 +84,7 @@ const buyCatalogCore = require('./public/js/buy-catalog-core');
 const reservations = require('./lib/reservations');
 const funnel = require('./lib/funnel');
 const gameRequests = require('./lib/requests');
+const requestPrefs = require('./lib/request-prefs');
 const requestBoard = require('./lib/request-board');
 const titleFixes = require('./lib/title-fixes');
 const genreMigration = require('./lib/genre-migration');
@@ -190,6 +191,7 @@ app.locals.maskPaymentNumber = mask.maskPaymentNumber;
 app.locals.maskPaymentKey = mask.isMaskedPaymentKey;
 app.locals.markPaidChoices = markPaidMethod.choices;
 app.locals.orderDetail = orderDetail.view;
+app.locals.requestPrefs = requestPrefs;
 
 // DATA_DIR env var points to a persistent volume on Railway (e.g. /data)
 // Falls back to local project folder for development
@@ -2058,6 +2060,11 @@ app.get('/requests', async (req, res) => {
     r.linkKind = link.linkKind;
     r.linkedUrl = link.linkedUrl;
   });
+  let thanks = null;
+  if (req.query.msg === 'submitted') {
+    thanks = requestPrefs.publicThanks(req.query);
+    thanks.messengerHref = messenger.href(getSiteSettings(), { text: thanks.messengerText });
+  }
   res.render('requests', Object.assign({
     requests: rows,
     stockedRequests: stocked,
@@ -2067,27 +2074,52 @@ app.get('/requests', async (req, res) => {
     announcement: getAnnouncement(),
     announcements: getAnnouncements(),
     msg: req.query.msg || null,
+    thanks,
     prefillTitle: (req.query.title || '').slice(0, 200)
     // No title: a request is by definition a game we don't stock yet.
   }, reviewBlockLocals('')));
 });
 
+// Fetch sends Accept: application/json and stays on the page. A normal form
+// post (no JavaScript) still redirects, with the same name rule and limits.
+function requestWantsJson(req) {
+  return /application\/json/i.test(String(req.get('accept') || ''));
+}
+function sendRequest(req, res, status, redirect, body) {
+  if (requestWantsJson(req)) return res.status(status).json(body);
+  return res.redirect(redirect);
+}
+function requestThanks(title, fbName, prefs) {
+  const thanks = requestPrefs.publicThanks({
+    title, fb_name: fbName,
+    platform: prefs.platform, account_type: prefs.account_type, plan: prefs.plan, note: prefs.note
+  });
+  thanks.messengerHref = messenger.href(getSiteSettings(), { text: thanks.messengerText });
+  return thanks;
+}
+
 app.post('/requests/add', async (req, res) => {
   if (rateLimited('request_add', clientIp(req), 5, 10 * 60 * 1000)) {
-    return res.redirect('/requests?msg=rate');
+    return sendRequest(req, res, 429, '/requests?msg=rate', { ok: false, reason: 'rate', error: 'Too many requests — please wait a few minutes.' });
   }
   const title = (req.body.title || '').trim();
   const fb_name = customerOrderName(req.body.fb_name);
+  const prefs = requestPrefs.normalize(req.body);
   if (!title || !fb_name) {
     const typed = String((req.body && req.body.fb_name) || '').trim();
-    return res.redirect('/requests?msg=' + (!title || !typed ? 'missing' : 'name'));
+    const reason = (!title || !typed) ? 'missing' : 'name';
+    const error = reason === 'name' ? requestPrefs.NAME_ERROR : 'Please fill in both the game title and your Facebook name.';
+    return sendRequest(req, res, 400, '/requests?msg=' + reason, { ok: false, reason, error });
   }
 
   // Guard: never let a game we already stock become a request. The client checks
   // this too for immediate feedback, but the client can be bypassed.
   const slug = gameRequests.slugify(title);
   const already = publicGames().find(g => titleFixes.slugMatches(gameSlug(g.title), slug));
-  if (already) return res.redirect('/game/' + gameSlug(already.title));
+  if (already) {
+    const url = '/game/' + gameSlug(already.title);
+    return sendRequest(req, res, 409, url, { ok: false, reason: 'stocked', url });
+  }
 
   // Free auto-inherit: if this title matches something already in Coming Soon or
   // PS Plus popular, copy its cover so the request never starts with a blank
@@ -2098,39 +2130,50 @@ app.post('/requests/add', async (req, res) => {
     (getPsplusPopular().find(g => titleFixes.slugMatches(gameSlug(g.title), slug)) || {}).cover_image ||
     '';
 
-  const notify = req.body.notify === '1' || req.body.notify === 'on';
-  const platform = ['PS5', 'PS4'].includes(req.body.platform) ? req.body.platform : '';
-  const account_type = ['nt', 'tr', 'ps4'].includes(req.body.account_type) ? req.body.account_type : '';
-  const days = ['7', '30'].includes(String(req.body.days || '')) ? Number(req.body.days) : null;
-  const r = await gameRequests.createRequest({ title, fb_name, session_id: req.sessionId || null, cover_image: inheritedCover, notify, platform, account_type, days });
+  const saved = {
+    title, fb_name, session_id: req.sessionId || null, cover_image: inheritedCover,
+    notify: prefs.notify, platform: prefs.platform, account_type: prefs.account_type,
+    plan: prefs.plan, note: prefs.note
+  };
+  const r = await gameRequests.createRequest(saved);
   if (r.ok) {
     // Only a genuinely new title alerts. The 'exists' branch below turns a
     // repeat into a vote, and a buzz per vote on a popular request would be
     // exactly the noise that trains someone to ignore the alerts that matter.
     notifyOwnerRequest({ title, fb_name });
-    return res.redirect('/requests?msg=submitted');
+    return sendRequest(req, res, 200, requestPrefs.thanksPath(title, fb_name, prefs), { ok: true, thanks: requestThanks(title, fb_name, prefs) });
   }
   if (r.reason === 'exists') {
     // Someone already asked for this — add their vote rather than refusing.
-    const v = await gameRequests.addVote(r.slug, { fb_name, session_id: req.sessionId || null, notify });
-    return res.redirect('/requests?msg=' + (v.ok ? 'voted' : v.reason === 'duplicate' ? 'already' : 'error'));
+    const v = await gameRequests.addVote(r.slug, saved);
+    if (v.ok) return sendRequest(req, res, 200, requestPrefs.thanksPath(title, fb_name, prefs), { ok: true, thanks: requestThanks(title, fb_name, prefs), count: v.count });
+    const reason = v.reason === 'duplicate' ? 'already' : 'error';
+    return sendRequest(req, res, reason === 'already' ? 409 : 400, '/requests?msg=' + reason, {
+      ok: false, reason, error: reason === 'already' ? "You've already voted for that one." : 'Something went wrong. Please try again.'
+    });
   }
-  return res.redirect('/requests?msg=error');
+  return sendRequest(req, res, 400, '/requests?msg=error', { ok: false, reason: 'error', error: 'Something went wrong. Please try again.' });
 });
 
 app.post('/requests/:slug/vote', async (req, res) => {
   if (rateLimited('request_vote', clientIp(req), 15, 10 * 60 * 1000)) {
-    return res.redirect('/requests?msg=rate');
+    return sendRequest(req, res, 429, '/requests?msg=rate', { ok: false, reason: 'rate', error: 'Too many requests — please wait a few minutes.' });
   }
   const fb_name = customerOrderName(req.body.fb_name);
   if (!fb_name) {
     const typed = String((req.body && req.body.fb_name) || '').trim();
-    return res.redirect('/requests?msg=' + (!typed ? 'missing' : 'name'));
+    const reason = !typed ? 'missing' : 'name';
+    return sendRequest(req, res, 400, '/requests?msg=' + reason, { ok: false, reason, error: requestPrefs.NAME_ERROR });
   }
-  const notify = req.body.notify === '1' || req.body.notify === 'on';
-  const v = await gameRequests.addVote(req.params.slug, { fb_name, session_id: req.sessionId || null, notify });
-  if (v.ok) return res.redirect('/requests?msg=voted');
-  return res.redirect('/requests?msg=' + (v.reason === 'duplicate' ? 'already' : v.reason === 'not_found' ? 'error' : 'closed'));
+  const prefs = requestPrefs.normalize(req.body);
+  const v = await gameRequests.addVote(req.params.slug, {
+    fb_name, session_id: req.sessionId || null, notify: prefs.notify,
+    platform: prefs.platform, account_type: prefs.account_type, plan: prefs.plan, note: prefs.note
+  });
+  if (v.ok) return sendRequest(req, res, 200, '/requests?msg=voted', { ok: true, count: v.count });
+  const reason = v.reason === 'duplicate' ? 'already' : v.reason === 'not_found' ? 'error' : 'closed';
+  const error = reason === 'already' ? "You've already voted for that one." : reason === 'closed' ? 'That request is already closed.' : 'Something went wrong. Please try again.';
+  return sendRequest(req, res, reason === 'already' ? 409 : 400, '/requests?msg=' + reason, { ok: false, reason, error });
 });
 
 app.get('/how-to-sign-in', (req, res) => {

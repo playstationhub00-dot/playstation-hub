@@ -1,15 +1,8 @@
 // Run: node scripts/test-requests-page.js
 //
-// Renders the REAL views/requests.ejs with stub locals, so a template error
-// in the redesigned stocked-strip / two-column-grid markup shows up here
-// rather than in the browser. No test framework in this project by
-// design — exits non-zero on the first failed assertion.
-//
-// Covers the reshuffle: the stocked strip moved from dead last (below every
-// voting row) to right after the request form, and the voting rows sit in a
-// two-column grid instead of one long column. Both are purely structural —
-// this checks the rendered HTML string, not visual layout (that's the
-// browser-verification pass, done once by hand against this same template).
+// Renders the REAL views/requests.ejs. Proposal C leads with the most-requested
+// grid and a search box, keeps the stocked strip, and asks for a name in a
+// sheet rather than a required field on a hidden input.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -45,48 +38,61 @@ function stockedRow(slug, title, hasGameId) {
   };
 }
 
-function render(voting, stocked) {
-  return ejs.render(src, {
+function render(voting, stocked, extra) {
+  return ejs.render(src, Object.assign({
     settings: { title: 'PlayStation Hub', favicon_path: '/favicon.svg' },
     assetV: 'test',
     msg: null,
     prefillTitle: '',
+    thanks: null,
     votingRequests: voting,
     stockedRequests: stocked,
     initials,
     reviews: [], reviewStats: null, recommend: null, reviewBadge: null, reviewDisplayName: null,
     announcements: [], announcement: null,
     seo
-  }, { filename: VIEW });
+  }, extra || {}), { filename: VIEW });
 }
 
-console.log('\nrequests.ejs — the stocked strip and the voting grid');
+console.log('\nrequests.ejs — popular first');
 
-ok('renders with nothing at all — no stocked strip, no grid, the empty-state copy', () => {
-  const html = render([], []);
-  assert.ok(html.includes('No requests yet'), 'first-ever-visitor copy is gone');
-  assert.strictEqual((html.match(/req-stocked-card/g) || []).length, 0, 'a stocked card rendered with no stocked requests');
-  assert.strictEqual((html.match(/class="req-row"/g) || []).length, 0, 'a voting row rendered with no voting requests');
+ok('the source has no required attribute on an input', () => {
+  assert.ok(!/<(input|select|textarea)\b[^>]*\brequired\b/i.test(src), 'required attribute on a field');
+  assert.ok(src.includes('id="reqName"'));
+  assert.ok(src.includes('Enter your Facebook / Messenger name'));
+  assert.ok(src.includes('Most requested games'));
+  assert.ok(src.includes('+ Me too'));
+  assert.ok(src.includes('Permanent'));
+  assert.ok(src.includes("Can't find it? Request a game") || src.includes('Can’t find it? Request a game'));
 });
 
-ok('renders one of each cleanly', () => {
+ok('renders with nothing at all — no stocked strip, no tiles, the empty-state copy', () => {
+  const html = render([], []);
+  assert.ok(html.includes('No requests yet'), 'first-ever-visitor copy is gone');
+  assert.strictEqual((html.match(/rq-strip/g) || []).length, 0);
+  assert.strictEqual((html.match(/class="rqC-tile"/g) || []).length, 0);
+  assert.ok(html.includes('rq-search'));
+});
+
+ok('renders one of each cleanly and the Me too form posts to the vote route', () => {
   const html = render([votingRow('solo-vote', 'Solo Voting Game', 3)], [stockedRow('solo-stock', 'Solo Stocked Game')]);
   assert.ok(html.includes('Solo Voting Game'));
   assert.ok(html.includes('Solo Stocked Game'));
+  assert.ok(html.includes('action="/requests/solo-vote/vote"'));
+  assert.ok(html.includes('#1'));
+  assert.ok(html.includes('3 requests'));
+  assert.ok(html.includes('You asked, we stocked'));
 });
 
-ok('the stocked section appears before the voting section in the HTML', () => {
-  // This is the actual fix: the stocked strip used to render dead last,
-  // below every voting row. A byte-offset check on the real rendered output
-  // is the most direct way to prove the reorder actually happened.
+ok('the most-requested grid appears before the stocked strip', () => {
   const html = render([votingRow('v1', 'Voting Game', 1)], [stockedRow('s1', 'Stocked Game')]);
-  const stockedAt = html.indexOf('req-stocked-strip');
-  const votingAt = html.indexOf('class="req-list"');
-  assert.ok(stockedAt !== -1 && votingAt !== -1, 'both sections must render');
-  assert.ok(stockedAt < votingAt, 'the stocked strip must come before the voting grid, not after it');
+  const gridAt = html.indexOf('rqC-grid');
+  const stockedAt = html.indexOf('rq-stocked');
+  assert.ok(gridAt !== -1 && stockedAt !== -1);
+  assert.ok(gridAt < stockedAt, 'popular games come first');
 });
 
-ok('the real 11-voting / 4-stocked shape from the bug report renders every row', () => {
+ok('eleven voting tiles and four stocked cards all render', () => {
   const voting = Array.from({ length: 11 }, (_, i) => votingRow('v' + i, 'Requested Game ' + i, 11 - i));
   const stocked = [
     stockedRow('s1', 'Elden Ring Nightreign'),
@@ -95,51 +101,79 @@ ok('the real 11-voting / 4-stocked shape from the bug report renders every row',
     stockedRow('s4', 'Split Fiction')
   ];
   const html = render(voting, stocked);
-  assert.strictEqual((html.match(/class="req-row"/g) || []).length, 11);
-  // class="req-stocked-card" also prefixes req-stocked-card-link, so count the
-  // attribute start rather than the bare substring.
-  assert.strictEqual((html.match(/class="req-stocked-card/g) || []).length, 4);
-  assert.ok(html.includes('you asked, we stocked 4'));
-  // Rent stays conditional on a catalogue link. A stocked request whose game
-  // record didn't resolve must not get a dead link.
-  assert.strictEqual((html.match(/req-btn-rent/g) || []).length, 3, 'exactly the 3 stocked rows with a catalogue link should get a Rent button');
+  assert.strictEqual((html.match(/class="rqC-tile"/g) || []).length, 11);
+  assert.ok(html.includes('You asked, we stocked'));
+  assert.strictEqual((html.match(/In stock · Rent/g) || []).length, 3);
 });
 
-ok('the voting rows sit inside the two-column grid container', () => {
-  const voting = [votingRow('v1', 'One', 1), votingRow('v2', 'Two', 1)];
-  const html = render(voting, []);
-  const listOpen = html.indexOf('class="req-list"');
-  const firstRow = html.indexOf('class="req-row"');
-  assert.ok(listOpen !== -1 && listOpen < firstRow, 'voting rows must be inside .req-list, not siblings of it');
+ok('tiles sit inside the grid', () => {
+  const html = render([votingRow('v1', 'One', 1), votingRow('v2', 'Two', 1)], []);
+  const listOpen = html.indexOf('rqC-grid');
+  const firstRow = html.indexOf('rqC-tile');
+  assert.ok(listOpen !== -1 && listOpen < firstRow);
 });
 
-ok('no stocked games at all renders no stocked heading and no empty strip shell', () => {
+ok('no stocked games renders no stocked heading', () => {
   const html = render([votingRow('v1', 'Only Voting', 1)], []);
-  assert.ok(!html.includes('req-stocked-strip'), 'the strip container must not render when there is nothing to put in it');
-  assert.ok(!html.includes('Now available'));
+  assert.ok(!html.includes('rq-stocked'));
+  assert.ok(!html.includes('You asked, we stocked'));
 });
 
-ok('no voting games but some stocked shows the "all caught up" empty copy', () => {
+ok('no voting games but some stocked shows the all-caught-up copy', () => {
   const html = render([], [stockedRow('s1', 'Only Stocked')]);
   assert.ok(html.includes('Every requested game has been stocked'));
 });
 
-ok('a stocked request that is still Coming soon is a reservation, not Now available — Rent', () => {
+ok('a stocked request that is still Coming soon is a reservation, not a rental', () => {
   const html = render(
     [votingRow('v1', 'Still Voting', 2)],
     [stockedRow('pbz', 'Phantom Blade Zero', 'upcoming'), stockedRow('elden', 'Elden Ring Nightreign')]
   );
-  assert.ok(html.includes('Coming soon — reserve now'));
+  assert.ok(html.includes('Coming soon'));
   assert.ok(html.includes('href="/upcoming/pbz-2"'));
-  assert.ok(html.includes('Now available'));
+  assert.ok(html.includes('You asked, we stocked'));
   assert.ok(html.includes('href="/game/elden"'));
-  const soonCard = html.slice(html.indexOf('req-stocked-card-soon'), html.indexOf('req-listhead-stocked'));
-  assert.ok(soonCard.includes('Phantom Blade Zero'));
-  assert.ok(!soonCard.includes('req-btn-rent'));
-  assert.ok(!soonCard.includes('Now available'));
-  const soonHint = html.indexOf("g.y === 'soon'");
-  const nowHint = html.indexOf("g.y === 'now'");
-  assert.ok(soonHint !== -1 && nowHint !== -1 && soonHint < nowHint, 'typing a coming-soon title must not offer to rent it');
+  const soonAt = html.indexOf('rq-soon');
+  const stockedAt = html.indexOf('rq-stocked');
+  assert.ok(soonAt !== -1 && soonAt < stockedAt);
+});
+
+ok('a name error and the thank-you screen use the approved copy', () => {
+  const err = render([], [], { msg: 'name' });
+  assert.ok(err.includes('Enter your Facebook / Messenger name'));
+  const html = render([], [], {
+    thanks: {
+      title: 'Resident Evil Village',
+      name: 'Juan Dela Cruz',
+      platform: 'PS5',
+      account: 'Trophy',
+      plan: 'Monthly',
+      note: 'PS5 version',
+      messengerHref: 'http://m.me/PlaystationHub00?text=Hi',
+      messengerText: 'Hi! I requested Resident Evil Village (PS5, Trophy, Monthly).'
+    }
+  });
+  assert.ok(html.includes('Thanks! We got your request'));
+  assert.ok(html.includes('Resident Evil Village'));
+  assert.ok(html.includes('Juan Dela Cruz'));
+  assert.ok(html.includes('Open Messenger'));
+  assert.ok(html.includes('8AM'));
+  assert.ok(html.includes('href="/browse"'));
+  assert.ok(html.includes('http://m.me/PlaystationHub00?text=Hi'));
+  assert.ok(!html.includes('rqC-grid'));
+});
+
+ok('the Me too and request sheets are real forms, and hidden inputs are not required', () => {
+  const html = render([votingRow('elden', 'Elden Ring', 1)], []);
+  assert.ok(html.includes('id="rqVoteSheet"'));
+  assert.ok(html.includes('id="rqRequestSheet"'));
+  assert.ok(html.includes('action="/requests/add"'));
+  assert.ok(html.includes('name="plan"'));
+  assert.ok(html.includes('value="permanent"'));
+  assert.ok(html.includes('name="note"'));
+  assert.ok(html.includes('We’ll message you when it’s in stock') || html.includes("We'll message you when it's in stock"));
+  const hiddenRequired = html.match(/<input[^>]*type="hidden"[^>]*required|required[^>]*type="hidden"/gi) || [];
+  assert.strictEqual(hiddenRequired.length, 0);
 });
 
 console.log('\n' + passed + ' assertions passed\n');

@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const ejs = require('ejs');
 const gv = require('../lib/games-view');
+const requestPrefs = require('../lib/request-prefs');
 
 let passed = 0;
 function ok(desc, fn) { fn(); passed++; console.log('  ok - ' + desc); }
@@ -59,7 +60,7 @@ function render(opts) {
     requests: gv.requestSummary(o.requests)
   };
   return ejs.render(fs.readFileSync(FILE, 'utf8'), {
-    gamesView, games: o.games, gameRequestRows: o.requests, priceCategories: CATEGORIES, msg: o.msg
+    gamesView, games: o.games, gameRequestRows: o.requests, priceCategories: CATEGORIES, msg: o.msg, requestPrefs
   }, { filename: FILE });
 }
 
@@ -235,6 +236,21 @@ ok('every Requests form, route and confirm prompt survived the move', () => {
   assert.ok(p.includes('class="gm-file"'));
   assert.ok(!p.includes("confirm('Remove this vote?')"));
   assert.ok(p.includes('<option value="3">Ghost of Yōtei</option>'));
+});
+
+ok('a new request shows Permanent and its note; an old PS4 Primary vote still reads', () => {
+  const html = render({
+    requests: [
+      { slug: 'village', title: 'Resident Evil Village', status: 'pending', platform: 'PS5', account_type: 'tr', plan: 'permanent', note: 'PS5 version please',
+        voters: [{ fb_name: 'Juan Dela Cruz', at: 't1', platform: 'PS5', account_type: 'tr', plan: 'permanent', note: 'PS5 version please' }] },
+      { slug: 'old-one', title: 'Driveclub', status: 'approved', voters: [{ fb_name: 'Ana', at: 't2', account_type: 'ps4' }] }
+    ]
+  });
+  const p = panel(html, 'requests');
+  assert.ok(p.includes('PS5 · Trophy · Permanent'));
+  assert.ok(p.includes('Note: PS5 version please'));
+  assert.ok(p.includes('Any · PS4 Primary · Either'));
+  assert.ok(!/<(input|select|textarea)\b[^>]*data-gm-filter/i.test(p));
 });
 
 ok('the category list is unchanged and the new-category form waits behind + New category', () => {
