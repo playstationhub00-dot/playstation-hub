@@ -3,266 +3,294 @@
 <head>
   <%- include('partials/head', { page: 'requests' }) %>
   <link rel="stylesheet" href="/css/style.css?v=<%= assetV %>">
+  <link rel="stylesheet" href="/css/requests.css?v=<%= assetV %>">
+  <script>document.documentElement.classList.add('rq-js')</script>
 </head>
 <body class="hub sec-page">
 <%- include('partials/announcement') %>
 <%- include('partials/nav', { active: 'requests' }) %>
+<%
+  var rqThanks = (typeof thanks !== 'undefined' && thanks) ? thanks : null;
+  var rqHours = (typeof siteCopy !== 'undefined' && siteCopy && siteCopy.hours)
+    ? siteCopy.hours(typeof settings !== 'undefined' ? settings : null)
+    : '8AM\u20132AM PH time';
+  var rqMsg = (typeof messengerHref !== 'undefined' && messengerHref) ? messengerHref : 'http://m.me/PlaystationHub00';
+  function reqCount(n) { return n === 1 ? '1 request' : (n + ' requests'); }
+  function reqKind(r) {
+    if (r.linkKind === 'upcoming' || (r.linkedUrl && String(r.linkedUrl).indexOf('/upcoming/') === 0)) return 'upcoming';
+    return 'available';
+  }
+%>
 
-<div class="req-page sec-wrap">
-  <h1 class="req-h1">Request a game</h1>
-  <p class="req-sub">Tell us what you want next. The most requested games get stocked first.</p>
-
-  <% if (msg === 'submitted') { %><div class="ord-flash">Thanks — we'll review it and add it to the list.</div><% } %>
+<% if (!rqThanks) { %>
+<main class="rq" id="rqBoard">
   <% if (msg === 'voted') { %><div class="ord-flash">Your vote has been counted.</div><% } %>
   <% if (msg === 'already') { %><div class="ord-flash ord-flash-warn">You've already voted for that one.</div><% } %>
   <% if (msg === 'missing') { %><div class="ord-flash ord-flash-warn">Please fill in both the game title and your Facebook name.</div><% } %>
-  <% if (msg === 'name') { %><div class="ord-flash ord-flash-warn" id="reqNameError">Enter your Facebook / Messenger name. Use at least 2 letters.</div><% } %>
+  <% if (msg === 'name') { %><div class="ord-flash ord-flash-warn" id="reqNameError">Enter your Facebook / Messenger name</div><% } %>
   <% if (msg === 'rate') { %><div class="ord-flash ord-flash-warn">Too many requests — please wait a few minutes.</div><% } %>
   <% if (msg === 'closed') { %><div class="ord-flash ord-flash-warn">That request is already closed.</div><% } %>
   <% if (msg === 'error') { %><div class="ord-flash ord-flash-warn">Something went wrong. Please try again.</div><% } %>
 
-  <div class="req-guide">
-    <div class="req-guide-step">
-      <span class="req-guide-num">1</span>
-      <div class="req-guide-text">
-        <div class="req-guide-title">Ask for it</div>
-        <div class="req-guide-sub">Already listed? Vote instead.</div>
-      </div>
+  <div class="rqC-hero">
+    <div class="txt">
+      <h1>Most requested games</h1>
+      <p class="rq-lead">See a game you want? Tap “Me too”. The most requested games get stocked first.</p>
     </div>
-    <div class="req-guide-step">
-      <span class="req-guide-num">2</span>
-      <div class="req-guide-text">
-        <div class="req-guide-title">We check it</div>
-        <div class="req-guide-sub">Appears once approved.</div>
+    <div class="rqC-cta">
+      <label class="rq-lab" for="rqSearch">Can’t find it? Request a game</label>
+      <div class="rq-searchwrap">
+        <div class="rq-search" id="rqSearchBox">
+          <svg class="rq-ic" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="rq-input" id="rqSearch" type="search" role="combobox" aria-expanded="false" aria-controls="rqSuggest" aria-autocomplete="list" autocomplete="off" placeholder="Search or type a game name" aria-label="Game name" value="<%= prefillTitle %>">
+          <button type="button" class="rq-clear" id="rqClear" hidden aria-label="Clear search">×</button>
+        </div>
+        <div class="rq-sugg" id="rqSuggest" role="listbox" aria-label="Game suggestions" hidden></div>
       </div>
-    </div>
-    <div class="req-guide-step">
-      <span class="req-guide-num req-guide-num-done">3</span>
-      <div class="req-guide-text">
-        <div class="req-guide-title">We message you</div>
-        <div class="req-guide-sub">Use your real Facebook name.</div>
-      </div>
+      <button type="button" class="rq-btn rq-btn-primary rq-btn-block" id="rqOpenRequest">Request a game</button>
     </div>
   </div>
 
-  <form method="POST" action="/requests/add" class="req-form" id="reqForm">
-    <div class="req-field">
-      <input type="text" name="title" id="reqTitle" placeholder="Game title" autocomplete="off" required value="<%= prefillTitle %>">
-      <div class="req-hint" id="reqHint"></div>
+  <section aria-label="Most requested games">
+    <% if (!votingRequests.length) { %>
+      <div class="rq-empty">
+        <% if (stockedRequests.length) { %>
+          Every requested game has been stocked. Ask for the next one above.
+        <% } else { %>
+          No requests yet — be the first to ask for a game.
+        <% } %>
+      </div>
+    <% } else { %>
+    <div class="rqC-grid">
+      <% votingRequests.forEach(function (r, i) { var votes = (r.voters || []).length; %>
+      <div class="rqC-tile" id="req-<%= r.slug %>" data-slug="<%= r.slug %>">
+        <% if (r.cover_image) { %>
+          <img <%- imgThumb(r.cover_image) %> alt="">
+        <% } else { %>
+          <div class="rqC-ph" aria-hidden="true">🎮</div>
+        <% } %>
+        <div class="rqC-tile-main">
+          <div class="rqC-tile-t"><%= r.title %></div>
+          <div class="rqC-tile-c" data-count data-rank="<%= i + 1 %>" data-n="<%= votes %>">#<%= i + 1 %> · <%= reqCount(votes) %></div>
+          <button type="button" class="rq-metoo" data-me-too="<%= r.slug %>" aria-label="Me too: <%= r.title %>, <%= reqCount(votes) %>">+ Me too</button>
+          <form method="POST" action="/requests/<%= r.slug %>/vote" class="rq-vote-fallback">
+            <input type="hidden" name="notify" value="1">
+            <input type="text" name="fb_name" maxlength="80" autocomplete="name" placeholder="Facebook name" aria-label="Facebook / Messenger name for <%= r.title %>">
+            <button type="submit">Confirm</button>
+          </form>
+        </div>
+      </div>
+      <% }) %>
     </div>
-    <input type="text" name="fb_name" id="reqName" placeholder="Your Facebook name" required minlength="2" maxlength="80" autocomplete="name">
-    <label class="req-field">Platform <span class="prop-tag">optional</span>
-      <select name="platform"><option value="">Any</option><option value="PS5">PS5</option><option value="PS4">PS4</option></select>
-    </label>
-    <label class="req-field">Account type <span class="prop-tag">optional</span>
-      <select name="account_type"><option value="">Any</option><option value="nt">Non-Trophy</option><option value="tr">Trophy</option><option value="ps4">PS4 Primary</option></select>
-    </label>
-    <label class="req-field">Length <span class="prop-tag">optional</span>
-      <select name="days"><option value="">Either</option><option value="7">Weekly</option><option value="30">Monthly</option></select>
-    </label>
-    <label class="req-notify"><input type="checkbox" name="notify" value="1"> Notify me on Messenger when this is stocked</label>
-    <button type="submit" class="btn btn-primary">Request</button>
-  </form>
+    <% } %>
+  </section>
 
-  <%#
-    Stocked strip comes first now — it's the payoff, proof that requesting
-    works, and used to sit dead last below every voting row. No vote count on
-    these cards on purpose: the votes did their job, and a number beside a
-    game you can already rent only invites "why so few?". The one caption
-    that mattered ("you asked, we stocked it") moved to the section heading
-    so it isn't repeated on every narrow card in the strip.
-  %>
+  <ol class="rq-how" aria-label="How it works">
+    <li><b>1</b> Ask for it</li>
+    <li><b>2</b> We check it</li>
+    <li><b>3</b> We message you</li>
+  </ol>
+
   <%
-    // linkKind is set by lib/request-board.js. An upcoming link is a
-    // reservation even when the row also has a catalogue game_id. Rows rendered
-    // without linkKind (older callers) are treated as upcoming when the URL
-    // itself points at /upcoming/.
-    function reqKind(r) {
-      if (r.linkKind === 'upcoming' || (r.linkedUrl && String(r.linkedUrl).indexOf('/upcoming/') === 0)) return 'upcoming';
-      return 'available';
-    }
     const reqSoon = stockedRequests.filter(r => reqKind(r) === 'upcoming');
     const reqAvailable = stockedRequests.filter(r => reqKind(r) !== 'upcoming');
   %>
   <% if (reqSoon.length) { %>
-  <div class="req-listhead req-listhead-soon">
-    <span class="req-listtitle">Coming soon</span>
-    <span class="req-count"><%= reqSoon.length %> to reserve</span>
-  </div>
-  <div class="req-stocked-strip">
-    <% reqSoon.forEach(r => { %>
-    <a class="req-stocked-card req-stocked-card-soon req-stocked-card-link" id="req-<%= r.slug %>" href="<%= r.linkedUrl %>">
-      <% if (r.cover_image) { %>
-        <img class="req-stocked-cover" src="<%= r.cover_image %>" alt="<%= r.title %>">
-      <% } else { %>
-        <div class="req-stocked-cover req-cover-empty">🎮</div>
-      <% } %>
-      <div class="req-stocked-body">
-        <div class="req-stocked-title"><%= r.title %> <span class="req-badge req-badge-soon">Coming soon</span></div>
-        <span class="req-btn req-btn-reserve">Coming soon — reserve now</span>
-      </div>
-    </a>
-    <% }) %>
-  </div>
+  <section class="rq-soon" aria-label="Coming soon">
+    <div class="rq-card-h"><h2>Coming soon</h2><span><%= reqSoon.length %> to reserve</span></div>
+    <div class="rq-strip">
+      <% reqSoon.forEach(r => { %>
+      <a href="<%= r.linkedUrl %>">
+        <% if (r.cover_image) { %><img <%- imgThumb(r.cover_image) %> alt=""><% } else { %><div class="rqC-ph" aria-hidden="true">🎮</div><% } %>
+        <span><%= r.title %><small>Coming soon · Reserve ›</small></span>
+      </a>
+      <% }) %>
+    </div>
+  </section>
   <% } %>
 
   <% if (reqAvailable.length) { %>
-  <div class="req-listhead req-listhead-stocked">
-    <span class="req-listtitle">✓ Now available</span>
-    <span class="req-count">you asked, we stocked <%= reqAvailable.length %></span>
-  </div>
-
-  <div class="req-stocked-strip">
-    <% reqAvailable.forEach(r => { %>
-    <% const stockedTag = r.linkedUrl ? 'a' : 'div'; %>
-    <<%= stockedTag %> class="req-stocked-card<%= r.linkedUrl ? ' req-stocked-card-link' : '' %>" id="req-<%= r.slug %>"<% if (r.linkedUrl) { %> href="<%= r.linkedUrl %>"<% } %>>
-      <% if (r.cover_image) { %>
-        <img class="req-stocked-cover" <%- imgCard(r.cover_image) %> alt="<%= r.title %>">
+  <section class="rq-stocked" aria-labelledby="rqStockedH">
+    <div class="rq-card-h"><h2 id="rqStockedH">✓ You asked, we stocked</h2><span><%= reqAvailable.length %> game<%= reqAvailable.length === 1 ? '' : 's' %></span></div>
+    <div class="rq-strip">
+      <% reqAvailable.forEach(r => { %>
+      <% if (r.linkedUrl) { %>
+      <a id="req-<%= r.slug %>" href="<%= r.linkedUrl %>">
+        <% if (r.cover_image) { %><img <%- imgThumb(r.cover_image) %> alt=""><% } else { %><div class="rqC-ph" aria-hidden="true">🎮</div><% } %>
+        <span><%= r.title %><small>In stock · Rent ›</small></span>
+      </a>
       <% } else { %>
-        <div class="req-stocked-cover req-cover-empty">🎮</div>
-      <% } %>
-      <div class="req-stocked-body">
-        <div class="req-stocked-title"><%= r.title %> <span class="req-badge req-badge-in">In stock</span></div>
-        <% if (r.linkedUrl) { %>
-          <span class="req-btn req-btn-rent">Rent</span>
-        <% } %>
+      <div id="req-<%= r.slug %>">
+        <% if (r.cover_image) { %><img <%- imgThumb(r.cover_image) %> alt=""><% } else { %><div class="rqC-ph" aria-hidden="true">🎮</div><% } %>
+        <span><%= r.title %><small>In stock</small></span>
       </div>
-    </<%= stockedTag %>>
-    <% }) %>
-  </div>
+      <% } %>
+      <% }) %>
+    </div>
+  </section>
   <% } %>
 
-  <%#
-    Two lists, not one sorted list. "Still voting" is where a customer can do
-    something; "Now available" (above) is proof that doing it works. Mixed
-    together the stocked titles sat among games that still needed votes,
-    wearing a vote count that no longer meant anything.
-  %>
-  <div class="req-listhead">
-    <span class="req-listtitle">Most requested</span>
-    <span class="req-count"><%= votingRequests.length %> game<%= votingRequests.length !== 1 ? 's' : '' %></span>
-  </div>
-
-  <% if (!votingRequests.length) { %>
-    <div class="req-empty">
-      <% if (stockedRequests.length) { %>
-        Every requested game has been stocked. Ask for the next one above.
-      <% } else { %>
-        No requests yet — be the first to ask for a game.
-      <% } %>
-    </div>
-  <% } else { %>
-  <div class="req-list">
-    <% votingRequests.forEach(r => { const votes = (r.voters || []).length; %>
-    <div class="req-row" id="req-<%= r.slug %>">
-      <span class="req-votes"><%= votes %></span>
-      <% if (r.cover_image) { %>
-        <img class="req-cover" <%- imgThumb(r.cover_image) %> alt="<%= r.title %>">
-      <% } else { %>
-        <div class="req-cover req-cover-empty">🎮</div>
-      <% } %>
-      <div class="req-main">
-        <div class="req-title"><%= r.title %> <span class="req-badge">Open for votes</span></div>
-        <%# Initials, not names: this list is public, and who asked for a game is
-            nobody else's business. The count carries the social proof. %>
-        <div class="req-voters">
-          requested by <%= (r.voters || []).slice(0, 3).map(v => initials(v.fb_name)).join(', ') %><% if (votes > 3) { %> +<%= votes - 3 %> more<% } %>
-        </div>
+  <noscript>
+    <form method="POST" action="/requests/add" class="rq-card rq-noscript">
+      <h2>Request a game</h2>
+      <label class="rq-lab" for="rqNsTitle">Game</label>
+      <input class="rq-input" id="rqNsTitle" name="title" maxlength="200" value="<%= prefillTitle %>">
+      <div class="rq-field">
+        <div class="rq-lab">Console</div>
+        <label><input type="radio" name="platform" value="PS5" checked> PS5</label>
+        <label><input type="radio" name="platform" value="PS4"> PS4</label>
       </div>
-      <form method="POST" action="/requests/<%= r.slug %>/vote" class="req-voteform">
-        <input type="text" name="fb_name" class="req-vote-name" placeholder="Your name" required minlength="2" maxlength="80" autocomplete="name">
-        <button type="submit" class="req-btn">Vote</button>
-      </form>
-    </div>
-    <% }) %>
-  </div>
-  <% } %>
+      <div class="rq-field">
+        <div class="rq-lab">Account</div>
+        <label><input type="radio" name="account_type" value="nt" checked> Non-Trophy</label>
+        <label><input type="radio" name="account_type" value="tr"> Trophy</label>
+      </div>
+      <div class="rq-field">
+        <div class="rq-lab">How long?</div>
+        <label><input type="radio" name="plan" value="weekly" checked> Weekly</label>
+        <label><input type="radio" name="plan" value="monthly"> Monthly</label>
+        <label><input type="radio" name="plan" value="permanent"> Permanent</label>
+      </div>
+      <label class="rq-lab" for="rqNsName">Facebook / Messenger name</label>
+      <input class="rq-input" id="rqNsName" name="fb_name" maxlength="80" autocomplete="name">
+      <label class="rq-lab" for="rqNsNote">Note</label>
+      <textarea class="rq-area" id="rqNsNote" name="note" maxlength="300"></textarea>
+      <input type="hidden" name="notify" value="1">
+      <button type="submit" class="rq-btn rq-btn-primary rq-btn-block">Send request</button>
+    </form>
+  </noscript>
 
   <%- include('partials/review-block', { reviews: reviews, reviewStats: reviewStats, recommend: (typeof recommend !== 'undefined' ? recommend : null), reviewBadge: reviewBadge, reviewDisplayName: reviewDisplayName }) %>
+</main>
 
+<div class="rqC-overlay" id="rqVoteSheet" hidden>
+  <div class="rqC-modal rq-small" role="dialog" aria-modal="true" aria-labelledby="rqVoteTitle">
+    <div class="rqC-sheet-handle" aria-hidden="true"></div>
+    <button type="button" class="rqC-x" data-rq-close aria-label="Close">×</button>
+    <h2 id="rqVoteTitle">Me too!</h2>
+    <p class="rq-lead">Add your vote so we know more people want this game.</p>
+    <div class="rq-game" id="rqVoteGame">
+      <img id="rqVoteImg" alt="" hidden>
+      <div class="rqC-ph" id="rqVotePh" aria-hidden="true">🎮</div>
+      <div>
+        <b id="rqVoteNameTitle"></b>
+        <span id="rqVoteCount"></span>
+      </div>
+    </div>
+    <form id="rqVoteForm" method="POST" action="/requests/vote">
+      <input type="hidden" name="notify" value="1">
+      <label class="rq-lab" for="rqVoteName">Facebook / Messenger name <span class="rq-star">*</span></label>
+      <input class="rq-input" id="rqVoteName" name="fb_name" maxlength="80" autocomplete="name" placeholder="Your real Facebook name">
+      <p class="rq-help">Use at least 2 letters. So we can message you when it’s in stock.</p>
+      <p class="rq-errmsg" id="rqVoteErr" hidden>Enter your Facebook / Messenger name</p>
+      <button type="submit" class="rq-btn rq-btn-primary rq-btn-block">Confirm</button>
+      <button type="button" class="rq-cancel" data-rq-close>Cancel</button>
+    </form>
+  </div>
+</div>
+
+<div class="rqC-overlay" id="rqRequestSheet" hidden>
+  <div class="rqC-modal" role="dialog" aria-modal="true" aria-labelledby="rqReqTitle">
+    <div class="rqC-sheet-handle" aria-hidden="true"></div>
+    <button type="button" class="rqC-x" data-rq-close aria-label="Close">×</button>
+    <h2 id="rqReqTitle">Request a game</h2>
+    <p class="rq-lead">Tell us the game and how you’d like it.</p>
+    <form id="reqForm" method="POST" action="/requests/add">
+      <input type="hidden" name="notify" value="1">
+      <input type="hidden" name="title" id="rqTitle" value="">
+      <input type="hidden" name="platform" id="rqPlatform" value="PS5">
+      <input type="hidden" name="account_type" id="rqAccount" value="nt">
+      <input type="hidden" name="plan" id="rqPlan" value="weekly">
+      <div class="rq-picked" id="rqPicked">
+        <img id="rqPickedImg" alt="" hidden>
+        <div class="rq-sugg-cover is-empty" id="rqPickedPh" aria-hidden="true">🎮</div>
+        <div class="rq-picked-main">
+          <div class="rq-picked-t" id="rqPickedTitle"></div>
+          <div class="rq-picked-s">New request</div>
+        </div>
+        <button type="button" class="rq-change" id="rqChange">Change</button>
+      </div>
+      <div class="rq-field">
+        <div class="rq-lab">Console</div>
+        <div class="rq-chips" role="group" aria-label="Console">
+          <button type="button" class="rq-chip on" data-group="platform" data-value="PS5" aria-pressed="true">PS5</button>
+          <button type="button" class="rq-chip" data-group="platform" data-value="PS4" aria-pressed="false">PS4</button>
+        </div>
+      </div>
+      <div class="rq-field">
+        <div class="rq-lab">Account</div>
+        <div class="rq-chips" role="group" aria-label="Account">
+          <button type="button" class="rq-chip on" data-group="account_type" data-value="nt" aria-pressed="true">Non-Trophy<small>No deposit</small></button>
+          <button type="button" class="rq-chip" data-group="account_type" data-value="tr" aria-pressed="false">Trophy<small>₱100 refundable deposit</small></button>
+        </div>
+      </div>
+      <div class="rq-field">
+        <div class="rq-lab">How long?</div>
+        <div class="rq-chips" role="group" aria-label="How long?">
+          <button type="button" class="rq-chip on" data-group="plan" data-value="weekly" aria-pressed="true">Weekly</button>
+          <button type="button" class="rq-chip" data-group="plan" data-value="monthly" aria-pressed="false">Monthly</button>
+          <button type="button" class="rq-chip" data-group="plan" data-value="permanent" value="permanent" aria-pressed="false">Permanent</button>
+        </div>
+      </div>
+      <div class="rq-field">
+        <label class="rq-lab" for="reqName">Facebook / Messenger name <span class="rq-star">*</span></label>
+        <input class="rq-input" id="reqName" name="fb_name" maxlength="80" autocomplete="name" placeholder="Your real Facebook name">
+        <p class="rq-help">So we can message you when it’s ready.</p>
+        <p class="rq-errmsg" id="rqNameErr" hidden>Enter your Facebook / Messenger name</p>
+      </div>
+      <div class="rq-field">
+        <label class="rq-lab" for="rqNote">Note <small>(optional)</small></label>
+        <textarea class="rq-area" id="rqNote" name="note" maxlength="300" placeholder="e.g. PS5 version please, or the edition you want"></textarea>
+      </div>
+      <button type="submit" class="rq-btn rq-btn-primary rq-btn-block" id="rqSend">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+        Send request
+      </button>
+      <p class="rq-fine">We’ll message you the price on Messenger.</p>
+    </form>
+  </div>
+</div>
+
+<div class="rq-toast" id="rqToast" hidden role="status">
+  <i aria-hidden="true">✓</i>
+  <span>We'll message you when it's in stock</span>
+</div>
+
+<script type="application/json" id="rqVotes"><%- JSON.stringify((votingRequests || []).map(function (r) { return { slug: r.slug, title: r.title, votes: (r.voters || []).length, img: r.cover_image || '' }; })).replace(/</g, '\\u003c') %></script>
+<% } %>
+
+<div class="rq" id="rqThanks" <% if (!rqThanks) { %>hidden<% } %>>
+  <div class="rq-thanks">
+    <div class="rq-thanks-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1>Thanks! We got your request</h1>
+    <p class="rq-lead">We’ll check it and message you on Messenger.</p>
+    <div class="rq-sum">
+      <div class="rq-sum-game">
+        <div class="rq-sugg-cover is-empty" aria-hidden="true">🎮</div>
+        <div><b id="rqThanksTitle"><%= rqThanks ? rqThanks.title : '' %></b><span>New request</span></div>
+      </div>
+      <dl>
+        <dt>Name</dt><dd id="rqThanksName"><%= rqThanks ? rqThanks.name : '' %></dd>
+        <dt>Console</dt><dd id="rqThanksConsole"><%= rqThanks ? rqThanks.platform : '' %></dd>
+        <dt>Account</dt><dd id="rqThanksAccount"><%= rqThanks ? rqThanks.account : '' %></dd>
+        <dt>Plan</dt><dd id="rqThanksPlan"><%= rqThanks ? rqThanks.plan : '' %></dd>
+        <dt>Note</dt><dd id="rqThanksNote"><%= rqThanks && rqThanks.note ? rqThanks.note : '—' %></dd>
+      </dl>
+    </div>
+    <a class="rq-btn rq-btn-msg rq-btn-block" id="rqThanksMsg" target="_blank" rel="noopener" href="<%= rqThanks && rqThanks.messengerHref ? rqThanks.messengerHref : rqMsg %>">
+      <span class="rq-msg-dot" aria-hidden="true"></span> Open Messenger
+    </a>
+    <p class="rq-next">Send us a quick “Hi” so we can find your chat. We’ll reply with the price on Messenger.<br>Support hours: <%= rqHours %>.</p>
+    <a class="rq-back" href="/browse">‹ Back to browse games</a>
+  </div>
 </div>
 
 <%- include('partials/footer') %>
-
-<script>
-// Immediate feedback while typing: tell the customer if we already stock the game,
-// or if someone has already requested it, so they vote instead of creating a
-// duplicate. The server re-checks both — this is convenience, not the guard.
-(function () {
-  var input = document.getElementById('reqTitle');
-  var hint = document.getElementById('reqHint');
-  if (!input || !hint) return;
-  var catalog = null;
-  // `<` is escaped to < so a title containing a closing script tag cannot
-  // break out of this block. Titles are customer-typed, and although only
-  // approved ones reach this page, the escape means approving a hostile title
-  // can never turn into script injection. (This comment avoids writing the
-  // literal tag text itself — the HTML parser ends a <script> block on that
-  // exact sequence even inside a comment or string, which silently truncated
-  // this script until this line was reworded.)
-  var requested = <%- JSON.stringify(votingRequests.map(r => ({ slug: r.slug, title: r.title, votes: (r.voters || []).length }))).replace(/</g, '\\u003c') %>;
-
-  function slugify(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-
-  fetch('/api/search-index').then(function (r) { return r.json(); })
-    .then(function (d) { catalog = d; }).catch(function () { catalog = []; });
-
-  input.addEventListener('input', function () {
-    var v = input.value.trim();
-    if (v.length < 3) { hint.textContent = ''; hint.className = 'req-hint'; return; }
-    var slug = slugify(v);
-
-    var soon = (catalog || []).find(function (g) { return g.y === 'soon' && slugify(g.t) === slug; });
-    if (soon) {
-      hint.innerHTML = 'Coming soon — <a href="' + soon.u + '">reserve it here</a>.';
-      hint.className = 'req-hint req-hint-soon';
-      return;
-    }
-    var owned = (catalog || []).find(function (g) { return g.y === 'now' && slugify(g.t) === slug; });
-    if (owned) {
-      hint.innerHTML = 'We already have this — <a href="' + owned.u + '">rent it here</a>.';
-      hint.className = 'req-hint req-hint-have';
-      return;
-    }
-    var already = requested.find(function (r) { return r.slug === slug; });
-    if (already) {
-      hint.textContent = already.votes + ' ' + (already.votes === 1 ? 'person has' : 'people have') + ' already requested this — submitting adds your vote.';
-      hint.className = 'req-hint req-hint-dupe';
-      return;
-    }
-    hint.textContent = '';
-    hint.className = 'req-hint';
-  });
-
-  function realName(value) {
-    return String(value || '').trim().replace(/\s+/g, ' ').replace(/\s/g, '').length >= 2;
-  }
-  var form = document.getElementById('reqForm');
-  var nameInput = document.getElementById('reqName');
-  if (form && nameInput) {
-    form.addEventListener('submit', function (e) {
-      if (realName(nameInput.value)) return;
-      e.preventDefault();
-      var note = document.getElementById('reqNameError');
-      if (!note) {
-        note = document.createElement('div');
-        note.id = 'reqNameError';
-        note.className = 'ord-flash ord-flash-warn';
-        form.parentNode.insertBefore(note, form);
-      }
-      note.textContent = 'Enter your Facebook / Messenger name. Use at least 2 letters.';
-      nameInput.focus();
-    });
-  }
-  document.querySelectorAll('.req-voteform').forEach(function (voteForm) {
-    voteForm.addEventListener('submit', function (e) {
-      var field = voteForm.querySelector('.req-vote-name');
-      if (field && realName(field.value)) return;
-      e.preventDefault();
-      if (field) field.focus();
-    });
-  });
-})();
-</script>
+<% if (!rqThanks) { %>
+<script src="/js/home-search-core.js?v=<%= assetV %>"></script>
+<script src="/js/messenger-text.js?v=<%= assetV %>"></script>
+<script src="/js/request-suggest.js?v=<%= assetV %>"></script>
+<script src="/js/request-page.js?v=<%= assetV %>"></script>
+<% } %>
 </body>
 </html>

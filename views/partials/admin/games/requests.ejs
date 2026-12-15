@@ -44,6 +44,9 @@
                 <%= r.title %>
                 <span style="font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-left:0.4rem;color:<%= r.status === 'pending' ? '#f59e0b' : r.status === 'approved' ? 'var(--ps-blue)' : r.status === 'stocked' ? '#22c55e' : '#666' %>;"><%= r.status %></span>
               </div>
+              <% const reqLine = (typeof requestPrefs !== 'undefined' && requestPrefs) ? requestPrefs.line(r) : ''; %>
+              <% if (reqLine) { %><div class="gm-sub"><%= reqLine %></div><% } %>
+              <% if (r.note) { %><div class="gm-sub">Note: <%= r.note %></div><% } %>
               <div class="gm-req-names">
                 <% if (!(r.voters || []).length) { %><span class="gm-sub">No requesters</span><% } else { %>
                 <form id="reqSave-<%= r.slug %>" method="POST" action="/admin/requests/<%= r.slug %>/voters/save"></form>
@@ -52,6 +55,11 @@
                   <input form="reqSave-<%= r.slug %>" type="hidden" name="at" value="<%= v.at %>">
                   <input form="reqSave-<%= r.slug %>" type="text" name="fb_name" value="<%= v.fb_name %>" aria-label="Requester name" maxlength="80">
                   <% if (v.notify) { %><span class="gm-sub" title="Asked to be messaged when this is stocked">Notify</span><% } %>
+                  <% if (typeof requestPrefs !== 'undefined' && requestPrefs && requestPrefs.hasPrefs(v)) { %>
+                    <% const voterLine = requestPrefs.line(v); %>
+                    <% if (voterLine && voterLine !== reqLine) { %><span class="gm-sub"><%= voterLine %></span><% } %>
+                    <% if (v.note && v.note !== r.note) { %><span class="gm-sub">Note: <%= v.note %></span><% } %>
+                  <% } %>
                   <form method="POST" action="/admin/requests/<%= r.slug %>/voter/remove" data-undo-label="Requester removed">
                     <input type="hidden" name="at" value="<%= v.at %>">
                     <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Remove</button>
